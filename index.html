@@ -189,6 +189,25 @@
       .req-btn.yes { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
       .req-btn.no { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
       .req-btn:disabled { opacity: .55; cursor: default; }
+      /* ---------- month calendar (oncall requests) ---------- */
+      .req-cal { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+      .req-cal .rh { background: var(--surface-2); font-size: .78rem; font-weight: 700; text-align: center; padding: .35rem 0; border-bottom: 1px solid var(--line); }
+      .req-cal .rh.sat { color: var(--sat); } .req-cal .rh.sun { color: var(--sun); }
+      .rcell { min-height: 5.6rem; padding: .3rem .25rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; width: 100%; font: inherit; color: var(--ink); }
+      .rcell:nth-child(7n) { border-right: none; }
+      .rcell .dnum { font-weight: 800; font-size: .9rem; }
+      .rcell.today { box-shadow: inset 0 0 0 2px var(--accent); }
+      .rcell.holiday { background: var(--danger-soft); }
+      .rcell .hol { font-size: .62rem; color: var(--danger); font-weight: 700; display: block; }
+      .rcell.dim { opacity: .35; cursor: default; background: var(--surface-2); }
+      .rcell .nm-yes, .rcell .nm-no { display: block; font-size: .62rem; font-weight: 700; line-height: 1.35; margin-top: .1rem; overflow-wrap: anywhere; }
+      .rcell .nm-yes { color: var(--accent); }
+      .rcell .nm-no { color: var(--danger); }
+      .req-day-row { display: flex; align-items: center; gap: .6rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+      .req-day-row:last-of-type { border-bottom: none; }
+      .req-day-row .nm { font-weight: 700; flex: 1; }
+      .req-day-val { font-size: .85rem; font-weight: 700; color: var(--ink-soft); min-width: 3.4rem; text-align: center; }
+      .req-day-val.yes { color: var(--accent); } .req-day-val.no { color: var(--danger); }
 
       /* ---------- lists ---------- */
       .item { border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem .9rem; margin-bottom: .6rem; background: var(--surface); }
@@ -1009,28 +1028,51 @@ function renderOncall() {
   html += "</div>";
   html += '<p class="note" style="margin-top:.5rem;">' + (isManager() ? "日をタップすると担当を変更できます（看護師のみ）。" : "日をタップするとその日のボードが開きます。担当の変更は管理者が行います。") + "</p>";
 
-  // 次月の希望 ○×
+  // 希望 ○×（月カレンダー）
   const m = S.oncall.reqMonth, nd = daysInMonth(m), myId = myStaffId();
-  html += '<div class="card" style="margin-top:1rem;"><h2>オンコール希望（' + fmtMonthJP(m) + '）</h2>'
-    + '<p class="note" style="margin-bottom:.6rem;">○＝入れる日、×＝入れない日。自分の行だけ変更できます。タップで ○→×→未入力 と切り替わります。</p>'
-    + '<div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th>';
-  for (let d = 1; d <= nd; d++) {
-    const ds = m + "-" + pad2(d), dow = parseYmd(ds).getDay();
-    html += '<th class="req-cell" style="' + (dow === 0 ? "color:var(--sun)" : dow === 6 ? "color:var(--sat)" : "") + '">' + d + "</th>";
-  }
-  html += "</tr>";
+  html += '<div class="card" style="margin-top:1rem;"><h2>オンコール希望</h2>'
+    + '<div class="toolbar"><button type="button" class="btn small" id="ocReqPrev">← 前月</button>'
+    + '<span class="date-title">' + fmtMonthJP(m) + "</span>"
+    + '<button type="button" class="btn small" id="ocReqNext">翌月 →</button></div>'
+    + '<p class="note" style="margin-bottom:.6rem;">○＝入れる日、×＝入れない日。日をタップすると、その日の希望を変更できます（' + (isManager() ? "全員分を変更できます" : "自分の分だけ変更できます") + '）。</p>';
+  // 希望の件数（スタッフごと）
+  html += '<div class="stat-row">';
   nurses().forEach(s => {
-    html += "<tr><th>" + esc(s.name) + "</th>";
+    let yes = 0, no = 0;
     for (let d = 1; d <= nd; d++) {
-      const ds = m + "-" + pad2(d);
-      const r = S.oncall.requests[s.id + "_" + ds];
-      const val = r ? r.value : "unset";
-      const mine = isManager() || s.id === myId;
-      html += '<td class="req-cell"><button type="button" class="req-btn ' + (val === "yes" ? "yes" : val === "no" ? "no" : "") + '" data-req="' + s.id + "|" + ds + '"' + (mine ? "" : " disabled") + ">" + (val === "yes" ? "○" : val === "no" ? "×" : "・") + "</button></td>";
+      const r = S.oncall.requests[s.id + "_" + m + "-" + pad2(d)];
+      if (r && r.value === "yes") yes++; else if (r && r.value === "no") no++;
     }
-    html += "</tr>";
+    html += '<span class="stat">' + esc(s.name) + "　○ <b>" + yes + "</b>日 ／ × <b>" + no + "</b>日 ／ 未入力 <b>" + (nd - yes - no) + "</b>日</span>";
   });
-  html += "</table></div>";
+  html += "</div>";
+  // 月カレンダー（日〜土）
+  html += '<div class="req-cal">';
+  ["日", "月", "火", "水", "木", "金", "土"].forEach((w, i) => {
+    html += '<div class="rh' + (i === 6 ? " sat" : i === 0 ? " sun" : "") + '">' + w + "</div>";
+  });
+  const firstDow = parseYmd(m + "-01").getDay();
+  const cellCount = Math.ceil((firstDow + nd) / 7) * 7;
+  for (let i = 0; i < cellCount; i++) {
+    const ds = addDays(m + "-01", i - firstDow), d = parseYmd(ds);
+    if (monthOf(ds) !== m) {
+      html += '<div class="rcell dim"><span class="dnum">' + d.getDate() + "</span></div>";
+      continue;
+    }
+    const off = isOffDay(ds), hol = S.holidays[ds];
+    let yesNames = "", noNames = "";
+    nurses().forEach(s => {
+      const r = S.oncall.requests[s.id + "_" + ds];
+      if (r && r.value === "yes") yesNames += '<span class="nm-yes">○' + esc(s.name) + "</span>";
+      else if (r && r.value === "no") noNames += '<span class="nm-no">×' + esc(s.name) + "</span>";
+    });
+    html += '<button type="button" class="rcell' + (ds === todayStr() ? " today" : "") + (off ? " holiday" : "") + '" data-reqdate="' + ds + '">'
+      + '<span class="dnum">' + d.getDate() + "</span>"
+      + (hol ? '<span class="hol">' + esc(hol) + "</span>" : off ? '<span class="hol">休日</span>' : "")
+      + yesNames + noNames
+      + "</button>";
+  }
+  html += "</div>";
   if (isManager()) html += '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="ocApplyReq">○希望を未定の日に仮セットする</button></div>';
   html += "</div>";
 
@@ -1053,7 +1095,9 @@ function renderOncall() {
     const ds = b.dataset.ocdate;
     if (isManager()) openOncallAssign(ds); else { S.boardDate = ds; switchTab("board"); }
   }));
-  $$("[data-req]", el).forEach(b => b.addEventListener("click", () => cycleRequest(b.dataset.req)));
+  $("#ocReqPrev").onclick = () => { S.oncall.reqMonth = monthAdd(S.oncall.reqMonth, -1); subscribeOncall(); renderOncall(); };
+  $("#ocReqNext").onclick = () => { S.oncall.reqMonth = monthAdd(S.oncall.reqMonth, 1); subscribeOncall(); renderOncall(); };
+  $$("[data-reqdate]", el).forEach(b => b.addEventListener("click", () => openRequestDay(b.dataset.reqdate)));
   $$("[data-night-del]", el).forEach(b => b.addEventListener("click", async () => {
     try { await db.collection("nightVisits").doc(b.dataset.nightDel).delete(); toast("削除しました"); } catch (e) { toast(errText(e)); }
   }));
@@ -1085,7 +1129,36 @@ async function cycleRequest(key) {
   try {
     if (cur) await db.collection("oncallRequests").doc(cur.id).update({ value: next, updatedAt: new Date().toISOString() });
     else await db.collection("oncallRequests").add({ month: monthOf(ds), staffId: sid, date: ds, value: next, updatedAt: new Date().toISOString() });
-  } catch (e) { toast(errText(e)); }
+    return next;
+  } catch (e) { toast(errText(e)); return null; }
+}
+function openRequestDay(ds) {
+  const myId = myStaffId();
+  const hol = S.holidays[ds];
+  let rows = "";
+  nurses().forEach(s => {
+    const r = S.oncall.requests[s.id + "_" + ds];
+    const val = r ? r.value : "unset";
+    const mine = isManager() || s.id === myId;
+    const label = val === "yes" ? "○" : val === "no" ? "×" : "未入力";
+    rows += '<div class="req-day-row"><span class="nm">' + esc(s.name) + "</span>"
+      + (mine
+        ? '<button type="button" class="req-btn ' + (val === "yes" ? "yes" : val === "no" ? "no" : "") + '" data-reqday="' + s.id + "|" + ds + '" data-val="' + val + '" style="width:auto;min-width:3.4rem;padding:0 .5rem;">' + label + "</button>"
+        : '<span class="req-day-val ' + val + '">' + label + "</span>")
+      + "</div>";
+  });
+  if (!rows) rows = '<p class="note">対象の看護師が登録されていません。</p>';
+  openModal("<h2>希望の変更（" + fmtDateJP(ds) + (hol ? "・" + esc(hol) : isOffDay(ds) ? "・休日" : "") + "）</h2>"
+    + '<p class="note" style="margin-bottom:.4rem;">タップで ○→×→未入力 と切り替わります。' + (isManager() ? "全員分を変更できます。" : "自分の分だけ変更できます。") + "</p>"
+    + rows
+    + '<div class="row-btns"><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  $$("[data-reqday]").forEach(b => b.addEventListener("click", async () => {
+    const next = await cycleRequest(b.dataset.reqday);
+    if (next === null) return;
+    b.dataset.val = next;
+    b.className = "req-btn " + (next === "yes" ? "yes" : next === "no" ? "no" : "");
+    b.textContent = next === "yes" ? "○" : next === "no" ? "×" : "未入力";
+  }));
 }
 async function applyRequestsToAssignments() {
   const m = S.oncall.reqMonth, nd = daysInMonth(m);
