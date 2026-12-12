@@ -1,0 +1,1869 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>1日スケジュールボード（本番版）</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #eef2f3;
+        --surface: #ffffff;
+        --surface-2: #f4f7f8;
+        --ink: #1b2a30;
+        --ink-soft: #4c5f68;
+        --line: #d5dee1;
+        --accent: #0e7c6b;
+        --accent-ink: #ffffff;
+        --accent-soft: #e0f2ee;
+        --danger: #b3372a;
+        --danger-soft: #fbeae8;
+        --warn: #9a6a12;
+        --warn-soft: #faf0d7;
+        --sat: #2f5fb3;
+        --sun: #b3372a;
+        --shadow: 0 1px 3px rgba(20, 40, 48, .12);
+        --radius: 10px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #10171b;
+          --surface: #1a242a;
+          --surface-2: #222e36;
+          --ink: #e7eff2;
+          --ink-soft: #a7bcc4;
+          --line: #35444d;
+          --accent: #35b79d;
+          --accent-ink: #0b201b;
+          --accent-soft: #173c35;
+          --danger: #e88a7d;
+          --danger-soft: #452723;
+          --warn: #e3bc6d;
+          --warn-soft: #423712;
+          --sat: #8fb2ec;
+          --sun: #e88a7d;
+          --shadow: 0 1px 3px rgba(0,0,0,.5);
+        }
+      }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", sans-serif;
+        font-size: 15px;
+        line-height: 1.55;
+        -webkit-text-size-adjust: 100%;
+      }
+      h1, h2, h3, p { margin: 0; }
+      button { font: inherit; cursor: pointer; }
+      input, select, textarea { font: inherit; color: var(--ink); }
+      a { color: var(--accent); }
+
+      .hidden { display: none !important; }
+
+      /* ---------- login / setup ---------- */
+      .auth-wrap { max-width: 30rem; margin: 0 auto; padding: 2.2rem 1rem 3rem; }
+      .auth-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 1.6rem 1.4rem; }
+      .auth-card h1 { font-size: 1.35rem; line-height: 1.35; }
+      .auth-sub { color: var(--ink-soft); font-size: .88rem; margin-top: .35rem; }
+      .field { margin-top: 1rem; }
+      .field label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .3rem; }
+      .field input, .field select, .field textarea {
+        width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+        padding: .5rem .7rem; min-height: 2.75rem;
+      }
+      .field textarea { min-height: 4.5rem; resize: vertical; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+        border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+        border-radius: 8px; padding: .45rem .9rem; min-height: 2.5rem; font-weight: 600; font-size: .92rem;
+      }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .btn.danger { color: var(--danger); border-color: var(--danger); }
+      .btn.small { min-height: 2.25rem; padding: .25rem .6rem; font-size: .85rem; }
+      .btn.block { width: 100%; margin-top: 1.1rem; }
+      .btn:disabled { opacity: .45; cursor: default; }
+      .msg-error { background: var(--danger-soft); color: var(--danger); border-radius: 8px; padding: .6rem .8rem; font-size: .88rem; margin-top: 1rem; white-space: pre-wrap; }
+      .msg-info { background: var(--accent-soft); color: var(--ink); border-radius: 8px; padding: .6rem .8rem; font-size: .88rem; margin-top: 1rem; }
+      .msg-warn { background: var(--warn-soft); color: var(--ink); border-radius: 8px; padding: .6rem .8rem; font-size: .88rem; margin-top: 1rem; }
+      details.setup { margin-top: 1.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0 1.2rem; }
+      details.setup summary { font-weight: 700; padding: .9rem 0; cursor: pointer; }
+      details.setup .setup-body { padding-bottom: 1.2rem; }
+      details.setup ol { margin: .4rem 0 .8rem; padding-left: 1.3rem; }
+      details.setup li { margin: .35rem 0; }
+      details.setup code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82em; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: .05em .35em; }
+      pre.rules { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: .8rem; font-size: .72rem; line-height: 1.5; overflow-x: auto; max-height: 22rem; overflow-y: auto; white-space: pre; }
+
+      /* ---------- app frame ---------- */
+      .app-head {
+        position: sticky; top: 0; z-index: 40; background: var(--surface); border-bottom: 1px solid var(--line);
+        padding: .55rem .9rem; display: flex; align-items: center; gap: .7rem; flex-wrap: wrap;
+      }
+      .app-head .who { font-size: .85rem; color: var(--ink-soft); }
+      .app-head .who b { color: var(--ink); }
+      .role-chip { display: inline-block; font-size: .72rem; font-weight: 700; border-radius: 999px; padding: .08rem .55rem; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); vertical-align: .1em; }
+      .spacer { flex: 1; }
+      .tabbar {
+        position: sticky; top: 3.4rem; z-index: 39; background: var(--surface); border-bottom: 1px solid var(--line);
+        display: flex; gap: .3rem; padding: .45rem .7rem; overflow-x: auto; scrollbar-width: none;
+      }
+      .tabbar::-webkit-scrollbar { display: none; }
+      .tab-btn {
+        border: 1px solid transparent; background: transparent; color: var(--ink-soft); border-radius: 999px;
+        padding: .35rem .8rem; font-weight: 600; font-size: .9rem; white-space: nowrap; min-height: 2.4rem;
+      }
+      .tab-btn.active { background: var(--accent); color: var(--accent-ink); }
+      main { max-width: 72rem; margin: 0 auto; padding: 1rem .8rem 3rem; }
+      section.tab { display: none; }
+      section.tab.active { display: block; }
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem; margin-bottom: 1rem; }
+      .card h2 { font-size: 1.05rem; margin-bottom: .6rem; }
+      .card h3 { font-size: .95rem; margin: .9rem 0 .4rem; }
+      .note { font-size: .83rem; color: var(--ink-soft); }
+      .toolbar { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .8rem; }
+      .toolbar .date-title { font-size: 1.15rem; font-weight: 800; }
+      .toolbar input[type="date"], .toolbar input[type="month"], .toolbar select { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: .35rem .5rem; min-height: 2.5rem; }
+      .stat-row { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .8rem; }
+      .stat { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .7rem; font-size: .85rem; }
+      .stat b { font-size: 1.05rem; }
+
+      /* ---------- timetable ---------- */
+      .tt-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+      .tt { position: relative; min-width: 46rem; }
+      .tt-head, .tt-row { display: flex; border-bottom: 1px solid var(--line); }
+      .tt-row:last-child { border-bottom: none; }
+      .tt-name {
+        flex: 0 0 7.2rem; width: 7.2rem; padding: .5rem .55rem; border-right: 1px solid var(--line);
+        position: sticky; left: 0; background: var(--surface); z-index: 3; font-size: .86rem;
+      }
+      .tt-name .nm { font-weight: 700; white-space: nowrap; }
+      .tt-name .prof { font-size: .7rem; color: var(--ink-soft); }
+      .tt-name .leave { display: inline-block; font-size: .7rem; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 5px; padding: 0 .35rem; margin-top: .15rem; }
+      .tt-lane { position: relative; flex: 1; min-height: 4.6rem; }
+      .tt-head .tt-lane { min-height: 1.7rem; }
+      .tt-hour { position: absolute; top: .3rem; font-size: .72rem; color: var(--ink-soft); transform: translateX(-.2rem); }
+      .tt-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); opacity: .55; }
+      .tt-now { position: absolute; top: 0; bottom: 0; width: 2px; background: #e23b2e; z-index: 4; }
+      .tt-now::before { content: ""; position: absolute; top: -1px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: #e23b2e; }
+      .visit {
+        position: absolute; top: .3rem; bottom: .3rem; border-radius: 7px; border: 1.5px solid;
+        padding: .22rem .4rem; font-size: .76rem; line-height: 1.3; overflow: hidden; cursor: pointer; z-index: 2;
+        text-align: left; color: var(--ink);
+      }
+      .visit .vp { font-weight: 700; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .visit .vt { font-size: .7rem; color: var(--ink-soft); display: block; white-space: nowrap; }
+      .visit.cancelled { opacity: .62; background: var(--surface-2) !important; border-color: var(--ink-soft) !important; }
+      .visit.cancelled .vp { text-decoration: line-through; }
+      .visit .vkind { font-size: .66rem; font-weight: 700; border-radius: 4px; padding: 0 .3rem; background: var(--surface); border: 1px solid var(--line); }
+      .visit .vkind.emg { color: var(--danger); border-color: var(--danger); }
+      .confirm-chips { display: flex; gap: .4rem; flex-wrap: wrap; }
+      .chip { font-size: .8rem; border: 1px solid var(--line); border-radius: 999px; padding: .2rem .6rem; background: var(--surface-2); }
+      .chip.done { background: var(--accent-soft); border-color: var(--accent); }
+      .chip .tm { color: var(--ink-soft); font-size: .72rem; }
+
+      /* ---------- week calendar (oncall) ---------- */
+      .week-grid { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+      .week-grid .wh { background: var(--surface-2); font-size: .78rem; font-weight: 700; text-align: center; padding: .35rem 0; border-bottom: 1px solid var(--line); }
+      .week-grid .wh.sat { color: var(--sat); } .week-grid .wh.sun { color: var(--sun); }
+      .wcell { min-height: 5.2rem; padding: .4rem .35rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; width: 100%; font: inherit; color: var(--ink); }
+      .wcell:nth-child(7n) { border-right: none; }
+      .wcell .dnum { font-weight: 800; font-size: .95rem; }
+      .wcell.today { box-shadow: inset 0 0 0 2px var(--accent); }
+      .wcell.holiday { background: var(--danger-soft); }
+      .wcell .hol { font-size: .66rem; color: var(--danger); font-weight: 700; display: block; }
+      .wcell .who-name { display: block; margin-top: .25rem; font-size: .8rem; font-weight: 700; }
+      .wcell .unset { display: block; margin-top: .25rem; font-size: .78rem; color: var(--ink-soft); }
+      .req-table-wrap { overflow-x: auto; }
+      table.grid { border-collapse: collapse; width: 100%; font-size: .85rem; }
+      table.grid th, table.grid td { border: 1px solid var(--line); padding: .4rem .5rem; text-align: left; vertical-align: top; }
+      table.grid th { background: var(--surface-2); font-weight: 700; white-space: nowrap; }
+      table.grid td.num, table.grid th.num { text-align: right; font-variant-numeric: tabular-nums; }
+      .req-cell { text-align: center !important; padding: .15rem !important; }
+      .req-btn { width: 2rem; height: 2rem; min-height: 2rem; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); font-weight: 800; font-size: .85rem; padding: 0; }
+      .req-btn.yes { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+      .req-btn.no { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+      .req-btn:disabled { opacity: .55; cursor: default; }
+
+      /* ---------- lists ---------- */
+      .item { border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem .9rem; margin-bottom: .6rem; background: var(--surface); }
+      .item .ttl { font-weight: 700; }
+      .item .meta { font-size: .82rem; color: var(--ink-soft); }
+      .badge { display: inline-block; font-size: .72rem; font-weight: 700; border-radius: 999px; padding: .05rem .55rem; border: 1px solid var(--line); background: var(--surface-2); }
+      .badge.ok { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+      .badge.wait { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+      .badge.hol { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+      .check-list { list-style: none; margin: .5rem 0 0; padding: 0; }
+      .check-list li { margin: .2rem 0; }
+      .check-list label { display: flex; gap: .55rem; align-items: center; padding: .45rem .5rem; border-radius: 8px; cursor: pointer; min-height: 2.5rem; }
+      .check-list label:hover { background: var(--surface-2); }
+      .check-list input[type="checkbox"] { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); flex: 0 0 auto; }
+      .todo-item { display: flex; align-items: center; gap: .6rem; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem .9rem; margin-bottom: .5rem; color: var(--ink); font: inherit; cursor: pointer; min-height: 3rem; }
+      .todo-item .x { margin-left: auto; color: var(--ink-soft); font-size: .8rem; white-space: nowrap; }
+      .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem .9rem; }
+      .form-grid .full { grid-column: 1 / -1; }
+      @media (max-width: 34rem) { .form-grid { grid-template-columns: 1fr; } }
+      .form-grid .field { margin-top: 0; }
+      .avail-cell { text-align: center !important; font-size: .8rem; }
+      .avail-free { color: var(--accent); font-weight: 800; }
+      .avail-busy { color: var(--warn); font-weight: 700; }
+      .avail-full { color: var(--danger); font-weight: 700; }
+      .band-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+      .band-day { min-height: 3.4rem; border: 1px solid var(--line); border-radius: 6px; padding: .2rem .3rem; font-size: .68rem; background: var(--surface); overflow: hidden; }
+      .band-day .dn { font-weight: 800; font-size: .75rem; }
+      .band-day.dim { opacity: .38; }
+      .band { display: block; border-radius: 4px; color: #fff; padding: 0 .3rem; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+
+      /* ---------- modal / toast ---------- */
+      .modal-back { position: fixed; inset: 0; background: rgba(10, 20, 24, .5); z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
+      @media (min-width: 40rem) { .modal-back { align-items: center; } }
+      .modal { background: var(--surface); color: var(--ink); width: 100%; max-width: 34rem; max-height: 92vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 1.2rem 1.2rem calc(1.2rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+      @media (min-width: 40rem) { .modal { border-radius: 16px; } }
+      .modal h2 { font-size: 1.1rem; margin-bottom: .8rem; }
+      .modal .row-btns { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1.1rem; }
+      #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); z-index: 99; background: var(--ink); color: var(--bg); border-radius: 999px; padding: .55rem 1.1rem; font-size: .88rem; box-shadow: var(--shadow); max-width: 92vw; text-align: center; }
+      .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+      .seg button { border: none; background: var(--surface); padding: .4rem .8rem; font-weight: 600; min-height: 2.5rem; color: var(--ink-soft); }
+      .seg button.active { background: var(--accent); color: var(--accent-ink); }
+      @media print {
+        .app-head, .tabbar, .no-print { display: none !important; }
+        body { background: #fff; }
+        main { max-width: none; padding: 0; }
+        section.tab { display: none !important; }
+        section.tab.active { display: block !important; }
+        .card { box-shadow: none; border: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ================= ログイン ================= -->
+    <div id="loginView" class="auth-wrap">
+      <div class="auth-card">
+        <h1>1日スケジュールボード</h1>
+        <p class="auth-sub">訪問看護ステーション ピースフル ／ 本番版（仮運用・ダミーデータのみ）</p>
+        <form id="loginForm">
+          <div class="field">
+            <label for="loginEmail">メールアドレス</label>
+            <input id="loginEmail" type="email" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="loginPass">パスワード</label>
+            <input id="loginPass" type="password" autocomplete="current-password" required />
+          </div>
+          <div id="loginError" class="msg-error hidden"></div>
+          <div id="loginStatus" class="msg-info hidden" role="status" aria-live="polite"></div>
+          <button type="submit" class="btn primary block" id="loginBtn">ログイン</button>
+        </form>
+        <p class="note" style="margin-top:.9rem;">アカウントは管理者がFirebaseコンソールで作成します。パスワードを忘れたときは管理者に連絡してください（コンソールからリセットメールを送れます）。</p>
+      </div>
+      <details class="setup" id="setupDetails">
+        <summary>はじめての設定（管理者用）：ルールとアカウントの準備</summary>
+        <div class="setup-body">
+          <p class="note">Firestoreは「本番環境モード（原則拒否）」で作られているため、この順番で設定しないとボードは動きません。</p>
+          <ol>
+            <li><b>Security Rulesを貼り替える</b>：Firebaseコンソール → Firestore Database →「ルール」タブに、下のルール全文を貼り付けて「公開」。</li>
+            <li><b>ログイン用アカウントを作る</b>：コンソール → Authentication →「ユーザー」→「ユーザーを追加」で、メールアドレスとパスワードを登録。</li>
+            <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
+            <li>このページでログインし、「管理」タブの「ダミーデータを入れる」から仮運用データを作成する。</li>
+          </ol>
+          <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
+          <pre class="rules" id="rulesText"></pre>
+        </div>
+      </details>
+    </div>
+
+    <!-- ================= プロフィール未登録 ================= -->
+    <div id="noProfileView" class="auth-wrap hidden">
+      <div class="auth-card">
+        <h1>役割が未登録です</h1>
+        <p class="auth-sub">ログインはできましたが、このアカウントの役割（<code>users</code> ドキュメント）がまだ登録されていません。</p>
+        <div class="msg-warn">管理者がFirestoreの <code>users</code> コレクションに、あなたのUIDでドキュメントを作ると使えるようになります。手順はログイン画面下の「はじめての設定」にあります。登録できたら、このページを開き直してください。</div>
+        <p class="note" style="margin-top:1rem;">ログイン中のメールアドレス：<b id="noProfileEmail"></b><br />あなたのUID：<span class="mono" id="noProfileUid"></span>（管理者にこのUIDを伝えてください）</p>
+        <button type="button" class="btn block" id="reloadBtn">開き直す</button>
+        <button type="button" class="btn block" data-signout>ログアウト</button>
+      </div>
+    </div>
+
+    <!-- ================= アプリ本体 ================= -->
+    <div id="appView" class="hidden">
+      <header class="app-head">
+        <span class="who"><b id="headName"></b> さん <span class="role-chip" id="headRole"></span></span>
+        <span class="spacer"></span>
+        <span class="who" id="headToday"></span>
+        <button type="button" class="btn small" data-signout>ログアウト</button>
+      </header>
+      <nav class="tabbar" id="tabbar"></nav>
+      <main id="mainArea">
+        <section class="tab" id="tab-board"></section>
+        <section class="tab" id="tab-oncall"></section>
+        <section class="tab" id="tab-care"></section>
+        <section class="tab" id="tab-cap"></section>
+        <section class="tab" id="tab-special"></section>
+        <section class="tab" id="tab-tomorrow"></section>
+        <section class="tab" id="tab-avail"></section>
+        <section class="tab" id="tab-ops"></section>
+        <section class="tab" id="tab-allowance"></section>
+        <section class="tab" id="tab-todo"></section>
+        <section class="tab" id="tab-admin"></section>
+      </main>
+    </div>
+
+    <div id="modalRoot"></div>
+    <div id="toast" class="hidden"></div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script>
+"use strict";
+/* ============================================================
+   1日スケジュールボード（本番版）
+   Firebase Authentication + Cloud Firestore に接続する静的ページ。
+   データモデル・権限は firebase-production-plan.md に準拠。
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyCXuqQVnKYUFG8wr5p5B5Gq7obO9C_xhHc",
+  authDomain: "schedule-152a0.firebaseapp.com",
+  projectId: "schedule-152a0",
+  storageBucket: "schedule-152a0.firebasestorage.app",
+  messagingSenderId: "763769642435",
+  appId: "1:763769642435:web:e528500250a659c545f176"
+};
+
+const SECURITY_RULES = [
+"rules_version = '2';",
+"service cloud.firestore {",
+"  match /databases/{database}/documents {",
+"    function isSignedIn() { return request.auth != null; }",
+"    function myUid() { return request.auth.uid; }",
+"    function myRole() { return get(/databases/$(database)/documents/users/$(myUid())).data.role; }",
+"    function isManager() { return isSignedIn() && myRole() == 'manager'; }",
+"    function isMine(staffId) { return isSignedIn() && get(/databases/$(database)/documents/users/$(myUid())).data.staffId == staffId; }",
+"    function creatingAs(staffId) { return isSignedIn() && request.resource.data.staffId == get(/databases/$(database)/documents/users/$(myUid())).data.staffId; }",
+"    match /users/{uid} {",
+"      allow read: if isSignedIn() && (myUid() == uid || isManager());",
+"      allow create, update, delete: if isManager();",
+"    }",
+"    match /staff/{staffId} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /visits/{visitId} {",
+"      allow read: if isSignedIn();",
+"      allow create: if isManager() || creatingAs(request.resource.data.staffId);",
+"      allow update: if isManager() || isMine(resource.data.staffId);",
+"      allow delete: if isManager();",
+"    }",
+"    match /staffDayStatus/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /dayConfirmations/{id} {",
+"      allow read: if isSignedIn();",
+"      allow create: if isManager() || creatingAs(request.resource.data.staffId);",
+"      allow update, delete: if isManager() || isMine(resource.data.staffId);",
+"    }",
+"    match /oncallAssignments/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /oncallRequests/{id} {",
+"      allow read: if isSignedIn();",
+"      allow create: if isManager() || creatingAs(request.resource.data.staffId);",
+"      allow update, delete: if isManager() || isMine(resource.data.staffId);",
+"    }",
+"    match /nightVisits/{id} {",
+"      allow read: if isManager() || isMine(resource.data.staffId);",
+"      allow create: if isManager() || creatingAs(request.resource.data.staffId);",
+"      allow update, delete: if isManager() || isMine(resource.data.staffId);",
+"    }",
+"    match /careRequests/{requestId} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /careRequestChecklist/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /capPatients/{patientId} {",
+"      allow read: if isSignedIn();",
+"      allow create, update: if isManager() || isMine(resource.data.assigneeStaffId);",
+"      allow delete: if isManager();",
+"    }",
+"    match /specialInstructions/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /todos/{todoId} { allow read, write: if isManager(); }",
+"    match /holidays/{date} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /monthlyRecords/{id} { allow read, write: if isManager(); }",
+"    match /oncallAllowanceAmounts/{id} { allow read, write: if isManager(); }",
+"    match /dayMemos/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /changeLog/{id} { allow read: if isManager(); allow create: if isSignedIn(); allow update, delete: if false; }",
+"    match /{document=**} { allow read, write: if false; }",
+"  }",
+"}"
+].join("\n");
+
+/* ---------- 定数 ---------- */
+const DAY_START = 480, DAY_END = 1080; // 8:00〜18:00
+const CANCEL_REASONS = [
+  { v: "hospital", label: "入院" },
+  { v: "short-stay", label: "ショートステイ" },
+  { v: "patient", label: "利用者都合" },
+  { v: "staff", label: "スタッフ都合" },
+  { v: "deceased", label: "ご逝去" }
+];
+const REASON_LABEL = {}; CANCEL_REASONS.forEach(r => REASON_LABEL[r.v] = r.label);
+const PROF_LABEL = { NS: "看護師", PT: "PT", OT: "OT", admin: "事務" };
+const STAFF_COLORS = ["#2e7fb8", "#e07b39", "#3f9e63", "#9b59b6", "#c94f6d", "#1f9e8f", "#b8860b", "#5b7fa6", "#d35450", "#6c8ebf", "#7a9e43", "#a05c8a", "#4a90a4", "#c77b29"];
+const CHECKLIST_ITEMS = [
+  { k: "assignee", label: "担当者を決める" },
+  { k: "capacity", label: "空き枠を確認する" },
+  { k: "reply", label: "ケアマネへ返答する" },
+  { k: "sendSheet", label: "依頼書を送る" },
+  { k: "contract", label: "契約日を決める" },
+  { k: "firstVisit", label: "初回訪問の日程を決める" },
+  { k: "instruction", label: "指示書を依頼する" }
+];
+const BUILTIN_HOLIDAYS = {
+  "2027-01-01": "元日", "2027-01-11": "成人の日", "2027-02-11": "建国記念の日", "2027-02-23": "天皇誕生日",
+  "2027-03-20": "春分の日", "2027-04-29": "昭和の日", "2027-05-03": "憲法記念日", "2027-05-04": "みどりの日",
+  "2027-05-05": "こどもの日", "2027-07-19": "海の日", "2027-08-11": "山の日", "2027-09-20": "敬老の日",
+  "2027-09-23": "秋分の日", "2027-10-11": "スポーツの日", "2027-11-03": "文化の日", "2027-11-23": "勤労感謝の日"
+};
+const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+
+/* ---------- ユーティリティ ---------- */
+function $(s, r) { return (r || document).querySelector(s); }
+function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+function ymd(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function parseYmd(s) { const p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function addDays(s, n) { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); }
+function todayStr() { return ymd(new Date()); }
+function monthOf(s) { return s.slice(0, 7); }
+function monthAdd(m, n) { const p = m.split("-"); const d = new Date(+p[0], +p[1] - 1 + n, 1); return d.getFullYear() + "-" + pad2(d.getMonth() + 1); }
+function monthStart(m) { return m + "-01"; }
+function monthEnd(m) { const p = m.split("-"); const d = new Date(+p[0], +p[1], 0); return ymd(d); }
+function daysInMonth(m) { return parseYmd(monthEnd(m)).getDate(); }
+function fmtMin(min) { return Math.floor(min / 60) + ":" + pad2(min % 60); }
+function minOf(t) { const p = String(t || "9:00").split(":"); return (+p[0]) * 60 + (+p[1] || 0); }
+function fmtDateJP(s) { const d = parseYmd(s); return (d.getMonth() + 1) + "月" + d.getDate() + "日（" + WEEKDAYS[d.getDay()] + "）"; }
+function fmtMonthJP(m) { const p = m.split("-"); return p[0] + "年" + (+p[1]) + "月"; }
+function yen(n) { return Math.round(n).toLocaleString("ja-JP") + "円"; }
+function toast(text) {
+  const t = $("#toast"); t.textContent = text; t.classList.remove("hidden");
+  clearTimeout(toast._timer); toast._timer = setTimeout(() => t.classList.add("hidden"), 3200);
+}
+function errText(e) {
+  if (!e) return "不明なエラー";
+  if (e.code === "permission-denied") return "権限がありません（Firestoreのルール設定、または役割登録を確認してください）";
+  if (e.code === "unavailable") return "Firebaseに接続できませんでした（通信環境を確認してください）";
+  return e.message || String(e);
+}
+
+/* ---------- アプリ状態 ---------- */
+let auth = null, db = null;
+const S = {
+  user: null, profile: null, // profile: {role, staffId, displayName, email, active}
+  staff: [], staffMap: {},
+  holidays: Object.assign({}, BUILTIN_HOLIDAYS),
+  tab: "board",
+  boardDate: todayStr(),
+  board: { visits: [], statuses: {}, confirms: {}, memo: "" },
+  tomorrow: { visits: [], confirms: {} },
+  oncallWeekStart: null, // 月曜
+  oncall: { assigns: {}, requests: {}, reqMonth: null, night: [] },
+  care: { list: [], checklists: {} },
+  cap: [],
+  special: [],
+  specialMonth: monthOf(todayStr()),
+  opsMonth: monthOf(todayStr()),
+  ops: { visits: [], records: {} },
+  alMonth: monthOf(todayStr()),
+  al: { visits: [], assigns: {}, night: [], overrides: {} },
+  todos: [],
+  users: [],
+  unsubs: []
+};
+function isManager() { return S.profile && S.profile.role === "manager"; }
+function myStaffId() { return S.profile ? S.profile.staffId : null; }
+function staffById(id) { return S.staffMap[id] || null; }
+function staffName(id) { const s = staffById(id); return s ? s.name : "（未登録）"; }
+function staffColor(s, idx) { return (s && s.color) || STAFF_COLORS[(idx || 0) % STAFF_COLORS.length]; }
+function visitStaff() { return S.staff.filter(s => s.status !== "childcare-leave"); }
+function isHoliday(ds) { return !!S.holidays[ds]; }
+function isOffDay(ds) { const d = parseYmd(ds).getDay(); return d === 0 || d === 6 || isHoliday(ds); }
+function clearUnsubs() { S.unsubs.forEach(u => { try { u(); } catch (e) {} }); S.unsubs = []; }
+function sub(unsub) { S.unsubs.push(unsub); return unsub; }
+function logChange(action, target, detail) {
+  if (!db || !S.user) return;
+  db.collection("changeLog").add({ at: new Date().toISOString(), by: S.user.uid, action: action, target: target, detail: detail || "" }).catch(() => {});
+}
+
+/* ---------- モーダル ---------- */
+function openModal(html) {
+  $("#modalRoot").innerHTML = '<div class="modal-back" id="modalBack"><div class="modal" role="dialog" aria-modal="true">' + html + "</div></div>";
+  $("#modalBack").addEventListener("click", e => { if (e.target.id === "modalBack") closeModal(); });
+}
+function closeModal() { $("#modalRoot").innerHTML = ""; }
+
+/* ============================================================
+   認証
+   ============================================================ */
+const LOGIN_TIMEOUT_MS = 18000;
+function withTimeout(promise, ms, message) {
+  let timer = null;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const e = new Error(message);
+      e.code = "timeout";
+      reject(e);
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => { if (timer) clearTimeout(timer); });
+}
+function setLoginStatus(msg) {
+  const el = $("#loginStatus");
+  if (!el) return;
+  if (msg) { el.textContent = msg; el.classList.remove("hidden"); }
+  else { el.textContent = ""; el.classList.add("hidden"); }
+}
+let profileLoadPromise = null;
+let profileLoadUid = null;
+let appEnteredUid = null;
+let loginSubmitting = false;
+function showProfileLoadError(user, e) {
+  const codeText = e && e.code ? "（" + e.code + "）" : "";
+  const detail = e && e.code === "timeout"
+    ? (e.message || "役割の確認がタイムアウトしました。通信環境を確認して、もう一度試してください。")
+    : ("データベースに接続できませんでした：" + errText(e) + codeText + "（Security Rulesの貼り替えがまだの可能性があります）");
+  $("#noProfileEmail").textContent = user.email || "";
+  $("#noProfileUid").textContent = user.uid;
+  $("#noProfileView .auth-sub").textContent = detail;
+  $("#loginView").classList.add("hidden");
+  $("#appView").classList.add("hidden");
+  $("#noProfileView").classList.remove("hidden");
+}
+function initFirebase() {
+  $("#rulesText").textContent = SECURITY_RULES;
+  try {
+    firebase.initializeApp(firebaseConfig);
+    auth = firebase.auth();
+    db = firebase.firestore();
+  } catch (e) {
+    showLoginError("Firebaseの初期化に失敗しました：" + errText(e));
+    return;
+  }
+  auth.onAuthStateChanged(user => {
+    if (!user) { showLogin(); return; }
+    S.user = user;
+    // submitハンドラ側でも明示的に loadProfile を await するため、二重実行は loadProfile 内のガードで防ぐ
+    loadProfile(user).catch(e => {
+      // submit処理中の場合は、そちらの catch がログイン画面に表示するのでここでは上書きしない
+      if (loginSubmitting) return;
+      showProfileLoadError(user, e);
+    });
+  }, e => showLoginError("ログイン状態の確認に失敗しました：" + errText(e)));
+}
+function showLogin() {
+  S.user = null; S.profile = null; clearUnsubs();
+  profileLoadPromise = null; profileLoadUid = null; appEnteredUid = null;
+  setLoginStatus("");
+  const btn = $("#loginBtn");
+  if (btn) { btn.disabled = false; btn.textContent = "ログイン"; }
+  $("#appView").classList.add("hidden");
+  $("#noProfileView").classList.add("hidden");
+  $("#loginView").classList.remove("hidden");
+}
+function showLoginError(msg) {
+  const el = $("#loginError"); el.textContent = msg; el.classList.remove("hidden");
+}
+async function loadProfile(user) {
+  if (!user) return false;
+  if (!db) {
+    const e = new Error("Firestoreに接続できていません");
+    e.code = "firestore/not-initialized";
+    throw e;
+  }
+  if (profileLoadPromise && profileLoadUid === user.uid) {
+    return profileLoadPromise;
+  }
+  if (S.profile && appEnteredUid === user.uid && !$("#appView").classList.contains("hidden")) {
+    return true;
+  }
+  profileLoadUid = user.uid;
+  profileLoadPromise = (async () => {
+    const snap = await withTimeout(
+      db.collection("users").doc(user.uid).get(),
+      LOGIN_TIMEOUT_MS,
+      "役割の確認がタイムアウトしました。通信環境を確認して、もう一度ログインしてください。"
+    );
+    if (!snap.exists) { showNoProfile(user); return false; }
+    S.profile = snap.data();
+    if (S.profile.active === false) { showNoProfile(user, "このアカウントは無効化されています。管理者に連絡してください。"); return false; }
+    if (appEnteredUid !== user.uid) {
+      appEnteredUid = user.uid;
+      enterApp();
+    }
+    return true;
+  })();
+  try {
+    return await profileLoadPromise;
+  } catch (e) {
+    // 失敗時はガードを解除して再試行できるようにする
+    profileLoadPromise = null;
+    profileLoadUid = null;
+    throw e;
+  }
+}
+function showNoProfile(user, extra) {
+  $("#noProfileEmail").textContent = user.email || "";
+  $("#noProfileUid").textContent = user.uid;
+  if (extra) $("#noProfileView .msg-warn").textContent = extra;
+  $("#loginView").classList.add("hidden");
+  $("#appView").classList.add("hidden");
+  $("#noProfileView").classList.remove("hidden");
+}
+function enterApp() {
+  $("#loginView").classList.add("hidden");
+  $("#noProfileView").classList.add("hidden");
+  $("#appView").classList.remove("hidden");
+  const me = myStaffId() ? staffName(myStaffId()) : "";
+  $("#headName").textContent = S.profile.displayName || me || S.user.email;
+  $("#headRole").textContent = isManager() ? "管理者" : "スタッフ";
+  $("#headToday").textContent = fmtDateJP(todayStr());
+  buildTabs();
+  // 職員名簿と祝日は常時購読
+  sub(db.collection("staff").orderBy("sortOrder").onSnapshot(snap => {
+    S.staff = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    S.staffMap = {}; S.staff.forEach(s => S.staffMap[s.id] = s);
+    renderActive();
+  }, e => toast(errText(e))));
+  sub(db.collection("holidays").onSnapshot(snap => {
+    snap.docs.forEach(d => { S.holidays[d.id] = d.data().name || "祝日"; });
+    renderActive();
+  }, () => {}));
+  switchTab("board");
+}
+
+/* ============================================================
+   タブ
+   ============================================================ */
+const TABS = [
+  { id: "board", label: "1日ボード" },
+  { id: "oncall", label: "オンコール予定表" },
+  { id: "care", label: "ケアマネ依頼" },
+  { id: "cap", label: "上限管理" },
+  { id: "special", label: "特指示" },
+  { id: "tomorrow", label: "明日の確認" },
+  { id: "avail", label: "空き枠", manager: true },
+  { id: "ops", label: "月次運営", manager: true },
+  { id: "allowance", label: "手当チェック", manager: true },
+  { id: "todo", label: "TODO", manager: true },
+  { id: "admin", label: "管理", manager: true }
+];
+function buildTabs() {
+  $("#tabbar").innerHTML = TABS.filter(t => !t.manager || isManager())
+    .map(t => '<button type="button" class="tab-btn" data-tab="' + t.id + '">' + t.label + "</button>").join("");
+  $$("#tabbar .tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+}
+const tabSubs = {}; // タブごとの購読解除関数
+function switchTab(tab) {
+  if (!isManager() && TABS.find(t => t.id === tab && t.manager)) tab = "board";
+  S.tab = tab;
+  Object.keys(tabSubs).forEach(k => { if (k !== tab) { tabSubs[k].forEach(u => { try { u(); } catch (e) {} }); delete tabSubs[k]; } });
+  $$("#tabbar .tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  $$("section.tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + tab));
+  initTab(tab);
+}
+function tsub(tab, unsub) { (tabSubs[tab] = tabSubs[tab] || []).push(unsub); }
+function initTab(tab) {
+  ({ board: initBoard, oncall: initOncall, care: initCare, cap: initCap, special: initSpecial,
+     tomorrow: initTomorrow, avail: initAvail, ops: initOps, allowance: initAllowance,
+     todo: initTodo, admin: initAdmin })[tab]();
+}
+function renderActive() {
+  ({ board: renderBoard, oncall: renderOncall, care: renderCare, cap: renderCap, special: renderSpecial,
+     tomorrow: renderTomorrow, avail: renderAvail, ops: renderOps, allowance: renderAllowance,
+     todo: renderTodo, admin: renderAdmin })[S.tab]();
+}
+
+/* ============================================================
+   1日ボード
+   ============================================================ */
+function initBoard() { subscribeBoard(S.boardDate); renderBoard(); }
+function subscribeBoard(date) {
+  if (tabSubs.board) { tabSubs.board.forEach(u => { try { u(); } catch (e) {} }); tabSubs.board = []; }
+  tsub("board", db.collection("visits").where("date", "==", date).onSnapshot(snap => {
+    S.board.visits = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    if (S.tab === "board") renderBoard();
+  }, e => toast(errText(e))));
+  tsub("board", db.collection("staffDayStatus").where("date", "==", date).onSnapshot(snap => {
+    S.board.statuses = {}; snap.docs.forEach(d => { S.board.statuses[d.data().staffId] = d.data(); });
+    if (S.tab === "board") renderBoard();
+  }, () => {}));
+  tsub("board", db.collection("dayConfirmations").where("date", "==", date).onSnapshot(snap => {
+    S.board.confirms = {}; snap.docs.forEach(d => { S.board.confirms[d.data().staffId] = d.data(); });
+    if (S.tab === "board") renderBoard();
+  }, () => {}));
+  tsub("board", db.collection("dayMemos").doc(date).onSnapshot(doc => {
+    S.board.memo = doc.exists ? (doc.data().text || "") : "";
+    if (S.tab === "board") renderBoard();
+  }, () => {}));
+}
+function boardStaffRows() {
+  // 育休は行を作らない。事務は訪問行の対象外だが申し送り確認のため行は出す（訪問は入らない）
+  return S.staff.filter(s => s.status !== "childcare-leave");
+}
+function renderBoard() {
+  const el = $("#tab-board"); if (!el || S.tab !== "board") return;
+  const date = S.boardDate, isToday = date === todayStr();
+  const visits = S.board.visits;
+  const vOnly = visits.filter(v => v.kind === "visit" || v.kind === "emergency");
+  const planned = vOnly.filter(v => v.status !== "cancelled");
+  // キャンセル率：ご逝去は対象外、入院は14日経過で対象外（cancelledAt/updatedAtで判定）
+  const now = Date.now();
+  const rateTarget = vOnly.filter(v => {
+    if (v.status !== "cancelled") return true;
+    if (v.cancelReason === "deceased") return false;
+    if (v.cancelReason === "hospital") {
+      const at = v.cancelledAt ? Date.parse(v.cancelledAt) : (v.updatedAt ? Date.parse(v.updatedAt) : now);
+      if (now - at >= 14 * 24 * 3600 * 1000) return false;
+    }
+    return true;
+  });
+  const rateCancelled = rateTarget.filter(v => v.status === "cancelled").length;
+  const rate = rateTarget.length ? Math.round(rateCancelled / rateTarget.length * 1000) / 10 : 0;
+  const cancelCount = vOnly.filter(v => v.status === "cancelled").length;
+  const myId = myStaffId();
+  const myVisits = myId ? planned.filter(v => v.staffId === myId) : [];
+  const myMinutes = myVisits.reduce((a, v) => a + (v.endMin - v.startMin), 0);
+  const myConfirm = myId ? S.board.confirms[myId] : null;
+  const rows = boardStaffRows();
+
+  let html = '<div class="toolbar">'
+    + '<button type="button" class="btn small" id="bPrev">← 前日</button>'
+    + '<span class="date-title">' + fmtDateJP(date) + (isToday ? "（今日）" : "") + "</span>"
+    + '<button type="button" class="btn small" id="bNext">翌日 →</button>'
+    + '<input type="date" id="bDate" value="' + date + '" />'
+    + '<button type="button" class="btn small" id="bToday">今日</button>'
+    + '<span class="spacer"></span>'
+    + '<button type="button" class="btn primary small" id="bAdd">＋ 訪問を追加</button>'
+    + '<button type="button" class="btn small" id="bEmergency">緊急を追加</button>'
+    + "</div>";
+  html += '<div class="stat-row">'
+    + '<span class="stat">訪問 <b>' + planned.length + "</b> 件</span>"
+    + '<span class="stat">キャンセル <b>' + cancelCount + "</b> 件</span>"
+    + '<span class="stat">キャンセル率 <b>' + rate + "</b> %</span>"
+    + (myId ? '<span class="stat">自分の訪問 <b>' + myVisits.length + "</b> 件 ／ " + Math.floor(myMinutes / 60) + "時間" + (myMinutes % 60) + "分</span>" : "")
+    + "</div>";
+
+  // 毎朝の確認
+  html += '<div class="card"><h2>朝のスケジュール確認</h2>';
+  if (myId) {
+    html += myConfirm
+      ? '<p class="note" style="margin-bottom:.5rem;">確認済み（' + esc((myConfirm.confirmedAt || "").slice(11, 16)) + '）　<button type="button" class="btn small" id="bUnconfirm">取り消す</button></p>'
+      : '<p class="note" style="margin-bottom:.5rem;">自分の訪問 ' + myVisits.length + ' 件を確認したら押してください。</p><button type="button" class="btn primary small" id="bConfirm">確認済みにする</button>';
+  } else {
+    html += '<p class="note">あなたの職員IDが未連携のため、確認ボタンは使えません。管理者に連携を依頼してください。</p>';
+  }
+  if (isManager()) {
+    const targets = visitStaff();
+    const doneN = targets.filter(s => S.board.confirms[s.id]).length;
+    html += '<p class="note" style="margin:.6rem 0 .4rem;">確認済み ' + doneN + "／" + targets.length + "人</p><div class=\"confirm-chips\">"
+      + targets.map(s => {
+          const c = S.board.confirms[s.id];
+          return '<span class="chip' + (c ? " done" : "") + '">' + esc(s.name) + (c ? ' ✓ <span class="tm">' + esc((c.confirmedAt || "").slice(11, 16)) + "</span>" : " 未確認") + "</span>";
+        }).join("") + "</div>";
+  }
+  html += "</div>";
+
+  // タイムテーブル
+  html += '<div class="tt-scroll"><div class="tt">';
+  // ヘッダー（時刻）
+  html += '<div class="tt-head"><div class="tt-name"><span class="prof">' + esc(date) + '</span></div><div class="tt-lane">';
+  for (let h = DAY_START; h <= DAY_END; h += 60) {
+    const left = ((h - DAY_START) / (DAY_END - DAY_START) * 100);
+    html += '<span class="tt-grid" style="left:' + left + '%"></span><span class="tt-hour" style="left:' + left + '%">' + (h / 60) + ":00</span>";
+  }
+  html += "</div></div>";
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  rows.forEach((s, idx) => {
+    const st = S.board.statuses[s.id];
+    const leave = st && st.leaveType && st.leaveType !== "none" ? st.leaveType : null;
+    const leaveLabel = leave === "paid" ? "有給" : leave === "half-am" ? "午前休" : leave === "half-pm" ? "午後休" : "";
+    html += '<div class="tt-row"><div class="tt-name" ' + (isManager() ? 'data-status-for="' + s.id + '" title="勤務状況を変更" style="cursor:pointer"' : "") + '>'
+      + '<span class="nm"><span style="display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:' + staffColor(s, idx) + ';margin-right:.3rem;"></span>' + esc(s.name) + "</span><br />"
+      + '<span class="prof">' + (PROF_LABEL[s.profession] || s.profession) + "</span>"
+      + (leaveLabel ? '<br /><span class="leave">' + leaveLabel + "</span>" : "")
+      + "</div><div class=\"tt-lane\">";
+    for (let h = DAY_START; h <= DAY_END; h += 60) {
+      html += '<span class="tt-grid" style="left:' + ((h - DAY_START) / (DAY_END - DAY_START) * 100) + '%"></span>';
+    }
+    if (isToday && nowMin >= DAY_START && nowMin <= DAY_END) {
+      html += '<span class="tt-now" style="left:' + ((nowMin - DAY_START) / (DAY_END - DAY_START) * 100) + '%"></span>';
+    }
+    visits.filter(v => v.staffId === s.id).sort((a, b) => a.startMin - b.startMin).forEach(v => {
+      const left = Math.max(0, (v.startMin - DAY_START) / (DAY_END - DAY_START) * 100);
+      const width = Math.max(4, (v.endMin - v.startMin) / (DAY_END - DAY_START) * 100);
+      const col = staffColor(s, idx);
+      const kindLabel = v.kind === "meeting" ? "会議" : v.kind === "contract" ? "契約" : v.kind === "emergency" ? "緊急" : (v.insurance === "care" ? "介護" : "医療");
+      html += '<button type="button" class="visit' + (v.status === "cancelled" ? " cancelled" : "") + '" data-visit="' + v.id + '" style="left:' + left + "%;width:" + width + "%;background:" + col + "22;border-color:" + col + '">'
+        + '<span class="vp">' + esc(v.patientName) + "</span>"
+        + '<span class="vt">' + fmtMin(v.startMin) + "–" + fmtMin(v.endMin) + ' <span class="vkind' + (v.kind === "emergency" ? " emg" : "") + '">' + kindLabel + "</span>"
+        + (v.status === "cancelled" ? " キャンセル（" + esc(REASON_LABEL[v.cancelReason] || "") + "）" : "") + "</span></button>";
+    });
+    html += "</div></div>";
+  });
+  html += "</div></div>";
+  html += '<p class="note" style="margin-top:.5rem;">訪問ブロックをタップすると詳細・変更ができます。' + (isManager() ? "スタッフ名をタップすると勤務状況（有給・半休）を変更できます。" : "") + "</p>";
+
+  // 管理者メモ
+  html += '<div class="card" style="margin-top:1rem;"><h2>申し送りメモ</h2>'
+    + (S.board.memo ? '<p style="white-space:pre-wrap;">' + esc(S.board.memo) + "</p>" : '<p class="note">メモはありません。</p>')
+    + (isManager() ? '<div class="row-btns" style="margin-top:.6rem;"><button type="button" class="btn small" id="bMemoEdit">メモを編集</button></div>' : "")
+    + "</div>";
+
+  el.innerHTML = html;
+  $("#bPrev").onclick = () => { S.boardDate = addDays(S.boardDate, -1); subscribeBoard(S.boardDate); renderBoard(); };
+  $("#bNext").onclick = () => { S.boardDate = addDays(S.boardDate, 1); subscribeBoard(S.boardDate); renderBoard(); };
+  $("#bToday").onclick = () => { S.boardDate = todayStr(); subscribeBoard(S.boardDate); renderBoard(); };
+  $("#bDate").onchange = e => { if (e.target.value) { S.boardDate = e.target.value; subscribeBoard(S.boardDate); renderBoard(); } };
+  $("#bAdd").onclick = () => openVisitForm(null, false);
+  $("#bEmergency").onclick = () => openVisitForm(null, true);
+  const bc = $("#bConfirm"); if (bc) bc.onclick = () => setConfirmation(true);
+  const bu = $("#bUnconfirm"); if (bu) bu.onclick = () => setConfirmation(false);
+  const bm = $("#bMemoEdit"); if (bm) bm.onclick = openMemoForm;
+  $$("[data-visit]", el).forEach(b => b.addEventListener("click", () => openVisitDetail(b.dataset.visit)));
+  $$("[data-status-for]", el).forEach(n => n.addEventListener("click", () => openStatusForm(n.dataset.statusFor)));
+}
+async function setConfirmation(on) {
+  const myId = myStaffId(); if (!myId) return;
+  const ref = db.collection("dayConfirmations").doc(S.boardDate + "_" + myId);
+  try {
+    if (on) await ref.set({ date: S.boardDate, staffId: myId, confirmedAt: new Date().toISOString() });
+    else await ref.delete();
+    toast(on ? "確認済みにしました" : "確認を取り消しました");
+  } catch (e) { toast(errText(e)); }
+}
+function openMemoForm() {
+  openModal("<h2>申し送りメモ（" + fmtDateJP(S.boardDate) + '）</h2>'
+    + '<div class="field"><textarea id="memoText">' + esc(S.board.memo) + "</textarea></div>"
+    + '<div class="row-btns"><button type="button" class="btn primary" id="memoSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  $("#memoSave").onclick = async () => {
+    try {
+      await db.collection("dayMemos").doc(S.boardDate).set({ date: S.boardDate, text: $("#memoText").value, createdBy: S.user.uid });
+      logChange("memo", S.boardDate, ""); closeModal(); toast("保存しました");
+    } catch (e) { toast(errText(e)); }
+  };
+}
+function openStatusForm(staffId) {
+  const s = staffById(staffId); if (!s) return;
+  const cur = (S.board.statuses[staffId] || {}).leaveType || "none";
+  const opts = [["none", "通常勤務"], ["paid", "有給"], ["half-am", "午前休"], ["half-pm", "午後休"]]
+    .map(o => '<option value="' + o[0] + '"' + (cur === o[0] ? " selected" : "") + ">" + o[1] + "</option>").join("");
+  openModal("<h2>" + esc(s.name) + " さんの勤務状況（" + fmtDateJP(S.boardDate) + '）</h2>'
+    + '<div class="field"><label>勤務状況</label><select id="stType">' + opts + "</select></div>"
+    + '<div class="row-btns"><button type="button" class="btn primary" id="stSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  $("#stSave").onclick = async () => {
+    const v = $("#stType").value;
+    try {
+      const ref = db.collection("staffDayStatus").doc(S.boardDate + "_" + staffId);
+      if (v === "none") await ref.delete();
+      else await ref.set({ date: S.boardDate, staffId: staffId, leaveType: v, updatedBy: S.user.uid });
+      logChange("dayStatus", S.boardDate, s.name + ":" + v); closeModal(); toast("保存しました");
+    } catch (e) { toast(errText(e)); }
+  };
+}
+
+/* ---------- 訪問フォーム・詳細 ---------- */
+function visitFormHtml(v, emergency) {
+  const isNew = !v;
+  v = v || { date: S.boardDate, staffId: myStaffId() || (visitStaff()[0] || {}).id || "", patientName: "", startMin: emergency ? (new Date().getHours() * 60 + new Date().getMinutes()) : 540, endMin: 600, insurance: "medical", kind: emergency ? "emergency" : "visit", status: "planned", cancelReason: "", note: "" };
+  const staffOpts = visitStaff().map(s => '<option value="' + s.id + '"' + (v.staffId === s.id ? " selected" : "") + ">" + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + "）</option>").join("");
+  const staffField = isManager()
+    ? '<div class="field"><label>担当スタッフ</label><select id="vfStaff">' + staffOpts + "</select></div>"
+    : '<div class="field"><label>担当スタッフ</label><input value="' + esc(staffName(v.staffId)) + '" disabled /></div>';
+  return "<h2>" + (isNew ? "訪問を追加" : "訪問の詳細・変更") + "</h2>"
+    + '<div class="form-grid">'
+    + '<div class="field"><label>日付</label><input type="date" id="vfDate" value="' + esc(v.date) + '" /></div>'
+    + staffField
+    + '<div class="field full"><label>' + (v.kind === "meeting" || v.kind === "contract" ? "名称" : "利用者名") + '</label><input id="vfPatient" value="' + esc(v.patientName) + '" placeholder="（サンプル）佐藤一郎 など" /></div>'
+    + '<div class="field"><label>開始</label><input type="time" id="vfStart" value="' + fmtMin(v.startMin) + '" step="60" /></div>'
+    + '<div class="field"><label>終了</label><input type="time" id="vfEnd" value="' + fmtMin(v.endMin) + '" step="60" /></div>'
+    + '<div class="field"><label>種別</label><select id="vfKind">'
+    + [["visit", "訪問"], ["emergency", "緊急（臨時訪問）"], ["meeting", "会議"], ["contract", "契約"]].map(o => '<option value="' + o[0] + '"' + (v.kind === o[0] ? " selected" : "") + ">" + o[1] + "</option>").join("")
+    + "</select></div>"
+    + '<div class="field"><label>保険</label><select id="vfIns">'
+    + [["medical", "医療保険"], ["care", "介護保険"]].map(o => '<option value="' + o[0] + '"' + (v.insurance === o[0] ? " selected" : "") + ">" + o[1] + "</option>").join("")
+    + "</select></div>"
+    + '<div class="field"><label>状態</label><select id="vfStatus">'
+    + '<option value="planned"' + (v.status !== "cancelled" ? " selected" : "") + ">予定</option>"
+    + '<option value="cancelled"' + (v.status === "cancelled" ? " selected" : "") + ">キャンセル</option></select></div>"
+    + '<div class="field" id="vfReasonWrap"><label>キャンセル理由</label><select id="vfReason">'
+    + CANCEL_REASONS.map(r => '<option value="' + r.v + '"' + (v.cancelReason === r.v ? " selected" : "") + ">" + r.label + "</option>").join("")
+    + "</select></div>"
+    + '<div class="field full"><label>メモ</label><input id="vfNote" value="' + esc(v.cancelNote || v.note || "") + '" /></div>'
+    + "</div>"
+    + '<div class="row-btns"><button type="button" class="btn primary" id="vfSave">' + (isNew ? "追加する" : "保存する") + "</button>"
+    + (!isNew && isManager() ? '<button type="button" class="btn danger" id="vfDelete">削除</button>' : "")
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>'
+    + '<p class="note" id="vfHint" style="margin-top:.6rem;"></p>';
+}
+function openVisitForm(v, emergency) {
+  if (!isManager() && !myStaffId()) { toast("職員IDが未連携のため追加できません。管理者に連絡してください"); return; }
+  openModal(visitFormHtml(v, emergency));
+  const syncReason = () => {
+    const st = $("#vfStatus").value;
+    $("#vfReasonWrap").style.display = st === "cancelled" ? "" : "none";
+    const r = $("#vfReason").value;
+    $("#vfHint").textContent = st === "cancelled" && r === "deceased" ? "ご逝去は即終了扱いとなり、キャンセル率の対象から外れます。" : st === "cancelled" && r === "hospital" ? "入院は14日を過ぎるとキャンセル率・空き枠の対象から外れます。" : "";
+  };
+  $("#vfStatus").addEventListener("change", syncReason);
+  $("#vfReason").addEventListener("change", syncReason);
+  syncReason();
+  $("#vfSave").onclick = async () => {
+    const startMin = minOf($("#vfStart").value), endMin = minOf($("#vfEnd").value);
+    if (endMin <= startMin) { toast("終了は開始より後にしてください"); return; }
+    const name = $("#vfPatient").value.trim();
+    if (!name) { toast("利用者名を入力してください"); return; }
+    const status = $("#vfStatus").value;
+    const data = {
+      date: $("#vfDate").value || S.boardDate,
+      staffId: isManager() ? $("#vfStaff").value : myStaffId(),
+      patientName: name, startMin: startMin, endMin: endMin,
+      insurance: $("#vfIns").value, kind: $("#vfKind").value,
+      status: status,
+      cancelReason: status === "cancelled" ? $("#vfReason").value : "",
+      cancelNote: $("#vfNote").value || "",
+      source: "board", updatedAt: new Date().toISOString()
+    };
+    if (status === "cancelled" && (!v || v.status !== "cancelled")) data.cancelledAt = new Date().toISOString();
+    if (status !== "cancelled") data.cancelledAt = "";
+    try {
+      if (v && v.id) { await db.collection("visits").doc(v.id).update(data); logChange("visit.update", v.id, name); }
+      else { data.createdBy = S.user.uid; await db.collection("visits").add(data); logChange("visit.create", data.date, name); }
+      closeModal(); toast("保存しました");
+      if (data.date !== S.boardDate) { S.boardDate = data.date; subscribeBoard(S.boardDate); }
+      renderBoard();
+    } catch (e) { toast(errText(e)); }
+  };
+  const del = $("#vfDelete");
+  if (del) del.onclick = async () => {
+    try { await db.collection("visits").doc(v.id).delete(); logChange("visit.delete", v.id, v.patientName); closeModal(); toast("削除しました"); }
+    catch (e) { toast(errText(e)); }
+  };
+}
+function openVisitDetail(id) {
+  const v = S.board.visits.find(x => x.id === id) || S.tomorrow.visits.find(x => x.id === id);
+  if (!v) return;
+  const canEdit = isManager() || v.staffId === myStaffId();
+  if (!canEdit) {
+    openModal("<h2>" + esc(v.patientName) + "</h2><p>" + fmtDateJP(v.date) + " " + fmtMin(v.startMin) + "–" + fmtMin(v.endMin) + "<br />担当：" + esc(staffName(v.staffId)) + (v.status === "cancelled" ? "<br />キャンセル（" + esc(REASON_LABEL[v.cancelReason] || "") + "）" : "") + '</p><div class="row-btns"><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+    return;
+  }
+  openVisitForm(v, false);
+}
+
+/* ============================================================
+   オンコール予定表
+   ============================================================ */
+function weekMonday(ds) { const d = parseYmd(ds); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return ymd(d); }
+function initOncall() {
+  if (!S.oncallWeekStart) S.oncallWeekStart = weekMonday(todayStr());
+  if (!S.oncall.reqMonth) S.oncall.reqMonth = monthAdd(monthOf(todayStr()), 1);
+  subscribeOncall(); renderOncall();
+}
+function subscribeOncall() {
+  if (tabSubs.oncall) { tabSubs.oncall.forEach(u => { try { u(); } catch (e) {} }); tabSubs.oncall = []; }
+  const w0 = S.oncallWeekStart, w1 = addDays(w0, 6);
+  tsub("oncall", db.collection("oncallAssignments").where("date", ">=", w0).where("date", "<=", w1).onSnapshot(snap => {
+    snap.docs.forEach(d => { S.oncall.assigns[d.data().date] = Object.assign({ id: d.id }, d.data()); });
+    if (S.tab === "oncall") renderOncall();
+  }, e => toast(errText(e))));
+  const m = S.oncall.reqMonth;
+  tsub("oncall", db.collection("oncallRequests").where("month", "==", m).onSnapshot(snap => {
+    S.oncall.requests = {}; snap.docs.forEach(d => { const r = d.data(); S.oncall.requests[r.staffId + "_" + r.date] = Object.assign({ id: d.id }, r); });
+    if (S.tab === "oncall") renderOncall();
+  }, () => {}));
+  const cm = monthOf(todayStr());
+  const nq = isManager()
+    ? db.collection("nightVisits").where("date", ">=", monthStart(cm)).where("date", "<=", monthEnd(cm))
+    : db.collection("nightVisits").where("staffId", "==", myStaffId() || "__none__").where("date", ">=", monthStart(cm)).where("date", "<=", monthEnd(cm));
+  tsub("oncall", nq.onSnapshot(snap => {
+    S.oncall.night = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.date + a.startMin) < (b.date + b.startMin) ? -1 : 1);
+    if (S.tab === "oncall") renderOncall();
+  }, () => {}));
+}
+function nurses() { return S.staff.filter(s => s.profession === "NS" && s.status !== "childcare-leave"); }
+function renderOncall() {
+  const el = $("#tab-oncall"); if (!el || S.tab !== "oncall") return;
+  const w0 = S.oncallWeekStart;
+  let html = '<div class="toolbar"><button type="button" class="btn small" id="ocPrev">← 前の週</button>'
+    + '<span class="date-title">' + fmtDateJP(w0) + " の週</span>"
+    + '<button type="button" class="btn small" id="ocNext">次の週 →</button>'
+    + '<button type="button" class="btn small" id="ocThis">今週</button></div>';
+  html += '<div class="week-grid">';
+  ["月", "火", "水", "木", "金", "土", "日"].forEach((w, i) => {
+    html += '<div class="wh' + (i === 5 ? " sat" : i === 6 ? " sun" : "") + '">' + w + "</div>";
+  });
+  for (let i = 0; i < 7; i++) {
+    const ds = addDays(w0, i), d = parseYmd(ds), off = isOffDay(ds), hol = S.holidays[ds];
+    const a = S.oncall.assigns[ds];
+    html += '<button type="button" class="wcell' + (ds === todayStr() ? " today" : "") + (off ? " holiday" : "") + '" data-ocdate="' + ds + '">'
+      + '<span class="dnum">' + d.getDate() + "</span>"
+      + (hol ? '<span class="hol">' + esc(hol) + "</span>" : off ? '<span class="hol">休日</span>' : "")
+      + (a ? '<span class="who-name">' + esc(staffName(a.staffId)) + "</span>" : '<span class="unset">未定</span>')
+      + "</button>";
+  }
+  html += "</div>";
+  html += '<p class="note" style="margin-top:.5rem;">' + (isManager() ? "日をタップすると担当を変更できます（看護師のみ）。" : "日をタップするとその日のボードが開きます。担当の変更は管理者が行います。") + "</p>";
+
+  // 次月の希望 ○×
+  const m = S.oncall.reqMonth, nd = daysInMonth(m), myId = myStaffId();
+  html += '<div class="card" style="margin-top:1rem;"><h2>オンコール希望（' + fmtMonthJP(m) + '）</h2>'
+    + '<p class="note" style="margin-bottom:.6rem;">○＝入れる日、×＝入れない日。自分の行だけ変更できます。タップで ○→×→未入力 と切り替わります。</p>'
+    + '<div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th>';
+  for (let d = 1; d <= nd; d++) {
+    const ds = m + "-" + pad2(d), dow = parseYmd(ds).getDay();
+    html += '<th class="req-cell" style="' + (dow === 0 ? "color:var(--sun)" : dow === 6 ? "color:var(--sat)" : "") + '">' + d + "</th>";
+  }
+  html += "</tr>";
+  nurses().forEach(s => {
+    html += "<tr><th>" + esc(s.name) + "</th>";
+    for (let d = 1; d <= nd; d++) {
+      const ds = m + "-" + pad2(d);
+      const r = S.oncall.requests[s.id + "_" + ds];
+      const val = r ? r.value : "unset";
+      const mine = isManager() || s.id === myId;
+      html += '<td class="req-cell"><button type="button" class="req-btn ' + (val === "yes" ? "yes" : val === "no" ? "no" : "") + '" data-req="' + s.id + "|" + ds + '"' + (mine ? "" : " disabled") + ">" + (val === "yes" ? "○" : val === "no" ? "×" : "・") + "</button></td>";
+    }
+    html += "</tr>";
+  });
+  html += "</table></div>";
+  if (isManager()) html += '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="ocApplyReq">○希望を未定の日に仮セットする</button></div>';
+  html += "</div>";
+
+  // 夜間訪問の記録
+  html += '<div class="card"><h2>夜間訪問の記録（' + fmtMonthJP(monthOf(todayStr())) + '）</h2>'
+    + '<p class="note" style="margin-bottom:.6rem;">オンコール出動の記録です。月末手当チェックの「出動手当」に反映されます。</p>';
+  if (S.oncall.night.length === 0) html += '<p class="note">今月の記録はまだありません。</p>';
+  S.oncall.night.forEach(n => {
+    html += '<div class="item"><span class="ttl">' + fmtDateJP(n.date) + " " + fmtMin(n.startMin) + "〜（" + n.durationMin + '分）</span> '
+      + '<span class="meta">' + esc(staffName(n.staffId)) + "／" + esc(n.patientName) + (n.memo ? "／" + esc(n.memo) : "") + "</span> "
+      + ((isManager() || n.staffId === myId) ? '<button type="button" class="btn small danger" data-night-del="' + n.id + '">削除</button>' : "") + "</div>";
+  });
+  html += '<button type="button" class="btn primary small" id="nvAdd" style="margin-top:.4rem;">＋ 夜間訪問を記録</button></div>';
+
+  el.innerHTML = html;
+  $("#ocPrev").onclick = () => { S.oncallWeekStart = addDays(S.oncallWeekStart, -7); subscribeOncall(); renderOncall(); };
+  $("#ocNext").onclick = () => { S.oncallWeekStart = addDays(S.oncallWeekStart, 7); subscribeOncall(); renderOncall(); };
+  $("#ocThis").onclick = () => { S.oncallWeekStart = weekMonday(todayStr()); subscribeOncall(); renderOncall(); };
+  $$("[data-ocdate]", el).forEach(b => b.addEventListener("click", () => {
+    const ds = b.dataset.ocdate;
+    if (isManager()) openOncallAssign(ds); else { S.boardDate = ds; switchTab("board"); }
+  }));
+  $$("[data-req]", el).forEach(b => b.addEventListener("click", () => cycleRequest(b.dataset.req)));
+  $$("[data-night-del]", el).forEach(b => b.addEventListener("click", async () => {
+    try { await db.collection("nightVisits").doc(b.dataset.nightDel).delete(); toast("削除しました"); } catch (e) { toast(errText(e)); }
+  }));
+  const nv = $("#nvAdd"); if (nv) nv.onclick = openNightVisitForm;
+  const ap = $("#ocApplyReq"); if (ap) ap.onclick = applyRequestsToAssignments;
+}
+function openOncallAssign(ds) {
+  const cur = S.oncall.assigns[ds];
+  const opts = nurses().map(s => '<option value="' + s.id + '"' + (cur && cur.staffId === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>").join("");
+  openModal("<h2>オンコール担当（" + fmtDateJP(ds) + '）</h2>'
+    + '<div class="field"><label>担当（看護師）</label><select id="ocaStaff"><option value="">未定</option>' + opts + "</select></div>"
+    + '<div class="row-btns"><button type="button" class="btn primary" id="ocaSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  $("#ocaSave").onclick = async () => {
+    const sid = $("#ocaStaff").value;
+    try {
+      const q = await db.collection("oncallAssignments").where("date", "==", ds).get();
+      if (!sid) { for (const d of q.docs) await d.ref.delete(); delete S.oncall.assigns[ds]; }
+      else if (!q.empty) await q.docs[0].ref.update({ staffId: sid });
+      else await db.collection("oncallAssignments").add({ date: ds, staffId: sid, createdBy: S.user.uid });
+      logChange("oncall", ds, sid ? staffName(sid) : "未定");
+      closeModal(); subscribeOncall(); renderOncall(); toast("保存しました");
+    } catch (e) { toast(errText(e)); }
+  };
+}
+async function cycleRequest(key) {
+  const parts = key.split("|"), sid = parts[0], ds = parts[1];
+  const cur = S.oncall.requests[sid + "_" + ds];
+  const next = !cur || cur.value === "unset" ? "yes" : cur.value === "yes" ? "no" : "unset";
+  try {
+    if (cur) await db.collection("oncallRequests").doc(cur.id).update({ value: next, updatedAt: new Date().toISOString() });
+    else await db.collection("oncallRequests").add({ month: monthOf(ds), staffId: sid, date: ds, value: next, updatedAt: new Date().toISOString() });
+  } catch (e) { toast(errText(e)); }
+}
+async function applyRequestsToAssignments() {
+  const m = S.oncall.reqMonth, nd = daysInMonth(m);
+  try {
+    const existSnap = await db.collection("oncallAssignments").where("date", ">=", monthStart(m)).where("date", "<=", monthEnd(m)).get();
+    const taken = {}; existSnap.docs.forEach(d => taken[d.data().date] = true);
+    let count = 0;
+    for (let d = 1; d <= nd; d++) {
+      const ds = m + "-" + pad2(d);
+      if (taken[ds]) continue;
+      const yes = nurses().map(s => S.oncall.requests[s.id + "_" + ds]).find(r => r && r.value === "yes");
+      if (yes) { await db.collection("oncallAssignments").add({ date: ds, staffId: yes.staffId, createdBy: S.user.uid }); count++; }
+    }
+    toast(count ? count + "日分を仮セットしました" : "仮セットできる日はありませんでした");
+  } catch (e) { toast(errText(e)); }
+}
+function openNightVisitForm() {
+  const staffField = isManager()
+    ? '<div class="field"><label>担当スタッフ</label><select id="nvStaff">' + nurses().concat(S.staff.filter(s => s.profession !== "NS" && s.status !== "childcare-leave")).map(s => '<option value="' + s.id + '">' + esc(s.name) + "</option>").join("") + "</select></div>"
+    : '<div class="field"><label>担当スタッフ</label><input value="' + esc(staffName(myStaffId())) + '" disabled /></div>';
+  openModal("<h2>夜間訪問を記録</h2><div class=\"form-grid\">"
+    + '<div class="field"><label>日付</label><input type="date" id="nvDate" value="' + todayStr() + '" /></div>'
+    + staffField
+    + '<div class="field full"><label>利用者名</label><input id="nvPatient" placeholder="（サンプル）佐藤一郎 など" /></div>'
+    + '<div class="field"><label>開始時刻</label><input type="time" id="nvStart" value="21:00" step="60" /></div>'
+    + '<div class="field"><label>所要時間（分）</label><input type="number" id="nvDur" value="60" min="5" step="5" /></div>'
+    + '<div class="field full"><label>メモ</label><input id="nvMemo" /></div></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="nvSave">記録する</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  $("#nvSave").onclick = async () => {
+    const name = $("#nvPatient").value.trim(); if (!name) { toast("利用者名を入力してください"); return; }
+    const data = { date: $("#nvDate").value || todayStr(), staffId: isManager() ? $("#nvStaff").value : myStaffId(), patientName: name, startMin: minOf($("#nvStart").value), durationMin: Math.max(5, +$("#nvDur").value || 60), memo: $("#nvMemo").value || "" };
+    try { await db.collection("nightVisits").add(data); logChange("nightVisit", data.date, name); closeModal(); toast("記録しました"); }
+    catch (e) { toast(errText(e)); }
+  };
+}
+
+/* ============================================================
+   ケアマネ依頼
+   ============================================================ */
+function initCare() {
+  if (tabSubs.care) { tabSubs.care.forEach(u => { try { u(); } catch (e) {} }); tabSubs.care = []; }
+  tsub("care", db.collection("careRequests").orderBy("receivedDate", "desc").onSnapshot(snap => {
+    S.care.list = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    if (S.tab === "care") renderCare();
+  }, e => toast(errText(e))));
+  tsub("care", db.collection("careRequestChecklist").onSnapshot(snap => {
+    S.care.checklists = {}; snap.docs.forEach(d => S.care.checklists[d.id] = d.data());
+    if (S.tab === "care") renderCare();
+  }, () => {}));
+  renderCare();
+}
+function renderCare() {
+  const el = $("#tab-care"); if (!el || S.tab !== "care") return;
+  let html = '<div class="toolbar"><span class="date-title">ケアマネ依頼</span><span class="spacer"></span>'
+    + (isManager() ? '<button type="button" class="btn primary small" id="crAdd">＋ 依頼を追加</button>' : "") + "</div>";
+  if (S.care.list.length === 0) html += '<div class="card"><p class="note">依頼はまだありません。</p></div>';
+  S.care.list.forEach(r => {
+    const cl = S.care.checklists[r.id] || { items: {} };
+    const replied = !!(cl.items && cl.items.reply);
+    const typeLabel = r.type === "nursing" ? "看護" : r.type === "rehab" ? "リハビリ" : "看護＋リハビリ";
+    html += '<div class="item"><div><span class="ttl">' + esc(r.office || "事業所未入力") + "／" + esc(r.careManager || "") + '</span> '
+      + '<span class="badge ' + (replied ? "ok" : "wait") + '">' + (replied ? "先方へ返答済み" : "返答待ち") + "</span> "
+      + '<span class="badge">' + esc(r.status || "受付") + "</span></div>"
+      + '<p class="meta">受付：' + esc(r.receivedDate || "") + "｜種別：" + typeLabel
+      + "｜週回数：看護 " + (r.weeklyNursing || 0) + "回・リハビリ " + (r.weeklyRehab || 0) + "回"
+      + (r.desiredWeekday ? "｜希望：" + esc(r.desiredWeekday) + " " + esc(r.desiredAmPm || "") : "")
+      + (r.assigneeStaffId ? "｜担当：" + esc(staffName(r.assigneeStaffId)) : "")
+      + (r.contractDate ? "｜契約日：" + esc(r.contractDate) : "")
+      + (r.firstVisitDate ? "｜初回訪問：" + esc(r.firstVisitDate) : "")
+      + (r.memo ? "<br />" + esc(r.memo) : "") + "</p>";
+    if (isManager()) {
+      html += '<ul class="check-list">' + CHECKLIST_ITEMS.map(it =>
+        '<li><label><input type="checkbox" data-check="' + r.id + "|" + it.k + '"' + (cl.items && cl.items[it.k] ? " checked" : "") + " /> " + it.label + "</label></li>").join("") + "</ul>"
+        + '<div class="row-btns" style="margin-top:.5rem;"><button type="button" class="btn small" data-cr-edit="' + r.id + '">編集</button>'
+        + '<button type="button" class="btn small danger" data-cr-del="' + r.id + '">削除</button></div>';
+    } else {
+      const done = CHECKLIST_ITEMS.filter(it => cl.items && cl.items[it.k]).length;
+      html += '<p class="meta">進捗チェック：' + done + "／" + CHECKLIST_ITEMS.length + " 項目完了</p>";
+    }
+    html += "</div>";
+  });
+  el.innerHTML = html;
+  const add = $("#crAdd"); if (add) add.onclick = () => openCareForm(null);
+  $$("[data-check]", el).forEach(c => c.addEventListener("change", async () => {
+    const parts = c.dataset.check.split("|"), rid = parts[0], k = parts[1];
+    const cur = (S.care.checklists[rid] || { items: {} }).items || {};
+    const items = Object.assign({}, cur); items[k] = c.checked;
+    try { await db.collection("careRequestChecklist").doc(rid).set({ requestId: rid, items: items, updatedAt: new Date().toISOString() }, { merge: true }); }
+    catch (e) { toast(errText(e)); c.checked = !c.checked; }
+  }));
+  $$("[data-cr-edit]", el).forEach(b => b.addEventListener("click", () => openCareForm(S.care.list.find(r => r.id === b.dataset.crEdit))));
+  $$("[data-cr-del]", el).forEach(b => b.addEventListener("click", async () => {
+    try { await db.collection("careRequests").doc(b.dataset.crDel).delete(); toast("削除しました"); } catch (e) { toast(errText(e)); }
+  }));
+}
+function openCareForm(r) {
+  r = r || { receivedDate: todayStr(), office: "", careManager: "", type: "nursing", weeklyNursing: 1, weeklyRehab: 0, desiredWeekday: "", desiredAmPm: "", status: "受付", assigneeStaffId: "", contractDate: "", firstVisitDate: "", memo: "" };
+  const staffOpts = '<option value="">未定</option>' + visitStaff().map(s => '<option value="' + s.id + '"' + (r.assigneeStaffId === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>").join("");
+  openModal("<h2>" + (r.id ? "ケアマネ依頼を編集" : "ケアマネ依頼を追加") + '</h2><div class="form-grid">'
+    + '<div class="field"><label>受付日</label><input type="date" id="cfDate" value="' + esc(r.receivedDate) + '" /></div>'
+    + '<div class="field"><label>状態</label><select id="cfStatus">' + ["受付", "対応中", "契約済", "見送り"].map(s => '<option' + (r.status === s ? " selected" : "") + ">" + s + "</option>").join("") + "</select></div>"
+    + '<div class="field"><label>居宅介護支援事業所</label><input id="cfOffice" value="' + esc(r.office) + '" /></div>'
+    + '<div class="field"><label>ケアマネ名</label><input id="cfCm" value="' + esc(r.careManager) + '" /></div>'
+    + '<div class="field"><label>種別</label><select id="cfType">' + [["nursing", "看護"], ["rehab", "リハビリ"], ["both", "看護＋リハビリ"]].map(o => '<option value="' + o[0] + '"' + (r.type === o[0] ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select></div>"
+    + '<div class="field"><label>担当スタッフ</label><select id="cfAssignee">' + staffOpts + "</select></div>"
+    + '<div class="field"><label>週回数（看護）</label><input type="number" id="cfWn" min="0" value="' + (r.weeklyNursing || 0) + '" /></div>'
+    + '<div class="field"><label>週回数（リハビリ）</label><input type="number" id="cfWr" min="0" value="' + (r.weeklyRehab || 0) + '" /></div>'
+    + '<div class="field"><label>希望曜日</label><input id="cfWeekday" value="' + esc(r.desiredWeekday || "") + '" placeholder="例：月・木" /></div>'
+    + '<div class="field"><label>希望時間帯</label><select id="cfAmpm"><option value="">指定なし</option><option' + (r.desiredAmPm === "午前" ? " selected" : "") + ">午前</option><option" + (r.desiredAmPm === "午後" ? " selected" : "") + ">午後</option></select></div>"
+    + '<div class="field"><label>契約日</label><input type="date" id="cfContract" value="' + esc(r.contractDate || "") + '" /></div>'
+    + '<div class="field"><label>初回訪問日</label><input type="date" id="cfFirst" value="' + esc(r.firstVisitDate || "") + '" /></div>'
+    + '<div class="field full"><label>メモ</label><textarea id="cfMemo">' + esc(r.memo || "") + "</textarea></div></div>"
+    + '<div class="row-btns"><button type="button" class="btn primary" id="cfSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  $("#cfSave").onclick = async () => {
+    const data = { receivedDate: $("#cfDate").value, office: $("#cfOffice").value.trim(), careManager: $("#cfCm").value.trim(), type: $("#cfType").value, weeklyNursing: +$("#cfWn").value || 0, weeklyRehab: +$("#cfWr").value || 0, desiredWeekday: $("#cfWeekday").value.trim(), desiredAmPm: $("#cfAmpm").value, status: $("#cfStatus").value, assigneeStaffId: $("#cfAssignee").value, contractDate: $("#cfContract").value, firstVisitDate: $("#cfFirst").value, memo: $("#cfMemo").value };
+    try {
+      if (r.id) await db.collection("careRequests").doc(r.id).update(data);
+      else { data.createdBy = S.user.uid; await db.collection("careRequests").add(data); }
+      logChange("careRequest", r.id || "new", data.office); closeModal(); toast("保存しました");
+    } catch (e) { toast(errText(e)); }
+  };
+}
+
+/* ============================================================
+   上限管理
+   ============================================================ */
+function initCap() {
+  if (tabSubs.cap) { tabSubs.cap.forEach(u => { try { u(); } catch (e) {} }); tabSubs.cap = []; }
+  tsub("cap", db.collection("capPatients").onSnapshot(snap => {
+    S.cap = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    if (S.tab === "cap") renderCap();
+  }, e => toast(errText(e))));
+  renderCap();
+}
+function renderCap() {
+  const el = $("#tab-cap"); if (!el || S.tab !== "cap") return;
+  const myId = myStaffId();
+  let html = '<div class="toolbar"><span class="date-title">上限管理表</span><span class="spacer"></span>'
+    + (isManager() ? '<button type="button" class="btn primary small" id="capAdd">＋ 対象者を追加</button>' : "") + "</div>"
+    + '<p class="note" style="margin-bottom:.8rem;">上限管理の対象者一覧です。担当スタッフは自分の担当分を確認済みにできます。</p>';
+  const list = S.cap.filter(p => p.active !== false);
+  if (list.length === 0) html += '<div class="card"><p class="note">対象者はまだいません。</p></div>';
+  list.forEach(p => {
+    const mine = isManager() || p.assigneeStaffId === myId;
+    html += '<div class="item"><span class="ttl">' + esc(p.patientName) + "</span> "
+      + (p.confirmed ? '<span class="badge ok">確認済み' + (p.confirmedAt ? "（" + esc(p.confirmedAt.slice(0, 10)) + "）" : "") + "</span>" : '<span class="badge wait">未確認</span>')
+      + '<p class="meta">担当：' + esc(staffName(p.assigneeStaffId)) + (p.memo ? "｜" + esc(p.memo) : "") + "</p>"
+      + '<div class="row-btns" style="margin-top:.5rem;">'
+      + (mine ? '<button type="button" class="btn small" data-cap-toggle="' + p.id + '">' + (p.confirmed ? "未確認に戻す" : "確認済みにする") + "</button>" : "")
+      + (isManager() ? '<button type="button" class="btn small" data-cap-edit="' + p.id + '">編集</button><button type="button" class="btn small danger" data-cap-del="' + p.id + '">対象から外す</button>' : "")
+      + "</div></div>";
+  });
+  el.innerHTML = html;
+  const add = $("#capAdd"); if (add) add.onclick = () => openCapForm(null);
+  $$("[data-cap-toggle]", el).forEach(b => b.addEventListener("click", async () => {
+    const p = S.cap.find(x => x.id === b.dataset.capToggle); if (!p) return;
+    try { await db.collection("capPatients").doc(p.id).update({ confirmed: !p.confirmed, confirmedAt: !p.confirmed ? new Date().toISOString() : "" }); }
+    catch (e) { toast(errText(e)); }
+  }));
+  $$("[data-cap-edit]", el).forEach(b => b.addEventListener("click", () => openCapForm(S.cap.find(x => x.id === b.dataset.capEdit))));
+  $$("[data-cap-del]", el).forEach(b => b.addEventListener("click", async () => {
+    try { await db.collection("capPatients").doc(b.dataset.capDel).update({ active: false }); toast("対象から外しました"); } catch (e) { toast(errText(e)); }
+  }));
+}
+function openCapForm(p) {
+  p = p || { patientName: "", memo: "", assigneeStaffId: "" };
+  const staffOpts = '<option value="">未定</option>' + visitStaff().map(s => '<option value="' + s.id + '"' + (p.assigneeStaffId === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>").join("");
+  openModal("<h2>" + (p.id ? "上限管理の対象者を編集" : "上限管理の対象者を追加") + '</h2><div class="form-grid">'
+    + '<div class="field full"><label>利用者名</label><input id="cpName" value="' + esc(p.patientName) + '" placeholder="（サンプル）佐藤一郎 など" /></div>'
+    + '<div class="field"><label>担当スタッフ</label><select id="cpAssignee">' + staffOpts + "</select></div>"
+    + '<div class="field"><label>メモ</label><input id="cpMemo" value="' + esc(p.memo || "") + '" /></div></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="cpSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  $("#cpSave").onclick = async () => {
+    const name = $("#cpName").value.trim(); if (!name) { toast("利用者名を入力してください"); return; }
+    const data = { patientName: name, assigneeStaffId: $("#cpAssignee").value, memo: $("#cpMemo").value, active: true };
+    try {
+      if (p.id) await db.collection("capPatients").doc(p.id).update(data);
+      else { data.confirmed = false; data.confirmedAt = ""; await db.collection("capPatients").add(data); }
+      closeModal(); toast("保存しました");
+    } catch (e) { toast(errText(e)); }
+  };
+}
+
+/* ============================================================
+   特指示
+   ============================================================ */
+function initSpecial() {
+  if (tabSubs.special) { tabSubs.special.forEach(u => { try { u(); } catch (e) {} }); tabSubs.special = []; }
+  tsub("special", db.collection("specialInstructions").orderBy("startDate", "desc").onSnapshot(snap => {
+    S.special = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    if (S.tab === "special") renderSpecial();
+  }, e => toast(errText(e))));
+  renderSpecial();
+}
+function specialStatus(si) {
+  const t = todayStr();
+  if (t < si.startDate) return { label: "開始前", cls: "wait" };
+  if (t > si.endDate) return { label: "終了", cls: "" };
+  const remain = Math.round((parseYmd(si.endDate) - parseYmd(t)) / 86400000);
+  return { label: "期間中（あと" + remain + "日）", cls: "ok" };
+}
+function renderSpecial() {
+  const el = $("#tab-special"); if (!el || S.tab !== "special") return;
+  const m = S.specialMonth;
+  let html = '<div class="toolbar"><button type="button" class="btn small" id="spPrev">←</button>'
+    + '<span class="date-title">特指示 ' + fmtMonthJP(m) + "</span>"
+    + '<button type="button" class="btn small" id="spNext">→</button><span class="spacer"></span>'
+    + (isManager() ? '<button type="button" class="btn primary small" id="spAdd">＋ 特指示を追加</button>' : "") + "</div>";
+  // 帯カレンダー
+  const first = parseYmd(monthStart(m)), startDow = first.getDay();
+  const gridStart = addDays(monthStart(m), -startDow), nd = daysInMonth(m);
+  const totalCells = Math.ceil((startDow + nd) / 7) * 7;
+  html += '<div class="card"><div class="band-cal">';
+  ["日", "月", "火", "水", "木", "金", "土"].forEach(w => html += '<div style="text-align:center;font-weight:700;font-size:.78rem;">' + w + "</div>");
+  for (let i = 0; i < totalCells; i++) {
+    const ds = addDays(gridStart, i), inMonth = monthOf(ds) === m, d = parseYmd(ds);
+    html += '<div class="band-day' + (inMonth ? "" : " dim") + '"><span class="dn">' + d.getDate() + "</span>";
+    S.special.forEach((si, idx) => {
+      if (ds >= si.startDate && ds <= si.endDate) {
+        html += '<span class="band" style="background:' + STAFF_COLORS[idx % STAFF_COLORS.length] + '">' + (ds === si.startDate ? esc(si.patientName) : "　") + "</span>";
+      }
+    });
+    html += "</div>";
+  }
+  html += "</div></div>";
+  // 一覧
+  if (S.special.length === 0) html += '<div class="card"><p class="note">特指示はまだ登録されていません。</p></div>';
+  S.special.forEach((si, idx) => {
+    const st = specialStatus(si);
+    const days = Math.round((parseYmd(si.endDate) - parseYmd(si.startDate)) / 86400000) + 1;
+    html += '<div class="item"><span class="ttl"><span style="display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:' + STAFF_COLORS[idx % STAFF_COLORS.length] + ';margin-right:.35rem;"></span>' + esc(si.patientName) + '</span> '
+      + '<span class="badge ' + st.cls + '">' + st.label + "</span>"
+      + '<p class="meta">' + fmtDateJP(si.startDate) + " 〜 " + fmtDateJP(si.endDate) + "（" + days + "日間）" + (si.memo ? "｜" + esc(si.memo) : "") + "</p>"
+      + (isManager() ? '<div class="row-btns" style="margin-top:.4rem;"><button type="button" class="btn small" data-sp-edit="' + si.id + '">編集</button><button type="button" class="btn small danger" data-sp-del="' + si.id + '">削除</button></div>' : "")
+      + "</div>";
+  });
+  el.innerHTML = html;
+  $("#spPrev").onclick = () => { S.specialMonth = monthAdd(S.specialMonth, -1); renderSpecial(); };
+  $("#spNext").onclick = () => { S.specialMonth = monthAdd(S.specialMonth, 1); renderSpecial(); };
+  const add = $("#spAdd"); if (add) add.onclick = () => openSpecialForm(null);
+  $$("[data-sp-edit]", el).forEach(b => b.addEventListener("click", () => openSpecialForm(S.special.find(x => x.id === b.dataset.spEdit))));
+  $$("[data-sp-del]", el).forEach(b => b.addEventListener("click", async () => {
+    try { await db.collection("specialInstructions").doc(b.dataset.spDel).delete(); toast("削除しました"); } catch (e) { toast(errText(e)); }
+  }));
+}
+function openSpecialForm(si) {
+  si = si || { patientName: "", startDate: todayStr(), endDate: addDays(todayStr(), 13), memo: "" };
+  openModal("<h2>" + (si.id ? "特指示を編集" : "特指示を追加") + '</h2><div class="form-grid">'
+    + '<div class="field full"><label>利用者名</label><input id="sfName" value="' + esc(si.patientName) + '" placeholder="（サンプル）佐藤一郎 など" /></div>'
+    + '<div class="field"><label>開始日</label><input type="date" id="sfStart" value="' + esc(si.startDate) + '" /></div>'
+    + '<div class="field"><label>終了日</label><input type="date" id="sfEnd" value="' + esc(si.endDate) + '" /></div>'
+    + '<div class="field full"><label>メモ</label><input id="sfMemo" value="' + esc(si.memo || "") + '" /></div></div>'
+    + '<p class="note" id="sfWarn" style="margin-top:.5rem;"></p>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="sfSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  const warn = () => {
+    const s = $("#sfStart").value, e = $("#sfEnd").value;
+    if (s && e) { const days = Math.round((parseYmd(e) - parseYmd(s)) / 86400000) + 1; $("#sfWarn").textContent = days > 14 ? "期間が14日を超えています（" + days + "日間）。指示書の期間を確認してください。" : "期間：" + days + "日間"; }
+  };
+  $("#sfStart").addEventListener("change", warn); $("#sfEnd").addEventListener("change", warn); warn();
+  $("#sfSave").onclick = async () => {
+    const name = $("#sfName").value.trim(); if (!name) { toast("利用者名を入力してください"); return; }
+    const data = { patientName: name, startDate: $("#sfStart").value, endDate: $("#sfEnd").value, memo: $("#sfMemo").value };
+    if (!data.startDate || !data.endDate || data.endDate < data.startDate) { toast("期間を確認してください"); return; }
+    try {
+      if (si.id) await db.collection("specialInstructions").doc(si.id).update(data);
+      else { data.createdBy = S.user.uid; await db.collection("specialInstructions").add(data); }
+      closeModal(); toast("保存しました");
+    } catch (e) { toast(errText(e)); }
+  };
+}
+
+/* ============================================================
+   明日の確認
+   ============================================================ */
+function initTomorrow() {
+  const tm = addDays(todayStr(), 1);
+  if (tabSubs.tomorrow) { tabSubs.tomorrow.forEach(u => { try { u(); } catch (e) {} }); tabSubs.tomorrow = []; }
+  tsub("tomorrow", db.collection("visits").where("date", "==", tm).onSnapshot(snap => {
+    S.tomorrow.visits = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    if (S.tab === "tomorrow") renderTomorrow();
+  }, e => toast(errText(e))));
+  tsub("tomorrow", db.collection("dayConfirmations").where("date", "==", tm).onSnapshot(snap => {
+    S.tomorrow.confirms = {}; snap.docs.forEach(d => { S.tomorrow.confirms[d.data().staffId] = d.data(); });
+    if (S.tab === "tomorrow") renderTomorrow();
+  }, () => {}));
+  renderTomorrow();
+}
+function renderTomorrow() {
+  const el = $("#tab-tomorrow"); if (!el || S.tab !== "tomorrow") return;
+  const tm = addDays(todayStr(), 1), myId = myStaffId();
+  let html = '<div class="toolbar"><span class="date-title">明日 ' + fmtDateJP(tm) + ' の予定</span><span class="spacer"></span>'
+    + '<button type="button" class="btn small" id="tmOpen">明日のボードを開く</button></div>';
+  const groups = {};
+  S.tomorrow.visits.filter(v => v.status !== "cancelled").forEach(v => { (groups[v.staffId] = groups[v.staffId] || []).push(v); });
+  const rows = isManager() ? boardStaffRows() : S.staff.filter(s => s.id === myId);
+  if (rows.length === 0) html += '<div class="card"><p class="note">職員IDが未連携です。</p></div>';
+  rows.forEach(s => {
+    const list = (groups[s.id] || []).sort((a, b) => a.startMin - b.startMin);
+    html += '<div class="item"><span class="ttl">' + esc(s.name) + '</span> <span class="meta">' + list.length + "件</span> "
+      + (S.tomorrow.confirms[s.id] ? '<span class="badge ok">確認済み</span>' : "")
+      + (list.length ? list.map(v => '<p class="meta" style="margin-top:.25rem;">' + fmtMin(v.startMin) + "–" + fmtMin(v.endMin) + "　" + esc(v.patientName) + (v.kind === "emergency" ? "（緊急）" : v.kind === "meeting" ? "（会議）" : v.kind === "contract" ? "（契約）" : "") + "</p>").join("") : '<p class="meta" style="margin-top:.25rem;">訪問はありません。</p>')
+      + "</div>";
+  });
+  const canc = S.tomorrow.visits.filter(v => v.status === "cancelled");
+  if (canc.length) html += '<div class="card"><h2>明日のキャンセル</h2>' + canc.map(v => '<p class="meta">' + esc(staffName(v.staffId)) + "／" + esc(v.patientName) + "（" + esc(REASON_LABEL[v.cancelReason] || "") + "）</p>").join("") + "</div>";
+  el.innerHTML = html;
+  $("#tmOpen").onclick = () => { S.boardDate = tm; switchTab("board"); };
+}
+
+/* ============================================================
+   空き枠（管理者のみ）
+   ============================================================ */
+function initAvail() { renderAvail(); }
+function renderAvail() {
+  const el = $("#tab-avail"); if (!el || S.tab !== "avail") return;
+  const w0 = S.oncallWeekStart || weekMonday(todayStr());
+  let html = '<div class="toolbar"><button type="button" class="btn small" id="avPrev">← 前の週</button>'
+    + '<span class="date-title">空き枠 ' + fmtDateJP(w0) + ' の週</span>'
+    + '<button type="button" class="btn small" id="avNext">次の週 →</button></div>'
+    + '<p class="note" style="margin-bottom:.8rem;">ケアマネ共有用の空き状況です（午前 8:00–12:00／午後 12:00–18:00）。予定が入っていない枠を「空き」と表示します。職員の個別スケジュールは含みません。</p>'
+    + '<div id="availBody"><p class="note">読み込み中…</p></div>';
+  el.innerHTML = html;
+  $("#avPrev").onclick = () => { S.oncallWeekStart = addDays(w0, -7); renderAvail(); };
+  $("#avNext").onclick = () => { S.oncallWeekStart = addDays(w0, 7); renderAvail(); };
+  const w1 = addDays(w0, 6);
+  db.collection("visits").where("date", ">=", w0).where("date", "<=", w1).get().then(snap => {
+    if (S.tab !== "avail") return;
+    const vs = snap.docs.map(d => d.data()).filter(v => v.status !== "cancelled" && (v.kind === "visit" || v.kind === "emergency"));
+    const body = $("#availBody"); if (!body) return;
+    let t = '<div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th>';
+    for (let i = 0; i < 7; i++) { const ds = addDays(w0, i), d = parseYmd(ds); t += "<th style=\"text-align:center;" + (isOffDay(ds) ? "color:var(--danger);" : "") + '">' + (d.getMonth() + 1) + "/" + d.getDate() + "<br />" + WEEKDAYS[d.getDay()] + "</th>"; }
+    t += "</tr>";
+    visitStaff().forEach(s => {
+      t += "<tr><th>" + esc(s.name) + "<br /><span class=\"note\">" + (PROF_LABEL[s.profession] || "") + "</span></th>";
+      for (let i = 0; i < 7; i++) {
+        const ds = addDays(w0, i);
+        const dayVs = vs.filter(v => v.staffId === s.id && v.date === ds);
+        const am = dayVs.filter(v => v.startMin < 720).length, pm = dayVs.filter(v => v.startMin >= 720).length;
+        const cell = (n, label) => n === 0 ? '<span class="avail-free">' + label + " 空き</span>" : n <= 1 ? '<span class="avail-busy">' + label + " " + n + "件</span>" : '<span class="avail-full">' + label + " " + n + "件</span>";
+        t += '<td class="avail-cell">' + cell(am, "午前") + "<br />" + cell(pm, "午後") + "</td>";
+      }
+      t += "</tr>";
+    });
+    t += "</table></div>";
+    body.innerHTML = t;
+  }).catch(e => { const b = $("#availBody"); if (b) b.innerHTML = '<p class="note">' + esc(errText(e)) + "</p>"; });
+}
+
+/* ============================================================
+   月次運営（管理者のみ）
+   ============================================================ */
+function initOps() {
+  if (tabSubs.ops) { tabSubs.ops.forEach(u => { try { u(); } catch (e) {} }); tabSubs.ops = []; }
+  const m = S.opsMonth;
+  tsub("ops", db.collection("visits").where("date", ">=", monthStart(m)).where("date", "<=", monthEnd(m)).onSnapshot(snap => {
+    S.ops.visits = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    if (S.tab === "ops") renderOps();
+  }, e => toast(errText(e))));
+  tsub("ops", db.collection("monthlyRecords").where("month", "==", m).onSnapshot(snap => {
+    S.ops.records = {}; snap.docs.forEach(d => { const r = d.data(); S.ops.records[r.staffId + "_" + r.field] = Object.assign({ id: d.id }, r); });
+    if (S.tab === "ops") renderOps();
+  }, () => {}));
+  renderOps();
+}
+function renderOps() {
+  const el = $("#tab-ops"); if (!el || S.tab !== "ops") return;
+  const m = S.opsMonth;
+  const vs = S.ops.visits.filter(v => v.kind === "visit" || v.kind === "emergency");
+  const planned = vs.filter(v => v.status !== "cancelled");
+  const cancelled = vs.filter(v => v.status === "cancelled");
+  const totalMin = planned.reduce((a, v) => a + (v.endMin - v.startMin), 0);
+  let html = '<div class="toolbar"><span class="date-title">月次運営</span><input type="month" id="opsMonth" value="' + m + '" /></div>';
+  html += '<div class="stat-row"><span class="stat">訪問（予定） <b>' + planned.length + '</b> 件</span>'
+    + '<span class="stat">訪問時間 <b>' + (Math.round(totalMin / 6) / 10) + '</b> 時間</span>'
+    + '<span class="stat">キャンセル <b>' + cancelled.length + '</b> 件</span>'
+    + '<span class="stat">緊急 <b>' + planned.filter(v => v.kind === "emergency").length + '</b> 件</span></div>';
+  html += '<div class="card"><h2>キャンセル理由の内訳</h2>'
+    + (cancelled.length ? CANCEL_REASONS.map(r => {
+        const n = cancelled.filter(v => v.cancelReason === r.v).length;
+        return n ? '<p class="meta">' + r.label + "：" + n + " 件</p>" : "";
+      }).join("") : '<p class="note">キャンセルはありません。</p>') + "</div>";
+  html += '<div class="card"><h2>スタッフ別 月間時間</h2><div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th><th class="num">訪問件数</th><th class="num">訪問時間</th><th class="num">実績入力（手入力）</th><th></th></tr>';
+  visitStaff().forEach(s => {
+    const mine = planned.filter(v => v.staffId === s.id);
+    const mins = mine.reduce((a, v) => a + (v.endMin - v.startMin), 0);
+    const rec = S.ops.records[s.id + "_actualHours"];
+    html += "<tr><td>" + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + ')</td><td class="num">' + mine.length + '</td><td class="num">' + (Math.round(mins / 6) / 10) + ' 時間</td><td class="num">' + (rec ? esc(String(rec.value)) + " 時間" : "―") + '</td>'
+      + '<td><button type="button" class="btn small" data-ops-edit="' + s.id + '">入力</button></td></tr>';
+  });
+  html += '</table></div><p class="note" style="margin-top:.5rem;">訪問時間は予定ベースの自動集計です。「実績入力」は管理者が手で入れる欄で、自動集計とは別に保存されます。</p></div>';
+  el.innerHTML = html;
+  $("#opsMonth").onchange = e => { if (e.target.value) { S.opsMonth = e.target.value; initOps(); } };
+  $$("[data-ops-edit]", el).forEach(b => b.addEventListener("click", () => {
+    const s = staffById(b.dataset.opsEdit); const rec = S.ops.records[s.id + "_actualHours"];
+    openModal("<h2>" + esc(s.name) + " さんの実績入力（" + fmtMonthJP(S.opsMonth) + '）</h2>'
+      + '<div class="field"><label>実績時間（時間）</label><input type="number" id="recVal" step="0.5" min="0" value="' + (rec ? esc(String(rec.value)) : "") + '" /></div>'
+      + '<div class="row-btns"><button type="button" class="btn primary" id="recSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+    $("#recSave").onclick = async () => {
+      try {
+        if (rec) await db.collection("monthlyRecords").doc(rec.id).update({ value: +$("#recVal").value || 0, updatedBy: S.user.uid });
+        else await db.collection("monthlyRecords").add({ month: S.opsMonth, staffId: s.id, field: "actualHours", value: +$("#recVal").value || 0, updatedBy: S.user.uid });
+        closeModal(); toast("保存しました");
+      } catch (e) { toast(errText(e)); }
+    };
+  }));
+}
+
+/* ============================================================
+   月末手当チェック（管理者のみ）
+   ============================================================ */
+function initAllowance() {
+  if (tabSubs.allowance) { tabSubs.allowance.forEach(u => { try { u(); } catch (e) {} }); tabSubs.allowance = []; }
+  const m = S.alMonth, q = (col) => db.collection(col).where("date", ">=", monthStart(m)).where("date", "<=", monthEnd(m));
+  tsub("allowance", q("visits").onSnapshot(snap => { S.al.visits = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); if (S.tab === "allowance") renderAllowance(); }, e => toast(errText(e))));
+  tsub("allowance", q("oncallAssignments").onSnapshot(snap => { S.al.assigns = {}; snap.docs.forEach(d => S.al.assigns[d.data().date] = d.data()); if (S.tab === "allowance") renderAllowance(); }, () => {}));
+  tsub("allowance", q("nightVisits").onSnapshot(snap => { S.al.night = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); if (S.tab === "allowance") renderAllowance(); }, () => {}));
+  tsub("allowance", db.collection("oncallAllowanceAmounts").where("month", "==", m).onSnapshot(snap => {
+    S.al.overrides = {}; snap.docs.forEach(d => { const r = d.data(); S.al.overrides[r.staffId + "_" + r.kind] = Object.assign({ id: d.id }, r); });
+    if (S.tab === "allowance") renderAllowance();
+  }, () => {}));
+  renderAllowance();
+}
+function calcAllowance(staffId) {
+  // オンコール手当：平日3,000円・休日6,000円
+  let ocDays = 0, ocOff = 0;
+  Object.keys(S.al.assigns).forEach(ds => { if (S.al.assigns[ds].staffId === staffId) { if (isOffDay(ds)) ocOff++; else ocDays++; } });
+  let oncall = ocDays * 3000 + ocOff * 6000;
+  // 休日出勤：土日祝の訪問（予定）時間。60分2,000円＝30分1,000円、30分未満は切り捨て（仮ルール）
+  let holMin = 0;
+  S.al.visits.filter(v => v.staffId === staffId && v.status !== "cancelled" && (v.kind === "visit" || v.kind === "emergency") && isOffDay(v.date))
+    .forEach(v => holMin += v.endMin - v.startMin);
+  let holiday = Math.floor(holMin / 30) * 1000;
+  // オンコール出動：夜間訪問の記録。30分単位・切り上げ、1単位3,000円（60分6,000円）
+  let units = 0, dispatchCount = 0;
+  S.al.night.filter(n => n.staffId === staffId).forEach(n => { units += Math.ceil((n.durationMin || 0) / 30); dispatchCount++; });
+  let dispatch = units * 3000;
+  const ov = S.al.overrides;
+  const applied = {
+    oncall: ov[staffId + "_oncall"] ? ov[staffId + "_oncall"].amount : oncall,
+    holiday: ov[staffId + "_holiday"] ? ov[staffId + "_holiday"].amount : holiday,
+    dispatch: ov[staffId + "_dispatch"] ? ov[staffId + "_dispatch"].amount : dispatch
+  };
+  return { ocDays: ocDays, ocOff: ocOff, oncall: oncall, holMin: holMin, holiday: holiday, dispatchCount: dispatchCount, dispatch: dispatch, applied: applied, total: applied.oncall + applied.holiday + applied.dispatch };
+}
+function renderAllowance() {
+  const el = $("#tab-allowance"); if (!el || S.tab !== "allowance") return;
+  const m = S.alMonth;
+  let html = '<div class="toolbar"><span class="date-title">月末手当チェック</span><input type="month" id="alMonth" value="' + m + '" />'
+    + '<span class="spacer"></span><button type="button" class="btn small" id="alCsv">CSVをダウンロード</button></div>'
+    + '<p class="note" style="margin-bottom:.8rem;">計算ルール：オンコール手当 平日3,000円／休日6,000円。休日出勤 60分2,000円（30分1,000円、30分未満切り捨て＝仮）。出動手当 30分3,000円（30分単位で切り上げ）。金額はタップで手動修正できます（修正値は別に保存され、自動計算より優先されます）。丸めルールは給与計算との照合が未確認のため、本社送付前に確認してください。</p>';
+  let grand = 0;
+  html += '<div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th><th class="num">オンコール<br />（平日/休日）</th><th class="num">オンコール手当</th><th class="num">休日出勤<br />（時間）</th><th class="num">休日出勤手当</th><th class="num">出動<br />（件数）</th><th class="num">出動手当</th><th class="num">合計</th></tr>';
+  nurses().forEach(s => {
+    const c = calcAllowance(s.id); grand += c.total;
+    const cell = (kind, auto, applied) => {
+      const ovr = S.al.overrides[s.id + "_" + kind];
+      return '<button type="button" class="btn small" data-al-edit="' + s.id + "|" + kind + "|" + auto + '">' + yen(applied) + (ovr ? "（修正済）" : "") + "</button>";
+    };
+    html += "<tr><td>" + esc(s.name) + '</td><td class="num">' + c.ocDays + "日 / " + c.ocOff + '日</td><td class="num">' + cell("oncall", c.oncall, c.applied.oncall)
+      + '</td><td class="num">' + (Math.round(c.holMin / 6) / 10) + '</td><td class="num">' + cell("holiday", c.holiday, c.applied.holiday)
+      + '</td><td class="num">' + c.dispatchCount + '</td><td class="num">' + cell("dispatch", c.dispatch, c.applied.dispatch)
+      + '</td><td class="num"><b>' + yen(c.total) + "</b></td></tr>";
+  });
+  html += '<tr><td colspan="7" style="text-align:right;font-weight:700;">総合計</td><td class="num"><b>' + yen(grand) + "</b></td></tr></table></div>";
+  html += '<p class="note" style="margin-top:.6rem;">印刷するときはブラウザの印刷でこのタブだけが出ます（A4・1枚に収まるよう表形式にしています）。</p>';
+  el.innerHTML = html;
+  $("#alMonth").onchange = e => { if (e.target.value) { S.alMonth = e.target.value; initAllowance(); } };
+  $("#alCsv").onclick = downloadAllowanceCsv;
+  $$("[data-al-edit]", el).forEach(b => b.addEventListener("click", () => {
+    const parts = b.dataset.alEdit.split("|"), sid = parts[0], kind = parts[1], auto = +parts[2];
+    const kindLabel = kind === "oncall" ? "オンコール手当" : kind === "holiday" ? "休日出勤手当" : "出動手当";
+    const ovr = S.al.overrides[sid + "_" + kind];
+    openModal("<h2>" + esc(staffName(sid)) + " さんの" + kindLabel + "（" + fmtMonthJP(S.alMonth) + '）</h2>'
+      + '<p class="note">自動計算：' + yen(auto) + '</p>'
+      + '<div class="field"><label>修正額（空欄にすると自動計算に戻ります）</label><input type="number" id="alVal" min="0" step="100" value="' + (ovr ? ovr.amount : "") + '" /></div>'
+      + '<div class="field"><label>メモ</label><input id="alNote" value="' + (ovr ? esc(ovr.note || "") : "") + '" /></div>'
+      + '<div class="row-btns"><button type="button" class="btn primary" id="alSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+    $("#alSave").onclick = async () => {
+      const v = $("#alVal").value;
+      try {
+        if (v === "") { if (ovr) await db.collection("oncallAllowanceAmounts").doc(ovr.id).delete(); }
+        else if (ovr) await db.collection("oncallAllowanceAmounts").doc(ovr.id).update({ amount: +v, note: $("#alNote").value });
+        else await db.collection("oncallAllowanceAmounts").add({ month: S.alMonth, staffId: sid, kind: kind, amount: +v, note: $("#alNote").value });
+        closeModal(); toast("保存しました");
+      } catch (e) { toast(errText(e)); }
+    };
+  }));
+}
+function downloadAllowanceCsv() {
+  const lines = [["スタッフ", "オンコール平日（日）", "オンコール休日（日）", "オンコール手当", "休日出勤（分）", "休日出勤手当", "出動（件）", "出動手当", "合計"]];
+  nurses().forEach(s => {
+    const c = calcAllowance(s.id);
+    lines.push([s.name, c.ocDays, c.ocOff, c.applied.oncall, c.holMin, c.applied.holiday, c.dispatchCount, c.applied.dispatch, c.total]);
+  });
+  const csv = "﻿" + lines.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "手当チェック_" + S.alMonth + ".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ============================================================
+   TODO（管理者のみ）
+   ============================================================ */
+function initTodo() {
+  if (tabSubs.todo) { tabSubs.todo.forEach(u => { try { u(); } catch (e) {} }); tabSubs.todo = []; }
+  tsub("todo", db.collection("todos").orderBy("createdAt", "asc").onSnapshot(snap => {
+    S.todos = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    if (S.tab === "todo") renderTodo();
+  }, e => toast(errText(e))));
+  renderTodo();
+}
+function renderTodo() {
+  const el = $("#tab-todo"); if (!el || S.tab !== "todo") return;
+  let html = '<div class="card"><h2>TODO</h2>'
+    + '<div class="toolbar"><input id="todoText" placeholder="やることを入力" style="flex:1;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:.45rem .6rem;min-height:2.6rem;" />'
+    + '<button type="button" class="btn primary" id="todoAdd">追加</button></div>'
+    + '<p class="note">終わったら項目をタップすると消えます。日付には紐づきません。</p></div>';
+  if (S.todos.length === 0) html += '<div class="card"><p class="note">TODOはありません。</p></div>';
+  S.todos.forEach(t => {
+    html += '<button type="button" class="todo-item" data-todo="' + t.id + '"><span>' + esc(t.text) + '</span><span class="x">タップで完了・削除</span></button>';
+  });
+  el.innerHTML = html;
+  const addTodo = async () => {
+    const v = $("#todoText").value.trim(); if (!v) return;
+    try { await db.collection("todos").add({ text: v, done: false, createdBy: S.user.uid, createdAt: new Date().toISOString() }); }
+    catch (e) { toast(errText(e)); }
+  };
+  $("#todoAdd").onclick = addTodo;
+  $("#todoText").addEventListener("keydown", e => { if (e.key === "Enter") addTodo(); });
+  $$("[data-todo]", el).forEach(b => b.addEventListener("click", async () => {
+    try { await db.collection("todos").doc(b.dataset.todo).delete(); toast("完了しました"); } catch (e) { toast(errText(e)); }
+  }));
+}
+
+/* ============================================================
+   管理（職員名簿・ユーザー役割・データ投入）
+   ============================================================ */
+function initAdmin() {
+  if (tabSubs.admin) { tabSubs.admin.forEach(u => { try { u(); } catch (e) {} }); tabSubs.admin = []; }
+  tsub("admin", db.collection("users").onSnapshot(snap => {
+    S.users = snap.docs.map(d => Object.assign({ uid: d.id }, d.data()));
+    if (S.tab === "admin") renderAdmin();
+  }, () => {}));
+  renderAdmin();
+}
+function renderAdmin() {
+  const el = $("#tab-admin"); if (!el || S.tab !== "admin") return;
+  let html = '<div class="card"><h2>職員名簿</h2>'
+    + '<div class="req-table-wrap"><table class="grid"><tr><th>氏名</th><th>職種</th><th>状態</th><th>並び順</th><th></th></tr>';
+  S.staff.forEach(s => {
+    html += "<tr><td>" + esc(s.name) + '</td><td>' + (PROF_LABEL[s.profession] || s.profession) + "</td><td>" + (s.status === "childcare-leave" ? "育休" : "通常") + "</td><td>" + (s.sortOrder || 0) + '</td>'
+      + '<td><button type="button" class="btn small" data-staff-edit="' + s.id + '">編集</button></td></tr>';
+  });
+  html += '</table></div><button type="button" class="btn primary small" id="staffAdd" style="margin-top:.7rem;">＋ 職員を追加</button></div>';
+
+  html += '<div class="card"><h2>ログインアカウントと役割</h2>'
+    + '<p class="note" style="margin-bottom:.6rem;">アカウント自体はFirebaseコンソール（Authentication）で作成します。ここでは役割（管理者／スタッフ）と職員名簿との連携を設定します。</p>';
+  if (S.users.length === 0) html += '<p class="note">users ドキュメントはまだありません。</p>';
+  S.users.forEach(u => {
+    html += '<div class="item"><span class="ttl">' + esc(u.displayName || u.email || u.uid) + '</span> <span class="badge">' + (u.role === "manager" ? "管理者" : "スタッフ") + "</span>"
+      + (u.active === false ? ' <span class="badge hol">無効</span>' : "")
+      + '<p class="meta">' + esc(u.email || "") + "／連携：" + (u.staffId ? esc(staffName(u.staffId)) : "未連携") + '</p>'
+      + '<div class="row-btns" style="margin-top:.4rem;"><button type="button" class="btn small" data-user-edit="' + u.uid + '">役割・連携を変更</button></div></div>';
+  });
+  html += "</div>";
+
+  html += '<div class="card"><h2>仮運用データ</h2>'
+    + '<p class="note" style="margin-bottom:.6rem;">ダミーデータ（架空の職員・利用者・今週の訪問・オンコールなど）を一括で入れます。実名の利用者データは入れないでください。職員名簿が空のときだけ実行できます。</p>'
+    + '<button type="button" class="btn" id="seedBtn" ' + (S.staff.length ? "disabled" : "") + '>ダミーデータを入れる</button>'
+    + (S.staff.length ? '<p class="note" style="margin-top:.4rem;">職員名簿にデータがあるため、投入ボタンは無効です。</p>' : "")
+    + "</div>";
+
+  html += '<div class="card"><h2>Firebaseの状態</h2><p class="note">プロジェクト：schedule（schedule-152a0）／ Firestore：東京（asia-northeast1）。読み取り回数はFirebaseコンソールの「使用量」で確認できます（Spark無料枠：1日5万回）。</p></div>';
+  el.innerHTML = html;
+  $("#staffAdd").onclick = () => openStaffForm(null);
+  $$("[data-staff-edit]", el).forEach(b => b.addEventListener("click", () => openStaffForm(S.staff.find(s => s.id === b.dataset.staffEdit))));
+  $$("[data-user-edit]", el).forEach(b => b.addEventListener("click", () => openUserForm(S.users.find(u => u.uid === b.dataset.userEdit))));
+  const seed = $("#seedBtn"); if (seed) seed.onclick = seedDummyData;
+}
+function openStaffForm(s) {
+  s = s || { name: "", profession: "NS", status: "active", sortOrder: (S.staff.length + 1) * 10, color: STAFF_COLORS[S.staff.length % STAFF_COLORS.length] };
+  openModal("<h2>" + (s.id ? "職員を編集" : "職員を追加") + '</h2><div class="form-grid">'
+    + '<div class="field"><label>氏名</label><input id="sf2Name" value="' + esc(s.name) + '" /></div>'
+    + '<div class="field"><label>職種</label><select id="sf2Prof">' + Object.keys(PROF_LABEL).map(k => '<option value="' + k + '"' + (s.profession === k ? " selected" : "") + ">" + PROF_LABEL[k] + "</option>").join("") + "</select></div>"
+    + '<div class="field"><label>状態</label><select id="sf2Status"><option value="active"' + (s.status !== "childcare-leave" ? " selected" : "") + '>通常</option><option value="childcare-leave"' + (s.status === "childcare-leave" ? " selected" : "") + ">育休</option></select></div>"
+    + '<div class="field"><label>並び順</label><input type="number" id="sf2Order" value="' + (s.sortOrder || 0) + '" /></div>'
+    + '<div class="field"><label>表示色</label><input type="color" id="sf2Color" value="' + esc(s.color || "#2e7fb8") + '" style="min-height:2.6rem;padding:.2rem;" /></div></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="sf2Save">保存</button>'
+    + (s.id ? '<button type="button" class="btn danger" id="sf2Del">削除</button>' : "")
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  $("#sf2Save").onclick = async () => {
+    const name = $("#sf2Name").value.trim(); if (!name) { toast("氏名を入力してください"); return; }
+    const data = { name: name, profession: $("#sf2Prof").value, status: $("#sf2Status").value, sortOrder: +$("#sf2Order").value || 0, color: $("#sf2Color").value };
+    try {
+      if (s.id) await db.collection("staff").doc(s.id).update(data);
+      else await db.collection("staff").add(data);
+      closeModal(); toast("保存しました");
+    } catch (e) { toast(errText(e)); }
+  };
+  const del = $("#sf2Del");
+  if (del) del.onclick = async () => { try { await db.collection("staff").doc(s.id).delete(); closeModal(); toast("削除しました"); } catch (e) { toast(errText(e)); } };
+}
+function openUserForm(u) {
+  if (!u) return;
+  const staffOpts = '<option value="">未連携</option>' + S.staff.map(s => '<option value="' + s.id + '"' + (u.staffId === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>").join("");
+  openModal("<h2>" + esc(u.displayName || u.email || "") + ' の役割・連携</h2><div class="form-grid">'
+    + '<div class="field"><label>表示名</label><input id="ufName" value="' + esc(u.displayName || "") + '" /></div>'
+    + '<div class="field"><label>役割</label><select id="ufRole"><option value="staff"' + (u.role !== "manager" ? " selected" : "") + '>スタッフ</option><option value="manager"' + (u.role === "manager" ? " selected" : "") + ">管理者</option></select></div>"
+    + '<div class="field"><label>職員名簿との連携</label><select id="ufStaff">' + staffOpts + "</select></div>"
+    + '<div class="field"><label>有効／無効</label><select id="ufActive"><option value="true"' + (u.active !== false ? " selected" : "") + '>有効</option><option value="false"' + (u.active === false ? " selected" : "") + ">無効</option></select></div></div>"
+    + '<div class="row-btns"><button type="button" class="btn primary" id="ufSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  $("#ufSave").onclick = async () => {
+    try {
+      await db.collection("users").doc(u.uid).update({ displayName: $("#ufName").value.trim(), role: $("#ufRole").value, staffId: $("#ufStaff").value, active: $("#ufActive").value === "true" });
+      closeModal(); toast("保存しました");
+    } catch (e) { toast(errText(e)); }
+  };
+}
+
+/* ---------- ダミーデータ投入（管理者のみ・職員名簿が空のとき） ---------- */
+async function seedDummyData() {
+  const btn = $("#seedBtn"); if (btn) { btn.disabled = true; btn.textContent = "投入中…"; }
+  try {
+    const batch = db.batch();
+    const staffDefs = [
+      ["佐藤花子", "NS", 10], ["鈴木健太", "NS", 20], ["高橋美咲", "NS", 30], ["田中翔太", "NS", 40],
+      ["伊藤あかり", "NS", 50], ["渡辺蓮", "NS", 60],
+      ["山本大輔", "PT", 70], ["中村葵", "PT", 80], ["小林翼", "OT", 90], ["佐々木結衣", "OT", 100],
+      ["清水真理", "admin", 110], ["林由美", "admin", 120]
+    ];
+    const staffIds = {};
+    staffDefs.forEach((d, i) => {
+      const ref = db.collection("staff").doc();
+      staffIds[d[0]] = ref.id;
+      batch.set(ref, { name: d[0], profession: d[1], status: "active", sortOrder: d[2], color: STAFF_COLORS[i % STAFF_COLORS.length] });
+    });
+    const leaveRef = db.collection("staff").doc();
+    batch.set(leaveRef, { name: "松本彩", profession: "NS", status: "childcare-leave", sortOrder: 130, color: STAFF_COLORS[12] });
+    // 祝日（2027年分）
+    Object.keys(BUILTIN_HOLIDAYS).forEach(ds => batch.set(db.collection("holidays").doc(ds), { name: BUILTIN_HOLIDAYS[ds] }));
+    await batch.commit();
+
+    // 今週（月〜日）の訪問
+    const patients = ["（サンプル）佐藤一郎", "（サンプル）鈴木梅", "（サンプル）田中正男", "（サンプル）高橋静江", "（サンプル）伊藤勇", "（サンプル）山田和子", "（サンプル）中村富子", "（サンプル）小林清"];
+    const workers = ["佐藤花子", "鈴木健太", "高橋美咲", "田中翔太", "伊藤あかり", "渡辺蓮", "山本大輔", "中村葵", "小林翼", "佐々木結衣"];
+    const monday = weekMonday(todayStr());
+    const b2 = db.batch();
+    let pi = 0;
+    for (let d = 0; d < 7; d++) {
+      const ds = addDays(monday, d), dow = parseYmd(ds).getDay();
+      const isWknd = dow === 0 || dow === 6;
+      workers.forEach((nm, wi) => {
+        const n = isWknd ? (wi < 2 ? 3 : 0) : (wi % 3 === 0 ? 5 : 4);
+        for (let k = 0; k < n; k++) {
+          const start = 540 + k * 105 + (wi % 3) * 15;
+          const ref = db.collection("visits").doc();
+          b2.set(ref, {
+            date: ds, staffId: staffIds[nm], patientName: patients[pi++ % patients.length],
+            startMin: start, endMin: start + 45, insurance: pi % 3 === 0 ? "care" : "medical",
+            kind: "visit", status: "planned", cancelReason: "", cancelNote: "", source: "board",
+            createdBy: S.user.uid, updatedAt: new Date().toISOString()
+          });
+        }
+      });
+    }
+    // キャンセルのサンプル（今日）
+    const c1 = db.collection("visits").doc();
+    b2.set(c1, { date: todayStr(), staffId: staffIds["佐藤花子"], patientName: patients[1], startMin: 780, endMin: 825, insurance: "medical", kind: "visit", status: "cancelled", cancelReason: "hospital", cancelNote: "ダミー：入院のため", source: "board", createdBy: S.user.uid, updatedAt: new Date().toISOString(), cancelledAt: new Date().toISOString() });
+    // オンコール：今月分を看護師で回す
+    const m = monthOf(todayStr()), nsIds = ["佐藤花子", "鈴木健太", "高橋美咲", "田中翔太", "伊藤あかり", "渡辺蓮"].map(n => staffIds[n]);
+    for (let d = 1; d <= daysInMonth(m); d++) {
+      const ref = db.collection("oncallAssignments").doc();
+      b2.set(ref, { date: m + "-" + pad2(d), staffId: nsIds[(d - 1) % nsIds.length], createdBy: S.user.uid });
+    }
+    // 来月の希望サンプル
+    const nm2 = monthAdd(m, 1);
+    for (let d = 1; d <= daysInMonth(nm2); d += 3) {
+      const ref = db.collection("oncallRequests").doc();
+      b2.set(ref, { month: nm2, staffId: nsIds[d % nsIds.length], date: nm2 + "-" + pad2(d), value: d % 2 ? "yes" : "no", updatedAt: new Date().toISOString() });
+    }
+    // 夜間訪問サンプル
+    const nv = db.collection("nightVisits").doc();
+    b2.set(nv, { date: todayStr(), staffId: nsIds[0], patientName: patients[2], startMin: 1260, durationMin: 45, memo: "ダミー：発熱の連絡で訪問" });
+    await b2.commit();
+
+    const b3 = db.batch();
+    const cr = db.collection("careRequests").doc();
+    b3.set(cr, { receivedDate: todayStr(), office: "（サンプル）ひまわり居宅介護支援事業所", careManager: "（サンプル）大野ケアマネ", type: "both", weeklyNursing: 2, weeklyRehab: 1, desiredWeekday: "月・木", desiredAmPm: "午前", status: "受付", assigneeStaffId: "", contractDate: "", firstVisitDate: "", memo: "ダミーデータ", createdBy: S.user.uid });
+    b3.set(db.collection("careRequestChecklist").doc(cr.id), { requestId: cr.id, items: { assignee: true, capacity: false, reply: false, sendSheet: false, contract: false, firstVisit: false, instruction: false }, updatedAt: new Date().toISOString() });
+    const cp = db.collection("capPatients").doc();
+    b3.set(cp, { patientName: patients[3], memo: "ダミー：上限管理の対象", assigneeStaffId: nsIds[1], confirmed: false, confirmedAt: "", active: true });
+    const si = db.collection("specialInstructions").doc();
+    b3.set(si, { patientName: patients[0], startDate: todayStr(), endDate: addDays(todayStr(), 13), memo: "ダミー：特別訪問看護指示書", createdBy: S.user.uid });
+    const td = db.collection("todos").doc();
+    b3.set(td, { text: "ダミー：仮運用の確認項目をチェックする", done: false, createdBy: S.user.uid, createdAt: new Date().toISOString() });
+    await b3.commit();
+    toast("ダミーデータを入れました");
+  } catch (e) {
+    toast("投入に失敗しました：" + errText(e));
+    if (btn) { btn.disabled = false; btn.textContent = "ダミーデータを入れる"; }
+  }
+}
+
+/* ============================================================
+   ログイン処理・起動
+   ============================================================ */
+document.addEventListener("DOMContentLoaded", () => {
+  $("#loginForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!auth || !db) {
+      if (!db) showLoginError("Firestoreに接続できていません。通信環境を確認して開き直してください。");
+      else showLoginError("Firebaseに接続できていません。通信環境を確認して開き直してください。");
+      return;
+    }
+    const email = $("#loginEmail").value.trim(), pass = $("#loginPass").value;
+    const btn = $("#loginBtn");
+    loginSubmitting = true;
+    btn.disabled = true; btn.textContent = "ログイン中…";
+    setLoginStatus("ログイン中…");
+    $("#loginError").classList.add("hidden");
+    try {
+      const cred = await withTimeout(
+        auth.signInWithEmailAndPassword(email, pass),
+        LOGIN_TIMEOUT_MS,
+        "ログインがタイムアウトしました。通信環境を確認して、もう一度ログインしてください。"
+      );
+      if (!cred || !cred.user) throw new Error("ログイン結果を取得できませんでした。もう一度ログインしてください。");
+      S.user = cred.user;
+      btn.textContent = "認証しました。役割を確認しています…";
+      setLoginStatus("認証しました。役割を確認しています…");
+      const ok = await loadProfile(cred.user);
+      if (ok) {
+        setLoginStatus("");
+      }
+      // ok === false の場合は loadProfile 側で未登録画面（showNoProfile）を表示済み
+    } catch (err) {
+      const map = {
+        "auth/invalid-credential": "メールアドレスまたはパスワードが違います。",
+        "auth/user-not-found": "そのメールアドレスのアカウントがありません。管理者に作成を依頼してください。",
+        "auth/wrong-password": "パスワードが違います。",
+        "auth/too-many-requests": "試行回数が多すぎます。しばらく待ってから開き直してください。",
+        "auth/network-request-failed": "通信できませんでした。電波の良い場所で開き直してください。",
+        "auth/operation-not-allowed": "Firebase側でメール／パスワードログインが有効になっていません。コンソールの Authentication を確認してください。"
+      };
+      setLoginStatus("");
+      if (err && err.code === "timeout") {
+        showLoginError((err.message || "タイムアウトしました。もう一度ログインしてください。") + "（" + err.code + "）");
+      } else if (err && map[err.code]) {
+        showLoginError(map[err.code]);
+      } else if (err && err.code && String(err.code).indexOf("auth/") !== 0) {
+        // loadProfile など認証以外の失敗は err.code を含めて表示する
+        showLoginError("役割の確認に失敗しました：" + errText(err) + "（" + err.code + "）");
+      } else {
+        showLoginError(map[err && err.code] || ("ログインできませんでした：" + errText(err)));
+      }
+    } finally {
+      // 成功・失敗・タイムアウトのいずれでもボタンを必ず復旧する（アプリ画面へ遷移した場合は隠れているので影響しない）
+      loginSubmitting = false;
+      btn.disabled = false;
+      btn.textContent = "ログイン";
+    }
+  });
+  $$("[data-signout]").forEach(b => b.addEventListener("click", () => { if (auth) auth.signOut(); }));
+  $("#reloadBtn").addEventListener("click", () => location.reload());
+  $("#copyRulesBtn").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(SECURITY_RULES); toast("ルールをコピーしました"); }
+    catch (e) { toast("コピーできませんでした。下の枠内を長押し／選択してコピーしてください"); }
+  });
+  if (typeof firebase === "undefined") {
+    showLoginError("Firebaseの読み込みに失敗しました。通信環境を確認して開き直してください。");
+    return;
+  }
+  initFirebase();
+  // 現在時刻ラインを保つため、ボード表示中は1分ごとに再描画
+  setInterval(() => { if (S.tab === "board" && S.boardDate === todayStr()) renderBoard(); }, 60000);
+});
+</script>
+  </body>
+</html>
