@@ -52,6 +52,8 @@
         }
       }
       html, body { margin: 0; padding: 0; }
+      html { overflow-x: clip; overscroll-behavior-x: none; }
+      body { overflow-x: clip; overscroll-behavior-x: none; }
       body {
         background: var(--bg);
         color: var(--ink);
@@ -111,7 +113,7 @@
       .spacer { flex: 1; }
       .tabbar {
         position: sticky; top: 3.4rem; z-index: 39; background: var(--surface); border-bottom: 1px solid var(--line);
-        display: flex; gap: .3rem; padding: .45rem .7rem; overflow-x: auto; scrollbar-width: none;
+        display: flex; gap: .3rem; padding: .45rem .7rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; max-width: 100vw;
       }
       .tabbar::-webkit-scrollbar { display: none; }
       .tab-btn {
@@ -134,7 +136,10 @@
       .stat b { font-size: 1.05rem; }
 
       /* ---------- timetable ---------- */
-      .tt-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+      .tt-scroll { overflow-x: auto; overflow-y: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); max-width: 100%; overscroll-behavior: contain; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
+      .tt-offhours { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(110,125,135,.16) 0 6px, rgba(110,125,135,.26) 6px 12px); z-index: 0; pointer-events: none; }
+      .tt-offday { position: absolute; inset: 0; background: repeating-linear-gradient(45deg, rgba(110,125,135,.16) 0 6px, rgba(110,125,135,.26) 6px 12px); display: flex; align-items: center; justify-content: center; z-index: 1; pointer-events: none; }
+      .tt-offday span { font-weight: 800; font-size: .85rem; color: var(--ink-soft); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .1rem .8rem; }
       .tt { position: relative; min-width: 46rem; }
       .tt-head, .tt-row { display: flex; border-bottom: 1px solid var(--line); }
       .tt-row:last-child { border-bottom: none; }
@@ -179,7 +184,7 @@
       .wcell .hol { font-size: .66rem; color: var(--danger); font-weight: 700; display: block; }
       .wcell .who-name { display: block; margin-top: .25rem; font-size: .8rem; font-weight: 700; }
       .wcell .unset { display: block; margin-top: .25rem; font-size: .78rem; color: var(--ink-soft); }
-      .req-table-wrap { overflow-x: auto; }
+      .req-table-wrap { overflow-x: auto; overscroll-behavior-x: contain; max-width: 100%; }
       table.grid { border-collapse: collapse; width: 100%; font-size: .85rem; }
       table.grid th, table.grid td { border: 1px solid var(--line); padding: .4rem .5rem; text-align: left; vertical-align: top; }
       table.grid th { background: var(--surface-2); font-weight: 700; white-space: nowrap; }
@@ -422,6 +427,8 @@ const CANCEL_REASONS = [
 ];
 const REASON_LABEL = {}; CANCEL_REASONS.forEach(r => REASON_LABEL[r.v] = r.label);
 const PROF_LABEL = { NS: "看護師", PT: "PT", OT: "OT", admin: "事務" };
+const EMP_LABEL = { fulltime: "常勤", short: "時短勤務", week4: "週4日", week3: "週3日" };
+const FIXED_OFF_LABEL = ["日", "月", "火", "水", "木", "金", "土"];
 const STAFF_COLORS = ["#2e7fb8", "#e07b39", "#3f9e63", "#9b59b6", "#c94f6d", "#1f9e8f", "#b8860b", "#5b7fa6", "#d35450", "#6c8ebf", "#7a9e43", "#a05c8a", "#4a90a4", "#c77b29"];
 const CHECKLIST_ITEMS = [
   { k: "assignee", label: "担当者を決める" },
@@ -487,7 +494,7 @@ const S = {
   special: [],
   specialMonth: monthOf(todayStr()),
   opsMonth: monthOf(todayStr()),
-  ops: { visits: [], records: {} },
+  ops: { visits: [], records: {}, settings: {} },
   alMonth: monthOf(todayStr()),
   al: { visits: [], assigns: {}, night: [], overrides: {} },
   todos: [],
@@ -500,6 +507,28 @@ function staffById(id) { return S.staffMap[id] || null; }
 function staffName(id) { const s = staffById(id); return s ? s.name : "（未登録）"; }
 function staffColor(s, idx) { return (s && s.color) || STAFF_COLORS[(idx || 0) % STAFF_COLORS.length]; }
 function visitStaff() { return S.staff.filter(s => s.status !== "childcare-leave"); }
+function empType(s) { return (s && s.employmentType) || "fulltime"; }
+function empLabel(s) { return EMP_LABEL[empType(s)] || "常勤"; }
+function workStartMin(s) {
+  if (!s) return 540;
+  if (s.workStartMin != null && s.workStartMin !== "") return +s.workStartMin;
+  if (s.workStart) return minOf(s.workStart);
+  return 540;
+}
+function workEndMin(s) {
+  if (!s) return 1080;
+  if (s.workEndMin != null && s.workEndMin !== "") return +s.workEndMin;
+  if (s.workEnd) return minOf(s.workEnd);
+  return 1080;
+}
+function workHoursText(s) { return fmtMin(workStartMin(s)) + "〜" + fmtMin(workEndMin(s)); }
+function fixedOffDays(s) { return (s && Array.isArray(s.fixedOffDays)) ? s.fixedOffDays : []; }
+function isFixedOffDay(s, ds) { return fixedOffDays(s).indexOf(parseYmd(ds).getDay()) >= 0; }
+function fixedOffText(s) {
+  const d = fixedOffDays(s).slice().sort((a, b) => a - b);
+  return d.length ? d.map(x => FIXED_OFF_LABEL[x]).join("・") + "曜休み" : "";
+}
+function isOncallExcluded(s) { return !!s && (s.oncall === "excluded" || s.oncallEligible === false); }
 function isHoliday(ds) { return !!S.holidays[ds]; }
 function isOffDay(ds) { const d = parseYmd(ds).getDay(); return d === 0 || d === 6 || isHoliday(ds); }
 function clearUnsubs() { S.unsubs.forEach(u => { try { u(); } catch (e) {} }); S.unsubs = []; }
@@ -804,10 +833,19 @@ function renderBoard() {
     html += '<div class="tt-row"><div class="tt-name" ' + (isManager() ? 'data-status-for="' + s.id + '" title="勤務状況を変更" style="cursor:pointer"' : "") + '>'
       + '<span class="nm"><span style="display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:' + staffColor(s, idx) + ';margin-right:.3rem;"></span>' + esc(s.name) + "</span><br />"
       + '<span class="prof">' + (PROF_LABEL[s.profession] || s.profession) + "</span>"
+      + '<br /><span class="prof">' + empLabel(s) + " " + workHoursText(s) + (fixedOffText(s) ? "<br />" + fixedOffText(s) : "") + "</span>"
       + (leaveLabel ? '<br /><span class="leave">' + leaveLabel + "</span>" : "")
+      + (isFixedOffDay(s, date) ? '<br /><span class="leave">休み（固定休）</span>' : "")
       + "</div><div class=\"tt-lane\">";
     for (let h = DAY_START; h <= DAY_END; h += 60) {
       html += '<span class="tt-grid" style="left:' + ((h - DAY_START) / (DAY_END - DAY_START) * 100) + '%"></span>';
+    }
+    if (isFixedOffDay(s, date)) {
+      html += '<span class="tt-offday"><span>休み</span></span>';
+    } else {
+      const ws = Math.max(DAY_START, workStartMin(s)), we = Math.min(DAY_END, workEndMin(s)), span = DAY_END - DAY_START;
+      if (ws > DAY_START) html += '<span class="tt-offhours" style="left:0;width:' + ((ws - DAY_START) / span * 100) + '%"></span>';
+      if (we < DAY_END) html += '<span class="tt-offhours" style="left:' + ((we - DAY_START) / span * 100) + '%;width:' + ((DAY_END - we) / span * 100) + '%"></span>';
     }
     if (isToday && nowMin >= DAY_START && nowMin <= DAY_END) {
       html += '<span class="tt-now" style="left:' + ((nowMin - DAY_START) / (DAY_END - DAY_START) * 100) + '%"></span>';
@@ -825,7 +863,7 @@ function renderBoard() {
     html += "</div></div>";
   });
   html += "</div></div>";
-  html += '<p class="note" style="margin-top:.5rem;">訪問ブロックをタップすると詳細・変更ができます。' + (isManager() ? "スタッフ名をタップすると勤務状況（有給・半休）を変更できます。" : "") + "</p>";
+  html += '<p class="note" style="margin-top:.5rem;">訪問ブロックをタップすると詳細・変更ができます。斜線のグレー部分は勤務時間外で、その時間には訪問を入れられません。固定休みの曜日は「休み」と表示されます。' + (isManager() ? "スタッフ名をタップすると勤務状況（有給・半休）を変更できます。" : "") + "</p>";
 
   // 管理者メモ
   html += '<div class="card" style="margin-top:1rem;"><h2>申し送りメモ</h2>'
@@ -937,6 +975,13 @@ function openVisitForm(v, emergency) {
     const name = $("#vfPatient").value.trim();
     if (!name) { toast("利用者名を入力してください"); return; }
     const status = $("#vfStatus").value;
+    const targetStaff = staffById(isManager() ? $("#vfStaff").value : myStaffId());
+    const targetDate = $("#vfDate").value || S.boardDate;
+    const targetKind = $("#vfKind").value;
+    if (targetStaff && status !== "cancelled" && (targetKind === "visit" || targetKind === "emergency")) {
+      if (isFixedOffDay(targetStaff, targetDate)) { toast(targetStaff.name + " さんはその曜日が固定休みのため、訪問を入れられません"); return; }
+      if (startMin < workStartMin(targetStaff) || endMin > workEndMin(targetStaff)) { toast(targetStaff.name + " さんの勤務時間（" + workHoursText(targetStaff) + "）の範囲で入力してください"); return; }
+    }
     const data = {
       date: $("#vfDate").value || S.boardDate,
       staffId: isManager() ? $("#vfStaff").value : myStaffId(),
@@ -1005,6 +1050,7 @@ function subscribeOncall() {
   }, () => {}));
 }
 function nurses() { return S.staff.filter(s => s.profession === "NS" && s.status !== "childcare-leave"); }
+function oncallCandidates() { return nurses().filter(s => !isOncallExcluded(s)); }
 function renderOncall() {
   const el = $("#tab-oncall"); if (!el || S.tab !== "oncall") return;
   const w0 = S.oncallWeekStart;
@@ -1026,7 +1072,7 @@ function renderOncall() {
       + "</button>";
   }
   html += "</div>";
-  html += '<p class="note" style="margin-top:.5rem;">' + (isManager() ? "日をタップすると担当を変更できます（看護師のみ）。" : "日をタップするとその日のボードが開きます。担当の変更は管理者が行います。") + "</p>";
+  html += '<p class="note" style="margin-top:.5rem;">' + (isManager() ? "日をタップすると担当を変更できます（オンコール対象の看護師のみ。対象外に設定した人は候補に出ません）。" : "日をタップするとその日のボードが開きます。担当の変更は管理者が行います。") + "</p>";
 
   // 希望 ○×（月カレンダー）
   const m = S.oncall.reqMonth, nd = daysInMonth(m), myId = myStaffId();
@@ -1037,7 +1083,7 @@ function renderOncall() {
     + '<p class="note" style="margin-bottom:.6rem;">○＝入れる日、×＝入れない日。日をタップすると、その日の希望を変更できます（' + (isManager() ? "全員分を変更できます" : "自分の分だけ変更できます") + '）。</p>';
   // 希望の件数（スタッフごと）
   html += '<div class="stat-row">';
-  nurses().forEach(s => {
+  oncallCandidates().forEach(s => {
     let yes = 0, no = 0;
     for (let d = 1; d <= nd; d++) {
       const r = S.oncall.requests[s.id + "_" + m + "-" + pad2(d)];
@@ -1061,7 +1107,7 @@ function renderOncall() {
     }
     const off = isOffDay(ds), hol = S.holidays[ds];
     let yesNames = "", noNames = "";
-    nurses().forEach(s => {
+    oncallCandidates().forEach(s => {
       const r = S.oncall.requests[s.id + "_" + ds];
       if (r && r.value === "yes") yesNames += '<span class="nm-yes">○' + esc(s.name) + "</span>";
       else if (r && r.value === "no") noNames += '<span class="nm-no">×' + esc(s.name) + "</span>";
@@ -1106,7 +1152,7 @@ function renderOncall() {
 }
 function openOncallAssign(ds) {
   const cur = S.oncall.assigns[ds];
-  const opts = nurses().map(s => '<option value="' + s.id + '"' + (cur && cur.staffId === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>").join("");
+  const opts = oncallCandidates().map(s => '<option value="' + s.id + '"' + (cur && cur.staffId === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>").join("");
   openModal("<h2>オンコール担当（" + fmtDateJP(ds) + '）</h2>'
     + '<div class="field"><label>担当（看護師）</label><select id="ocaStaff"><option value="">未定</option>' + opts + "</select></div>"
     + '<div class="row-btns"><button type="button" class="btn primary" id="ocaSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
@@ -1136,7 +1182,7 @@ function openRequestDay(ds) {
   const myId = myStaffId();
   const hol = S.holidays[ds];
   let rows = "";
-  nurses().forEach(s => {
+  oncallCandidates().forEach(s => {
     const r = S.oncall.requests[s.id + "_" + ds];
     const val = r ? r.value : "unset";
     const mine = isManager() || s.id === myId;
@@ -1169,7 +1215,7 @@ async function applyRequestsToAssignments() {
     for (let d = 1; d <= nd; d++) {
       const ds = m + "-" + pad2(d);
       if (taken[ds]) continue;
-      const yes = nurses().map(s => S.oncall.requests[s.id + "_" + ds]).find(r => r && r.value === "yes");
+      const yes = oncallCandidates().map(s => S.oncall.requests[s.id + "_" + ds]).find(r => r && r.value === "yes");
       if (yes) { await db.collection("oncallAssignments").add({ date: ds, staffId: yes.staffId, createdBy: S.user.uid }); count++; }
     }
     toast(count ? count + "日分を仮セットしました" : "仮セットできる日はありませんでした");
@@ -1478,7 +1524,7 @@ function renderAvail() {
   let html = '<div class="toolbar"><button type="button" class="btn small" id="avPrev">← 前の週</button>'
     + '<span class="date-title">空き枠 ' + fmtDateJP(w0) + ' の週</span>'
     + '<button type="button" class="btn small" id="avNext">次の週 →</button></div>'
-    + '<p class="note" style="margin-bottom:.8rem;">ケアマネ共有用の空き状況です（午前 8:00–12:00／午後 12:00–18:00）。予定が入っていない枠を「空き」と表示します。職員の個別スケジュールは含みません。</p>'
+    + '<p class="note" style="margin-bottom:.8rem;">ケアマネ共有用の空き状況です（午前 8:00–12:00／午後 12:00–18:00）。予定が入っていない枠を「空き」と表示します。固定休みの曜日は「休み」と表示し、空き枠には含みません。職員の個別スケジュールは含みません。</p>'
     + '<div id="availBody"><p class="note">読み込み中…</p></div>';
   el.innerHTML = html;
   $("#avPrev").onclick = () => { S.oncallWeekStart = addDays(w0, -7); renderAvail(); };
@@ -1495,6 +1541,7 @@ function renderAvail() {
       t += "<tr><th>" + esc(s.name) + "<br /><span class=\"note\">" + (PROF_LABEL[s.profession] || "") + "</span></th>";
       for (let i = 0; i < 7; i++) {
         const ds = addDays(w0, i);
+        if (isFixedOffDay(s, ds)) { t += '<td class="avail-cell"><span class="note" style="font-weight:700;">休み</span></td>'; continue; }
         const dayVs = vs.filter(v => v.staffId === s.id && v.date === ds);
         const am = dayVs.filter(v => v.startMin < 720).length, pm = dayVs.filter(v => v.startMin >= 720).length;
         const cell = (n, label) => n === 0 ? '<span class="avail-free">' + label + " 空き</span>" : n <= 1 ? '<span class="avail-busy">' + label + " " + n + "件</span>" : '<span class="avail-full">' + label + " " + n + "件</span>";
@@ -1517,6 +1564,10 @@ function initOps() {
     S.ops.visits = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
     if (S.tab === "ops") renderOps();
   }, e => toast(errText(e))));
+  tsub("ops", db.collection("monthlyRecords").where("month", "==", "settings").onSnapshot(snap => {
+    S.ops.settings = {}; snap.docs.forEach(d => { const r = d.data(); S.ops.settings[r.field] = Object.assign({ id: d.id }, r); });
+    if (S.tab === "ops") renderOps();
+  }, () => {}));
   tsub("ops", db.collection("monthlyRecords").where("month", "==", m).onSnapshot(snap => {
     S.ops.records = {}; snap.docs.forEach(d => { const r = d.data(); S.ops.records[r.staffId + "_" + r.field] = Object.assign({ id: d.id }, r); });
     if (S.tab === "ops") renderOps();
@@ -1526,7 +1577,11 @@ function initOps() {
 function renderOps() {
   const el = $("#tab-ops"); if (!el || S.tab !== "ops") return;
   const m = S.opsMonth;
-  const vs = S.ops.visits.filter(v => v.kind === "visit" || v.kind === "emergency");
+  const vsAll = S.ops.visits.filter(v => v.kind === "visit" || v.kind === "emergency");
+  // 固定休みの曜日にあたる日の訪問は、月次運営のすべての集計（件数・時間・売上予測・キャンセル内訳・スタッフ別）から外す
+  const isOffVisit = v => { const st = staffById(v.staffId); return !!st && isFixedOffDay(st, v.date); };
+  const offExcluded = vsAll.filter(isOffVisit);
+  const vs = vsAll.filter(v => !isOffVisit(v));
   const planned = vs.filter(v => v.status !== "cancelled");
   const cancelled = vs.filter(v => v.status === "cancelled");
   const totalMin = planned.reduce((a, v) => a + (v.endMin - v.startMin), 0);
@@ -1534,23 +1589,63 @@ function renderOps() {
   html += '<div class="stat-row"><span class="stat">訪問（予定） <b>' + planned.length + '</b> 件</span>'
     + '<span class="stat">訪問時間 <b>' + (Math.round(totalMin / 6) / 10) + '</b> 時間</span>'
     + '<span class="stat">キャンセル <b>' + cancelled.length + '</b> 件</span>'
-    + '<span class="stat">緊急 <b>' + planned.filter(v => v.kind === "emergency").length + '</b> 件</span></div>';
+    + '<span class="stat">緊急 <b>' + planned.filter(v => v.kind === "emergency").length + '</b> 件</span>'
+    + (offExcluded.length ? '<span class="stat">固定休みの日の訪問（集計対象外） <b>' + offExcluded.length + '</b> 件</span>' : "")
+    + '</div>'
+    + '<p class="note" style="margin-bottom:.8rem;">固定休みの曜日にあたる日の訪問は、このタブのすべての集計（件数・時間・売上予測・キャンセル内訳・スタッフ別月間時間）から外しています。</p>';
+  // 売上予測（加算込み平均単価 × 予定件数）
+  const priceN = S.ops.settings.unitPriceNursing ? +S.ops.settings.unitPriceNursing.value || 0 : 0;
+  const priceR = S.ops.settings.unitPriceRehab ? +S.ops.settings.unitPriceRehab.value || 0 : 0;
+  const countByProf = { nursing: 0, rehab: 0 };
+  planned.forEach(v => {
+    const st = staffById(v.staffId); if (!st) return;
+    if (isFixedOffDay(st, v.date)) return;
+    if (st.profession === "NS") countByProf.nursing++;
+    else if (st.profession === "PT" || st.profession === "OT") countByProf.rehab++;
+  });
+  const fcN = countByProf.nursing * priceN, fcR = countByProf.rehab * priceR;
+  html += '<div class="card"><h2>売上予測（加算込み）</h2>'
+    + '<p class="note" style="margin-bottom:.6rem;">加算分も含めた1件あたりの平均単価に、今月の予定訪問件数をかけて着地見込みを出します。単価はだいたいの数字で大丈夫です。キャンセル分は含みません。</p>'
+    + '<div class="form-grid">'
+    + '<div class="field"><label>看護：加算込み平均単価（円／件）</label><input type="number" id="opsPriceN" min="0" step="100" value="' + (priceN || "") + '" placeholder="例：8500" /></div>'
+    + '<div class="field"><label>リハビリ：加算込み平均単価（円／件）</label><input type="number" id="opsPriceR" min="0" step="100" value="' + (priceR || "") + '" placeholder="例：6500" /></div></div>'
+    + '<div class="row-btns" style="margin:.6rem 0;"><button type="button" class="btn primary small" id="opsPriceSave">単価を保存</button></div>'
+    + '<div class="req-table-wrap"><table class="grid"><tr><th>区分</th><th class="num">予定件数</th><th class="num">平均単価</th><th class="num">着地見込み</th></tr>'
+    + '<tr><td>看護</td><td class="num">' + countByProf.nursing + ' 件</td><td class="num">' + (priceN ? yen(priceN) : "未設定") + '</td><td class="num">' + yen(fcN) + "</td></tr>"
+    + '<tr><td>リハビリ</td><td class="num">' + countByProf.rehab + ' 件</td><td class="num">' + (priceR ? yen(priceR) : "未設定") + '</td><td class="num">' + yen(fcR) + "</td></tr>"
+    + '<tr><td style="font-weight:700;">合計</td><td class="num" style="font-weight:700;">' + (countByProf.nursing + countByProf.rehab) + ' 件</td><td class="num"></td><td class="num" style="font-weight:700;">' + yen(fcN + fcR) + "</td></tr>"
+    + "</table></div>"
+    + ((priceN && priceR) ? "" : '<p class="note" style="margin-top:.5rem;">単価が未設定の区分は0円で計算しています。単価を入れて保存すると見込みに反映されます。</p>')
+    + "</div>";
   html += '<div class="card"><h2>キャンセル理由の内訳</h2>'
     + (cancelled.length ? CANCEL_REASONS.map(r => {
         const n = cancelled.filter(v => v.cancelReason === r.v).length;
         return n ? '<p class="meta">' + r.label + "：" + n + " 件</p>" : "";
       }).join("") : '<p class="note">キャンセルはありません。</p>') + "</div>";
-  html += '<div class="card"><h2>スタッフ別 月間時間</h2><div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th><th class="num">訪問件数</th><th class="num">訪問時間</th><th class="num">実績入力（手入力）</th><th></th></tr>';
+  html += '<div class="card"><h2>スタッフ別 月間時間</h2><div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th><th>勤務形態</th><th class="num">訪問件数</th><th class="num">訪問時間</th><th class="num">実績入力（手入力）</th><th></th></tr>';
   visitStaff().forEach(s => {
-    const mine = planned.filter(v => v.staffId === s.id);
+    const mine = planned.filter(v => v.staffId === s.id && !isFixedOffDay(s, v.date));
     const mins = mine.reduce((a, v) => a + (v.endMin - v.startMin), 0);
     const rec = S.ops.records[s.id + "_actualHours"];
-    html += "<tr><td>" + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + ')</td><td class="num">' + mine.length + '</td><td class="num">' + (Math.round(mins / 6) / 10) + ' 時間</td><td class="num">' + (rec ? esc(String(rec.value)) + " 時間" : "―") + '</td>'
+    html += "<tr><td>" + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + ')</td><td>' + empLabel(s) + "<br /><span class=\"note\">" + workHoursText(s) + (fixedOffText(s) ? "／" + fixedOffText(s) : "") + '</span></td><td class="num">' + mine.length + '</td><td class="num">' + (Math.round(mins / 6) / 10) + ' 時間</td><td class="num">' + (rec ? esc(String(rec.value)) + " 時間" : "―") + '</td>'
       + '<td><button type="button" class="btn small" data-ops-edit="' + s.id + '">入力</button></td></tr>';
   });
-  html += '</table></div><p class="note" style="margin-top:.5rem;">訪問時間は予定ベースの自動集計です。「実績入力」は管理者が手で入れる欄で、自動集計とは別に保存されます。</p></div>';
+  html += '</table></div><p class="note" style="margin-top:.5rem;">訪問時間は予定ベースの自動集計です。固定休みの曜日にあたる日は集計から外しています。「実績入力」は管理者が手で入れる欄で、自動集計とは別に保存されます。</p></div>';
   el.innerHTML = html;
   $("#opsMonth").onchange = e => { if (e.target.value) { S.opsMonth = e.target.value; initOps(); } };
+  const ps = $("#opsPriceSave");
+  if (ps) ps.onclick = async () => {
+    const savePrice = async (field, val) => {
+      const cur = S.ops.settings[field];
+      if (cur) await db.collection("monthlyRecords").doc(cur.id).update({ value: val, updatedBy: S.user.uid });
+      else await db.collection("monthlyRecords").add({ month: "settings", staffId: "", field: field, value: val, updatedBy: S.user.uid });
+    };
+    try {
+      await savePrice("unitPriceNursing", Math.max(0, +$("#opsPriceN").value || 0));
+      await savePrice("unitPriceRehab", Math.max(0, +$("#opsPriceR").value || 0));
+      toast("単価を保存しました");
+    } catch (e) { toast(errText(e)); }
+  };
   $$("[data-ops-edit]", el).forEach(b => b.addEventListener("click", () => {
     const s = staffById(b.dataset.opsEdit); const rec = S.ops.records[s.id + "_actualHours"];
     openModal("<h2>" + esc(s.name) + " さんの実績入力（" + fmtMonthJP(S.opsMonth) + '）</h2>'
@@ -1708,10 +1803,19 @@ function initAdmin() {
 }
 function renderAdmin() {
   const el = $("#tab-admin"); if (!el || S.tab !== "admin") return;
-  let html = '<div class="card"><h2>職員名簿</h2>'
-    + '<div class="req-table-wrap"><table class="grid"><tr><th>氏名</th><th>職種</th><th>状態</th><th>並び順</th><th></th></tr>';
+  let html = '<div class="card"><h2>自分の職員連携</h2>'
+    + '<p class="note" style="margin-bottom:.6rem;">ログイン中のあなた（' + esc(S.profile.displayName || S.user.email || "") + '）と職員名簿のあなたのレコードを連携すると、訪問の担当者に自分を選べるようになり、朝のスケジュール確認や自分の予定の修正ができるようになります。</p>'
+    + '<div class="form-grid"><div class="field"><label>自分の職員レコード</label><select id="selfLinkSel">'
+    + '<option value="">未連携</option>'
+    + S.staff.map(s => '<option value="' + s.id + '"' + (myStaffId() === s.id ? " selected" : "") + ">" + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + "）</option>").join("")
+    + '</select></div>'
+    + '<div class="field"><label>　</label><button type="button" class="btn primary" id="selfLinkSave">連携を保存</button></div></div>'
+    + '<p class="note" style="margin-top:.5rem;">現在の連携：' + (myStaffId() ? esc(staffName(myStaffId())) : "未連携") + '</p></div>';
+
+  html += '<div class="card"><h2>職員名簿</h2>'
+    + '<div class="req-table-wrap"><table class="grid"><tr><th>氏名</th><th>職種</th><th>状態</th><th>勤務形態</th><th>勤務時間</th><th>固定休み</th><th>オンコール</th><th>並び順</th><th></th></tr>';
   S.staff.forEach(s => {
-    html += "<tr><td>" + esc(s.name) + '</td><td>' + (PROF_LABEL[s.profession] || s.profession) + "</td><td>" + (s.status === "childcare-leave" ? "育休" : "通常") + "</td><td>" + (s.sortOrder || 0) + '</td>'
+    html += "<tr><td>" + esc(s.name) + '</td><td>' + (PROF_LABEL[s.profession] || s.profession) + "</td><td>" + (s.status === "childcare-leave" ? "育休" : "通常") + "</td><td>" + empLabel(s) + "</td><td>" + workHoursText(s) + "</td><td>" + (fixedOffText(s) || "―") + "</td><td>" + (s.profession !== "NS" ? "対象外（職種）" : isOncallExcluded(s) ? "対象外" : "対象") + "</td><td>" + (s.sortOrder || 0) + '</td>'
       + '<td><button type="button" class="btn small" data-staff-edit="' + s.id + '">編集</button></td></tr>';
   });
   html += '</table></div><button type="button" class="btn primary small" id="staffAdd" style="margin-top:.7rem;">＋ 職員を追加</button></div>';
@@ -1727,6 +1831,17 @@ function renderAdmin() {
   });
   html += "</div>";
 
+  html += '<div class="card"><h2>管理者を追加</h2>'
+    + '<p class="note" style="margin-bottom:.6rem;">先にFirebaseコンソール（Authentication）でその人のアカウントを作成し、ユーザー一覧に表示されるUIDをここに入力してください。登録すると、その人はログイン時に管理者モード（全タブ・全入力）が使えます。職種が事務の人でも、管理者として登録すれば管理者モードが使えます（管理者かどうかは役割だけで決まります）。管理者は複数人登録できます。</p>'
+    + '<div class="form-grid">'
+    + '<div class="field"><label>UID（AuthenticationのユーザーID）</label><input id="mgrUid" placeholder="例：AbCdEf123…" /></div>'
+    + '<div class="field"><label>メールアドレス</label><input id="mgrEmail" type="email" placeholder="ログインに使うメールアドレス" /></div>'
+    + '<div class="field"><label>表示名</label><input id="mgrName" placeholder="例：岡部渚" /></div>'
+    + '<div class="field"><label>職員名簿との連携（任意）</label><select id="mgrStaff"><option value="">未連携</option>'
+    + S.staff.map(s => '<option value="' + s.id + '">' + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + "）</option>").join("")
+    + '</select></div></div>'
+    + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn primary" id="mgrAddBtn">管理者として登録</button></div></div>';
+
   html += '<div class="card"><h2>仮運用データ</h2>'
     + '<p class="note" style="margin-bottom:.6rem;">ダミーデータ（架空の職員・利用者・今週の訪問・オンコールなど）を一括で入れます。実名の利用者データは入れないでください。職員名簿が空のときだけ実行できます。</p>'
     + '<button type="button" class="btn" id="seedBtn" ' + (S.staff.length ? "disabled" : "") + '>ダミーデータを入れる</button>'
@@ -1735,25 +1850,61 @@ function renderAdmin() {
 
   html += '<div class="card"><h2>Firebaseの状態</h2><p class="note">プロジェクト：schedule（schedule-152a0）／ Firestore：東京（asia-northeast1）。読み取り回数はFirebaseコンソールの「使用量」で確認できます（Spark無料枠：1日5万回）。</p></div>';
   el.innerHTML = html;
+  $("#selfLinkSave").onclick = async () => {
+    const sid = $("#selfLinkSel").value;
+    try {
+      await db.collection("users").doc(S.user.uid).set({ staffId: sid }, { merge: true });
+      S.profile.staffId = sid;
+      const linked = sid ? staffById(sid) : null;
+      if (linked) { $("#headName").textContent = S.profile.displayName || linked.name || S.user.email; }
+      toast(sid ? linked.name + " さんと連携しました" : "連携を解除しました");
+      renderAdmin();
+    } catch (e) { toast(errText(e)); }
+  };
+  $("#mgrAddBtn").onclick = async () => {
+    const uid = $("#mgrUid").value.trim(), email = $("#mgrEmail").value.trim(), name = $("#mgrName").value.trim();
+    if (!uid) { toast("UIDを入力してください（Authenticationのユーザー一覧で確認できます）"); return; }
+    if (!email) { toast("メールアドレスを入力してください"); return; }
+    try {
+      await db.collection("users").doc(uid).set({ role: "manager", email: email, displayName: name || email, staffId: $("#mgrStaff").value || "", active: true }, { merge: true });
+      logChange("manager.add", uid, email);
+      toast("管理者として登録しました");
+      renderAdmin();
+    } catch (e) { toast(errText(e)); }
+  };
   $("#staffAdd").onclick = () => openStaffForm(null);
   $$("[data-staff-edit]", el).forEach(b => b.addEventListener("click", () => openStaffForm(S.staff.find(s => s.id === b.dataset.staffEdit))));
   $$("[data-user-edit]", el).forEach(b => b.addEventListener("click", () => openUserForm(S.users.find(u => u.uid === b.dataset.userEdit))));
   const seed = $("#seedBtn"); if (seed) seed.onclick = seedDummyData;
 }
 function openStaffForm(s) {
-  s = s || { name: "", profession: "NS", status: "active", sortOrder: (S.staff.length + 1) * 10, color: STAFF_COLORS[S.staff.length % STAFF_COLORS.length] };
+  s = s || { name: "", profession: "NS", status: "active", sortOrder: (S.staff.length + 1) * 10, color: STAFF_COLORS[S.staff.length % STAFF_COLORS.length], oncall: "eligible", oncallEligible: true, employmentType: "fulltime", workStartMin: 540, workEndMin: 1080, workStart: "9:00", workEnd: "18:00", fixedOffDays: [] };
+  const curOff = fixedOffDays(s);
+  const offChecks = [1, 2, 3, 4, 5, 6, 0].map(d =>
+    '<label style="display:inline-flex;align-items:center;gap:.3rem;margin:0 .55rem .3rem 0;font-weight:600;"><input type="checkbox" class="sf2Off" value="' + d + '"' + (curOff.indexOf(d) >= 0 ? " checked" : "") + ' style="width:1.2rem;height:1.2rem;accent-color:var(--accent);" />' + FIXED_OFF_LABEL[d] + "曜</label>").join("");
   openModal("<h2>" + (s.id ? "職員を編集" : "職員を追加") + '</h2><div class="form-grid">'
     + '<div class="field"><label>氏名</label><input id="sf2Name" value="' + esc(s.name) + '" /></div>'
     + '<div class="field"><label>職種</label><select id="sf2Prof">' + Object.keys(PROF_LABEL).map(k => '<option value="' + k + '"' + (s.profession === k ? " selected" : "") + ">" + PROF_LABEL[k] + "</option>").join("") + "</select></div>"
     + '<div class="field"><label>状態</label><select id="sf2Status"><option value="active"' + (s.status !== "childcare-leave" ? " selected" : "") + '>通常</option><option value="childcare-leave"' + (s.status === "childcare-leave" ? " selected" : "") + ">育休</option></select></div>"
     + '<div class="field"><label>並び順</label><input type="number" id="sf2Order" value="' + (s.sortOrder || 0) + '" /></div>'
+    + '<div class="field"><label>オンコール（対象／対象外）</label><select id="sf2Oncall"><option value="eligible"' + (!isOncallExcluded(s) ? " selected" : "") + '>対象</option><option value="excluded"' + (isOncallExcluded(s) ? " selected" : "") + ">対象外</option></select></div>"
+    + '<div class="field"><label>勤務形態</label><select id="sf2Emp">' + Object.keys(EMP_LABEL).map(k => '<option value="' + k + '"' + (empType(s) === k ? " selected" : "") + ">" + EMP_LABEL[k] + "</option>").join("") + "</select></div>"
+    + '<div class="field"><label>勤務時間（開始）</label><input type="time" id="sf2Start" value="' + fmtMin(workStartMin(s)) + '" step="60" /></div>'
+    + '<div class="field"><label>勤務時間（終了）</label><input type="time" id="sf2End" value="' + fmtMin(workEndMin(s)) + '" step="60" /></div>'
+    + '<div class="field full"><label>固定休みの曜日（複数選択可）</label><div>' + offChecks + '</div><p class="note">固定休みの曜日はボードに「休み」と表示され、空き枠・月次集計から外れます。看護師以外はオンコール対象外です（オンコール欄の設定に関わらず候補に入りません）。</p></div>'
     + '<div class="field"><label>表示色</label><input type="color" id="sf2Color" value="' + esc(s.color || "#2e7fb8") + '" style="min-height:2.6rem;padding:.2rem;" /></div></div>'
     + '<div class="row-btns"><button type="button" class="btn primary" id="sf2Save">保存</button>'
     + (s.id ? '<button type="button" class="btn danger" id="sf2Del">削除</button>' : "")
     + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
   $("#sf2Save").onclick = async () => {
     const name = $("#sf2Name").value.trim(); if (!name) { toast("氏名を入力してください"); return; }
-    const data = { name: name, profession: $("#sf2Prof").value, status: $("#sf2Status").value, sortOrder: +$("#sf2Order").value || 0, color: $("#sf2Color").value };
+    const wsMin = minOf($("#sf2Start").value), weMin = minOf($("#sf2End").value);
+    if (weMin <= wsMin) { toast("勤務時間の終了は開始より後にしてください"); return; }
+    const offs = $$(".sf2Off").filter(c => c.checked).map(c => +c.value);
+    const oncallVal = $("#sf2Oncall").value;
+    // oncall（文字列）と oncallEligible（旧形式の真偽値）を必ず同期して保存する。
+    // 片方だけ更新すると、旧データに残った oncallEligible:false が優先されて「対象」に戻せなくなるため。
+    const data = { name: name, profession: $("#sf2Prof").value, status: $("#sf2Status").value, sortOrder: +$("#sf2Order").value || 0, color: $("#sf2Color").value, oncall: oncallVal, oncallEligible: oncallVal !== "excluded", employmentType: $("#sf2Emp").value, workStartMin: wsMin, workEndMin: weMin, workStart: fmtMin(wsMin), workEnd: fmtMin(weMin), fixedOffDays: offs };
     try {
       if (s.id) await db.collection("staff").doc(s.id).update(data);
       else await db.collection("staff").add(data);
@@ -1775,6 +1926,7 @@ function openUserForm(u) {
   $("#ufSave").onclick = async () => {
     try {
       await db.collection("users").doc(u.uid).update({ displayName: $("#ufName").value.trim(), role: $("#ufRole").value, staffId: $("#ufStaff").value, active: $("#ufActive").value === "true" });
+      if (S.user && u.uid === S.user.uid) { S.profile.role = $("#ufRole").value; S.profile.staffId = $("#ufStaff").value; S.profile.displayName = $("#ufName").value.trim(); buildTabs(); }
       closeModal(); toast("保存しました");
     } catch (e) { toast(errText(e)); }
   };
@@ -1795,7 +1947,12 @@ async function seedDummyData() {
     staffDefs.forEach((d, i) => {
       const ref = db.collection("staff").doc();
       staffIds[d[0]] = ref.id;
-      batch.set(ref, { name: d[0], profession: d[1], status: "active", sortOrder: d[2], color: STAFF_COLORS[i % STAFF_COLORS.length] });
+      const extras = {
+        "高橋美咲": { employmentType: "short", workStartMin: 540, workEndMin: 960, workStart: "9:00", workEnd: "16:00" },
+        "田中翔太": { employmentType: "week4", fixedOffDays: [3] },
+        "伊藤あかり": { oncall: "excluded", oncallEligible: false }
+      }[d[0]] || {};
+      batch.set(ref, Object.assign({ name: d[0], profession: d[1], status: "active", sortOrder: d[2], color: STAFF_COLORS[i % STAFF_COLORS.length], oncall: "eligible", oncallEligible: true, employmentType: "fulltime", workStartMin: 540, workEndMin: 1080, workStart: "9:00", workEnd: "18:00", fixedOffDays: [] }, extras));
     });
     const leaveRef = db.collection("staff").doc();
     batch.set(leaveRef, { name: "松本彩", profession: "NS", status: "childcare-leave", sortOrder: 130, color: STAFF_COLORS[12] });
