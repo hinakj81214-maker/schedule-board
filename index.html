@@ -238,16 +238,16 @@
       .bcell .hol { font-size: .62rem; color: var(--danger); font-weight: 700; display: block; }
       .bcell.dim { opacity: .35; cursor: default; background: var(--surface-2); }
       .wcell .nm-no { display: block; font-size: .62rem; color: var(--danger); font-weight: 700; line-height: 1.3; }
-      .fcell { display: flex; flex-direction: column; }
+      .fcell { display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
       .fcell.readonly { cursor: default; }
       .fcell .hol { min-height: .85rem; }
       .fcell .nm-no { display: block; text-align: center; font-size: .62rem; color: var(--danger); font-weight: 700; line-height: 1.3; }
-      .fband-slot { display: block; margin-top: .15rem; }
-      .fband { display: block; height: 1.5rem; position: relative; margin: 0 -.32rem; }
-      .fband.rs { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
-      .fband.re { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
-      .fband-nm { position: absolute; left: .35rem; top: 50%; transform: translateY(-50%); color: #fff; font-size: .78rem; font-weight: 800; white-space: nowrap; z-index: 2; }
-      .fband-none { display: block; height: 1.5rem; line-height: 1.5rem; font-size: .72rem; color: var(--ink-soft); }
+      .fband-slot { display: block; margin-top: .15rem; max-width: 100%; overflow: hidden; }
+      .fband { display: block; height: 1.05rem; position: relative; margin: 0 -.25rem; }
+      .fband.rs { border-top-left-radius: 5px; border-bottom-left-radius: 5px; margin-left: 0; }
+      .fband.re { border-top-right-radius: 5px; border-bottom-right-radius: 5px; margin-right: 0; }
+      .fband-nm { position: absolute; left: .3rem; top: 50%; transform: translateY(-50%); color: #fff; font-size: .7rem; font-weight: 800; white-space: nowrap; z-index: 2; line-height: 1; }
+      .fband-none { display: block; height: 1.05rem; line-height: 1.05rem; font-size: .68rem; color: var(--ink-soft); }
 
       /* ---------- lists ---------- */
       .item { border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem .9rem; margin-bottom: .6rem; background: var(--surface); }
@@ -1098,7 +1098,10 @@ function renderOncall() {
     const fcands = oncallCandidates();
     const mgr = isManager();
     if (mgr && (!S.oncall.fixStaff || !fcands.find(s => s.id === S.oncall.fixStaff))) S.oncall.fixStaff = fcands.length ? fcands[0].id : null;
-    html += '<div class="card" style="margin-top:1rem;"><h2>' + (mgr ? "管理者：確定版をまとめて入力" : "オンコール確定版（" + fmtMonthJP(fm) + "）") + "</h2>"
+    html += '<div class="card" style="margin-top:1rem;"><h2>' + (mgr ? "管理者：確定版をまとめて入力" : "オンコール確定版") + "</h2>"
+      + '<div class="toolbar"><button type="button" class="btn small" id="ocFixPrev">← 前月</button>'
+      + '<span class="date-title">' + fmtMonthJP(fm) + "</span>"
+      + '<button type="button" class="btn small" id="ocFixNext">翌月 →</button></div>'
       + (mgr
         ? '<p class="note" style="margin-bottom:.6rem;">管理者だけが入力できます。確定の担当を月まとめて入れます。まず人を選んで、日にちをタップするだけ（もう一度タップすると未定に戻ります）。×の人はその日のマスに赤く出るので、×の人を入れないように選べます。同じ人が続く日は、色の帯でつながって表示されます。</p>'
           + '<div class="toolbar" style="margin-bottom:.5rem;">'
@@ -1170,17 +1173,6 @@ function renderOncall() {
     + '<span class="date-title">' + fmtMonthJP(m) + "</span>"
     + '<button type="button" class="btn small" id="ocReqNext">翌月 →</button></div>'
     + '<p class="note" style="margin-bottom:.6rem;">○＝入れる日、×＝入れない日。日をタップすると、その日の希望を変更できます（' + (isManager() ? "全員分を変更できます" : "自分の分だけ変更できます") + '）。</p>';
-  // 希望の件数（スタッフごと）
-  html += '<div class="stat-row">';
-  oncallCandidates().forEach(s => {
-    let yes = 0, no = 0;
-    for (let d = 1; d <= nd; d++) {
-      const r = S.oncall.requests[s.id + "_" + m + "-" + pad2(d)];
-      if (r && r.value === "yes") yes++; else if (r && r.value === "no") no++;
-    }
-    html += '<span class="stat">' + esc(s.name) + "　○ <b>" + yes + "</b>日 ／ × <b>" + no + "</b>日 ／ 未入力 <b>" + (nd - yes - no) + "</b>日</span>";
-  });
-  html += "</div>";
   // 月カレンダー（日〜土）
   html += '<div class="req-cal">';
   ["日", "月", "火", "水", "木", "金", "土"].forEach((w, i) => {
@@ -1224,6 +1216,8 @@ function renderOncall() {
   el.innerHTML = html;
   $("#ocReqPrev").onclick = () => { S.oncall.reqMonth = monthAdd(S.oncall.reqMonth, -1); subscribeOncall(); renderOncall(); };
   $("#ocReqNext").onclick = () => { S.oncall.reqMonth = monthAdd(S.oncall.reqMonth, 1); subscribeOncall(); renderOncall(); };
+  const ocFixPrev = $("#ocFixPrev"); if (ocFixPrev) ocFixPrev.onclick = () => { S.oncall.reqMonth = monthAdd(S.oncall.reqMonth, -1); subscribeOncall(); renderOncall(); };
+  const ocFixNext = $("#ocFixNext"); if (ocFixNext) ocFixNext.onclick = () => { S.oncall.reqMonth = monthAdd(S.oncall.reqMonth, 1); subscribeOncall(); renderOncall(); };
   $$("[data-reqdate]", el).forEach(b => b.addEventListener("click", () => openRequestDay(b.dataset.reqdate)));
   $$("[data-night-del]", el).forEach(b => b.addEventListener("click", async () => {
     try { await db.collection("nightVisits").doc(b.dataset.nightDel).delete(); toast("削除しました"); } catch (e) { toast(errText(e)); }
