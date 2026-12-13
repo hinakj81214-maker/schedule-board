@@ -231,20 +231,20 @@
       .bulk-mode.active-yes { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
       .bulk-mode.active-no { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
       .bulk-mode.active-unset { background: var(--surface-2); }
-      .bcell { min-height: 4.4rem; padding: .35rem .25rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; width: 100%; font: inherit; color: var(--ink); }
+      .bcell { min-height: 4.4rem; padding: .35rem .25rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; width: 100%; font: inherit; color: var(--ink); display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
       .bcell:nth-child(7n) { border-right: none; }
-      .bcell .dnum { font-weight: 800; font-size: .95rem; }
+      .bcell .dnum { display: block; height: 1.25rem; line-height: 1.25rem; font-weight: 800; font-size: .95rem; flex: 0 0 auto; }
       .bcell.today { box-shadow: inset 0 0 0 2px var(--accent); }
       .bcell.holiday { background: var(--danger-soft); }
-      .bcell .hol { font-size: .62rem; color: var(--danger); font-weight: 700; display: block; }
+      .bcell .hol { font-size: .62rem; color: var(--danger); font-weight: 700; display: block; height: .85rem; line-height: .85rem; flex: 0 0 auto; }
       .bcell.dim { opacity: .35; cursor: default; background: var(--surface-2); }
       .wcell .nm-no { display: block; font-size: .62rem; color: var(--danger); font-weight: 700; line-height: 1.3; }
-      .fcell { display: flex; flex-direction: column; overflow: visible; min-width: 0; }
+      .fcell { display: flex; flex-direction: column; justify-content: flex-start; overflow: visible; min-width: 0; }
       .fcell.readonly { cursor: default; }
       .fcell.band-start { position: relative; z-index: 6; }
       .fcell .hol { min-height: .85rem; }
       .fcell .nm-no { display: block; text-align: center; font-size: .62rem; color: var(--danger); font-weight: 700; line-height: 1.3; }
-      .fband-slot { display: block; margin-top: .15rem; max-width: 100%; overflow: visible; position: relative; }
+      .fband-slot { display: block; height: 1.05rem; flex: 0 0 1.05rem; margin-top: .15rem; max-width: 100%; overflow: visible; position: relative; }
       .fband { display: block; height: 1.05rem; position: relative; margin: 0 -.36rem; overflow: visible; }
       .fband.rs { border-top-left-radius: 5px; border-bottom-left-radius: 5px; margin-left: .06rem; }
       .fband.re { border-top-right-radius: 5px; border-bottom-right-radius: 5px; margin-right: .06rem; }
@@ -274,11 +274,12 @@
       .avail-free { color: var(--accent); font-weight: 800; }
       .avail-busy { color: var(--warn); font-weight: 700; }
       .avail-full { color: var(--danger); font-weight: 700; }
-      .band-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
-      .band-day { min-height: 3.4rem; border: 1px solid var(--line); border-radius: 6px; padding: .2rem .3rem; font-size: .68rem; background: var(--surface); overflow: hidden; }
+      .band-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; }
+      .band-day { min-height: 3.4rem; border: 1px solid var(--line); border-radius: 0; padding: .2rem .3rem; font-size: .68rem; background: var(--surface); overflow: visible; }
       .band-day .dn { font-weight: 800; font-size: .75rem; }
       .band-day.dim { opacity: .38; }
-      .band { display: block; border-radius: 4px; color: #fff; padding: 0 .3rem; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+      .band { display: block; height: 1.05rem; line-height: 1.05rem; border-radius: 4px; color: #fff; padding: 0 .3rem; margin-top: 2px; white-space: nowrap; overflow: visible; font-weight: 700; position: relative; z-index: 2; }
+      .band-empty { background: transparent; }
 
       /* ---------- modal / toast ---------- */
       .modal-back { position: fixed; inset: 0; background: rgba(10, 20, 24, .5); z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
@@ -1612,6 +1613,8 @@ function renderSpecial() {
     S.special.forEach((si, idx) => {
       if (ds >= si.startDate && ds <= si.endDate) {
         html += '<span class="band" style="background:' + STAFF_COLORS[idx % STAFF_COLORS.length] + '">' + (ds === si.startDate ? esc(si.patientName) : "　") + "</span>";
+      } else {
+        html += '<span class="band band-empty">　</span>';
       }
     });
     html += "</div>";
@@ -1809,15 +1812,13 @@ function renderOps() {
         const n = cancelled.filter(v => v.cancelReason === r.v).length;
         return n ? '<p class="meta">' + r.label + "：" + n + " 件</p>" : "";
       }).join("") : '<p class="note">キャンセルはありません。</p>') + "</div>";
-  html += '<div class="card"><h2>スタッフ別 月間時間</h2><div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th><th>勤務形態</th><th class="num">訪問件数</th><th class="num">訪問時間</th><th class="num">実績入力（手入力）</th><th></th></tr>';
+  html += '<div class="card"><h2>スタッフ別 月間時間</h2><div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th><th>勤務形態</th><th class="num">訪問件数</th><th class="num">訪問時間</th></tr>';
   visitStaff().forEach(s => {
     const mine = planned.filter(v => v.staffId === s.id && !isFixedOffDay(s, v.date));
     const mins = mine.reduce((a, v) => a + (v.endMin - v.startMin), 0);
-    const rec = S.ops.records[s.id + "_actualHours"];
-    html += "<tr><td>" + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + ')</td><td>' + empLabel(s) + "<br /><span class=\"note\">" + workHoursText(s) + (fixedOffText(s) ? "／" + fixedOffText(s) : "") + '</span></td><td class="num">' + mine.length + '</td><td class="num">' + (Math.round(mins / 6) / 10) + ' 時間</td><td class="num">' + (rec ? esc(String(rec.value)) + " 時間" : "―") + '</td>'
-      + '<td><button type="button" class="btn small" data-ops-edit="' + s.id + '">入力</button></td></tr>';
+    html += "<tr><td>" + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + ')</td><td>' + empLabel(s) + "<br /><span class=\"note\">" + workHoursText(s) + (fixedOffText(s) ? "／" + fixedOffText(s) : "") + '</span></td><td class="num">' + mine.length + '</td><td class="num">' + (Math.round(mins / 6) / 10) + " 時間</td></tr>";
   });
-  html += '</table></div><p class="note" style="margin-top:.5rem;">訪問時間は予定ベースの自動集計です。固定休みの曜日にあたる日は集計から外しています。「実績入力」は管理者が手で入れる欄で、自動集計とは別に保存されます。</p></div>';
+  html += '</table></div><p class="note" style="margin-top:.5rem;">訪問時間は予定ベースの自動集計です。固定休みの曜日にあたる日は集計から外しています。</p></div>';
   el.innerHTML = html;
   $("#opsMonth").onchange = e => { if (e.target.value) { S.opsMonth = e.target.value; initOps(); } };
   const ps = $("#opsPriceSave");
@@ -1833,19 +1834,6 @@ function renderOps() {
       toast("単価を保存しました");
     } catch (e) { toast(errText(e)); }
   };
-  $$("[data-ops-edit]", el).forEach(b => b.addEventListener("click", () => {
-    const s = staffById(b.dataset.opsEdit); const rec = S.ops.records[s.id + "_actualHours"];
-    openModal("<h2>" + esc(s.name) + " さんの実績入力（" + fmtMonthJP(S.opsMonth) + '）</h2>'
-      + '<div class="field"><label>実績時間（時間）</label><input type="number" id="recVal" step="0.5" min="0" value="' + (rec ? esc(String(rec.value)) : "") + '" /></div>'
-      + '<div class="row-btns"><button type="button" class="btn primary" id="recSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
-    $("#recSave").onclick = async () => {
-      try {
-        if (rec) await db.collection("monthlyRecords").doc(rec.id).update({ value: +$("#recVal").value || 0, updatedBy: S.user.uid });
-        else await db.collection("monthlyRecords").add({ month: S.opsMonth, staffId: s.id, field: "actualHours", value: +$("#recVal").value || 0, updatedBy: S.user.uid });
-        closeModal(); toast("保存しました");
-      } catch (e) { toast(errText(e)); }
-    };
-  }));
 }
 
 /* ============================================================
