@@ -224,6 +224,22 @@
       .bulk-btn.yes { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
       .bulk-btn.no { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
       .bulk-act { font-size: .72rem; padding: .1rem .35rem; min-height: 1.9rem; }
+      .bulk-chip { min-height: 2.9rem; padding: .4rem .9rem; font-size: .95rem; }
+      .bulk-chip.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+      .bulk-mode { min-height: 3rem; padding: .5rem 1rem; font-size: 1rem; }
+      .bulk-mode.active-yes { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+      .bulk-mode.active-no { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+      .bulk-mode.active-unset { background: var(--surface-2); }
+      .bcell { min-height: 4.4rem; padding: .35rem .25rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; width: 100%; font: inherit; color: var(--ink); }
+      .bcell:nth-child(7n) { border-right: none; }
+      .bcell .dnum { font-weight: 800; font-size: .95rem; }
+      .bcell.today { box-shadow: inset 0 0 0 2px var(--accent); }
+      .bcell.holiday { background: var(--danger-soft); }
+      .bcell .hol { font-size: .62rem; color: var(--danger); font-weight: 700; display: block; }
+      .bcell.dim { opacity: .35; cursor: default; background: var(--surface-2); }
+      .bcell .bmark { display: block; text-align: center; font-size: 1.45rem; font-weight: 800; line-height: 1.5; }
+      .bcell.yes .bmark { color: var(--accent); }
+      .bcell.no .bmark { color: var(--danger); }
 
       /* ---------- lists ---------- */
       .item { border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem .9rem; margin-bottom: .6rem; background: var(--surface); }
@@ -499,7 +515,7 @@ const S = {
   board: { visits: [], statuses: {}, confirms: {}, memo: "" },
   tomorrow: { visits: [], confirms: {} },
   oncallWeekStart: null, // 月曜
-  oncall: { assigns: {}, requests: {}, reqMonth: null, night: [] },
+  oncall: { assigns: {}, requests: {}, reqMonth: null, night: [], bulkStaff: null, bulkMode: "yes" },
   care: { list: [], checklists: {} },
   cap: [],
   special: [],
@@ -1132,24 +1148,58 @@ function renderOncall() {
   html += "</div>";
   if (isManager()) html += '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn primary small" id="ocAuto">自動で組む（×を避けて均等に）</button><button type="button" class="btn small" id="ocApplyReq">○希望を未定の日に仮セットする</button></div>';
   html += "</div>";
-  // 管理者だけ：希望をまとめて入力（表で一気にタップ）
+  // 管理者だけ：希望をまとめて入力（1人ずつカレンダーで塗る）
   if (isManager()) {
+    const cands = oncallCandidates();
+    if (!S.oncall.bulkStaff || !cands.find(s => s.id === S.oncall.bulkStaff)) S.oncall.bulkStaff = cands.length ? cands[0].id : null;
+    if (!S.oncall.bulkMode) S.oncall.bulkMode = "yes";
+    const bs = staffById(S.oncall.bulkStaff);
+    let byes = 0, bno = 0;
+    if (bs) for (let d = 1; d <= nd; d++) {
+      const r = S.oncall.requests[bs.id + "_" + m + "-" + pad2(d)];
+      if (r && r.value === "yes") byes++; else if (r && r.value === "no") bno++;
+    }
     html += '<div class="card"><h2>管理者：希望をまとめて入力</h2>'
-      + '<p class="note" style="margin-bottom:.6rem;">管理者だけが見られます。マスをタップすると 未入力→○→×→未入力 と切り替わります。横にスクロールして月全体を入力できます。</p>'
-      + '<div class="bulk-wrap"><table class="bulk"><tr><th class="bulk-name">名前</th>';
-    for (let d = 1; d <= nd; d++) html += "<th>" + d + "</th>";
-    html += "<th>まとめて</th></tr>";
-    oncallCandidates().forEach(s => {
-      html += '<tr><td class="bulk-name">' + esc(s.name) + "</td>";
-      for (let d = 1; d <= nd; d++) {
-        const ds = m + "-" + pad2(d);
-        const r = S.oncall.requests[s.id + "_" + ds];
-        const val = r ? r.value : "unset";
-        html += '<td><button type="button" class="bulk-btn ' + (val === "yes" ? "yes" : val === "no" ? "no" : "") + '" data-bulk="' + s.id + "|" + ds + '">' + (val === "yes" ? "○" : val === "no" ? "×" : "—") + "</button></td>";
-      }
-      html += '<td><button type="button" class="btn small bulk-act" data-bulk-all="' + s.id + '|yes">全○</button> <button type="button" class="btn small bulk-act" data-bulk-all="' + s.id + '|no">全×</button> <button type="button" class="btn small bulk-act" data-bulk-all="' + s.id + '|unset">クリア</button></td></tr>';
+      + '<p class="note" style="margin-bottom:.6rem;">管理者だけが見られます。まず人を選んで、○か×かを選んでから日にちをタップするだけ。同じ印をもう一度タップすると消えます。横スクロールはありません。</p>'
+      + '<div class="toolbar" style="margin-bottom:.5rem;">'
+      + cands.map(s => '<button type="button" class="btn small bulk-chip' + (s.id === S.oncall.bulkStaff ? " active" : "") + '" data-bulk-staff="' + s.id + '">' + esc(s.name) + "</button>").join("")
+      + "</div>"
+      + '<div class="toolbar" style="margin-bottom:.5rem;">'
+      + '<button type="button" class="btn bulk-mode' + (S.oncall.bulkMode === "yes" ? " active-yes" : "") + '" data-bulk-mode="yes">○を入れる</button>'
+      + '<button type="button" class="btn bulk-mode' + (S.oncall.bulkMode === "no" ? " active-no" : "") + '" data-bulk-mode="no">×を入れる</button>'
+      + '<button type="button" class="btn bulk-mode' + (S.oncall.bulkMode === "unset" ? " active-unset" : "") + '" data-bulk-mode="unset">消す</button>'
+      + "</div>"
+      + (bs ? '<div class="stat-row"><span class="stat">' + esc(bs.name) + "　○ <b>" + byes + "</b>日 ／ × <b>" + bno + "</b>日 ／ 未入力 <b>" + (nd - byes - bno) + "</b>日</span></div>" : '<p class="note">対象の看護師が登録されていません。</p>')
+      + '<div class="req-cal">';
+    ["日", "月", "火", "水", "木", "金", "土"].forEach((w, i) => {
+      html += '<div class="rh' + (i === 6 ? " sat" : i === 0 ? " sun" : "") + '">' + w + "</div>";
     });
-    html += "</table></div></div>";
+    const bFirstDow = parseYmd(m + "-01").getDay();
+    const bCellCount = Math.ceil((bFirstDow + nd) / 7) * 7;
+    for (let i = 0; i < bCellCount; i++) {
+      const ds = addDays(m + "-01", i - bFirstDow), d = parseYmd(ds);
+      if (monthOf(ds) !== m) { html += '<div class="bcell dim"><span class="dnum">' + d.getDate() + "</span></div>"; continue; }
+      const off = isOffDay(ds), hol = S.holidays[ds];
+      const r = bs ? S.oncall.requests[bs.id + "_" + ds] : null;
+      const val = r ? r.value : "unset";
+      html += '<button type="button" class="bcell' + (ds === todayStr() ? " today" : "") + (off ? " holiday" : "") + (val === "yes" ? " yes" : val === "no" ? " no" : "") + '" data-bulk-day="' + ds + '">'
+        + '<span class="dnum">' + d.getDate() + "</span>"
+        + (hol ? '<span class="hol">' + esc(hol) + "</span>" : off ? '<span class="hol">休日</span>' : "")
+        + '<span class="bmark">' + (val === "yes" ? "○" : val === "no" ? "×" : "") + "</span>"
+        + "</button>";
+    }
+    html += "</div>";
+    if (bs) html += '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" data-bulk-all="' + bs.id + '|yes">この人を全日○</button><button type="button" class="btn small" data-bulk-all="' + bs.id + '|no">この人を全日×</button><button type="button" class="btn small" data-bulk-all="' + bs.id + '|unset">この人をクリア</button></div>';
+    if (bs) html += '<div style="margin-top:.8rem;border-top:1px solid var(--line);padding-top:.7rem;"><h3 style="font-size:.95rem;margin-bottom:.5rem;">期間でまとめて入れる</h3>'
+      + '<p class="note" style="margin-bottom:.5rem;">まとまった期間（旅行や連休など）は、ここから一気に付けられます。</p>'
+      + '<div class="form-grid" style="grid-template-columns:1fr 1fr;">'
+      + '<div class="field"><label>○／×</label><select id="perVal"><option value="yes">○（入れる）</option><option value="no">×（入れない）</option><option value="unset">消す</option></select></div>'
+      + '<div class="field"><label>　</label><span></span></div>'
+      + '<div class="field"><label>開始日</label><input type="date" id="perFrom" value="' + m + '-01" /></div>'
+      + '<div class="field"><label>終了日</label><input type="date" id="perTo" value="' + m + '-' + pad2(nd) + '" /></div>'
+      + '</div>'
+      + '<div class="row-btns" style="margin-top:.6rem;"><button type="button" class="btn primary small" id="perApply">この期間に反映する</button></div></div>';
+    html += "</div>";
   }
 
   // 夜間訪問の記録
@@ -1180,16 +1230,31 @@ function renderOncall() {
   const nv = $("#nvAdd"); if (nv) nv.onclick = openNightVisitForm;
   const ap = $("#ocApplyReq"); if (ap) ap.onclick = applyRequestsToAssignments;
   const au = $("#ocAuto"); if (au) au.onclick = previewAutoAssign;
-  $$("[data-bulk]", el).forEach(b => b.addEventListener("click", async () => {
-    const next = await cycleRequest(b.dataset.bulk);
-    if (next === null) return;
-    b.className = "bulk-btn " + (next === "yes" ? "yes" : next === "no" ? "no" : "");
-    b.textContent = next === "yes" ? "○" : next === "no" ? "×" : "—";
+  $$("[data-bulk-staff]", el).forEach(b => b.addEventListener("click", () => { S.oncall.bulkStaff = b.dataset.bulkStaff; renderOncall(); }));
+  $$("[data-bulk-mode]", el).forEach(b => b.addEventListener("click", () => { S.oncall.bulkMode = b.dataset.bulkMode; renderOncall(); }));
+  $$("[data-bulk-day]", el).forEach(b => b.addEventListener("click", async () => {
+    const sid = S.oncall.bulkStaff, ds = b.dataset.bulkDay, mode = S.oncall.bulkMode || "yes";
+    if (!sid) return;
+    const cur = S.oncall.requests[sid + "_" + ds];
+    const curVal = cur ? cur.value : "unset";
+    const next = curVal === mode ? "unset" : mode;
+    const ok = await setRequestValue(sid, ds, next);
+    if (!ok) return;
+    b.classList.toggle("yes", next === "yes");
+    b.classList.toggle("no", next === "no");
+    const mk = b.querySelector(".bmark"); if (mk) mk.textContent = next === "yes" ? "○" : next === "no" ? "×" : "";
   }));
   $$("[data-bulk-all]", el).forEach(b => b.addEventListener("click", async () => {
     const parts = b.dataset.bulkAll.split("|");
     await bulkSetStaff(parts[0], parts[1]);
   }));
+  const pa = $("#perApply"); if (pa) pa.onclick = async () => {
+    const sid = S.oncall.bulkStaff, from = $("#perFrom").value, to = $("#perTo").value, val = $("#perVal").value;
+    if (!sid) return;
+    if (!from || !to) { toast("開始日と終了日を入れてください"); return; }
+    if (from > to) { toast("開始日が終了日より後になっています"); return; }
+    await bulkSetRange(sid, from, to, val);
+  };
 }
 function openOncallAssign(ds) {
   const cur = S.oncall.assigns[ds];
@@ -1260,6 +1325,29 @@ async function applyRequestsToAssignments() {
       if (yes) { await db.collection("oncallAssignments").add({ date: ds, staffId: yes.staffId, createdBy: S.user.uid }); count++; }
     }
     toast(count ? count + "日分を仮セットしました" : "仮セットできる日はありませんでした");
+  } catch (e) { toast(errText(e)); }
+}
+async function setRequestValue(sid, ds, value) {
+  const cur = S.oncall.requests[sid + "_" + ds];
+  try {
+    if (cur) await db.collection("oncallRequests").doc(cur.id).update({ value: value, updatedAt: new Date().toISOString() });
+    else await db.collection("oncallRequests").add({ month: monthOf(ds), staffId: sid, date: ds, value: value, updatedAt: new Date().toISOString() });
+    return true;
+  } catch (e) { toast(errText(e)); return false; }
+}
+async function bulkSetRange(sid, fromDs, toDs, value) {
+  try {
+    const batch = db.batch();
+    let count = 0;
+    for (let ds = fromDs; ds <= toDs; ds = addDays(ds, 1)) {
+      const cur = S.oncall.requests[sid + "_" + ds];
+      if (cur) batch.update(db.collection("oncallRequests").doc(cur.id), { value: value, updatedAt: new Date().toISOString() });
+      else batch.set(db.collection("oncallRequests").doc(), { month: monthOf(ds), staffId: sid, date: ds, value: value, updatedAt: new Date().toISOString() });
+      count++;
+      if (count >= 90) break;
+    }
+    await batch.commit();
+    toast(count + "日分を保存しました");
   } catch (e) { toast(errText(e)); }
 }
 async function bulkSetStaff(sid, value) {
