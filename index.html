@@ -550,7 +550,7 @@ const S = {
   board: { visits: [], statuses: {}, confirms: {}, memo: "", oncall: null },
   tomorrow: { visits: [], confirms: {} },
   oncallWeekStart: null, // 月曜
-  oncall: { assigns: {}, requests: {}, reqMonth: null, night: [], monthAssigns: {}, fixStaff: null },
+  oncall: { assigns: {}, requests: {}, reqMonth: null, fixMonth: null, night: [], monthAssigns: {}, fixStaff: null },
   care: { list: [], checklists: {} },
   cap: [],
   special: [],
@@ -1092,18 +1092,23 @@ function weekMonday(ds) { const d = parseYmd(ds); const dow = (d.getDay() + 6) %
 function initOncall() {
   if (!S.oncallWeekStart) S.oncallWeekStart = weekMonday(todayStr());
   if (!S.oncall.reqMonth) S.oncall.reqMonth = monthAdd(monthOf(todayStr()), 1);
+  if (!S.oncall.fixMonth) S.oncall.fixMonth = monthOf(todayStr());
   subscribeOncall(); renderOncall();
 }
 function subscribeOncall() {
   if (tabSubs.oncall) { tabSubs.oncall.forEach(u => { try { u(); } catch (e) {} }); tabSubs.oncall = []; }
   const m = S.oncall.reqMonth;
+  const fm = S.oncall.fixMonth || monthOf(todayStr());
   const mergeReq = mm => snap => {
     Object.keys(S.oncall.requests).forEach(k => { const r = S.oncall.requests[k]; if (r && r.date && r.date.indexOf(mm) === 0) delete S.oncall.requests[k]; });
     snap.docs.forEach(d => { const r = d.data(); S.oncall.requests[r.staffId + "_" + r.date] = Object.assign({ id: d.id }, r); });
     if (S.tab === "oncall") renderOncall();
   };
-  tsub("oncall", db.collection("oncallRequests").where("month", "==", m).onSnapshot(mergeReq(m), () => {}));
-  tsub("oncall", db.collection("oncallAssignments").where("date", ">=", monthStart(m)).where("date", "<=", monthEnd(m)).onSnapshot(snap => {
+  // 希望は希望の月、確定版の×表示は確定版の月の希望データを使う（同じ月なら1本だけ）
+  (m === fm ? [m] : [m, fm]).forEach(mm => {
+    tsub("oncall", db.collection("oncallRequests").where("month", "==", mm).onSnapshot(mergeReq(mm), () => {}));
+  });
+  tsub("oncall", db.collection("oncallAssignments").where("date", ">=", monthStart(fm)).where("date", "<=", monthEnd(fm)).onSnapshot(snap => {
     S.oncall.monthAssigns = {}; snap.docs.forEach(d => { S.oncall.monthAssigns[d.data().date] = Object.assign({ id: d.id }, d.data()); });
     if (S.tab === "oncall") renderOncall();
   }, () => {}));
@@ -1121,11 +1126,13 @@ function oncallCandidates() { return nurses().filter(s => !isOncallExcluded(s));
 function ndFix(mm) { return daysInMonth(mm); }
 function renderOncall() {
   const el = $("#tab-oncall"); if (!el || S.tab !== "oncall") return;
+  if (!S.oncall.reqMonth) S.oncall.reqMonth = monthAdd(monthOf(todayStr()), 1);
+  if (!S.oncall.fixMonth) S.oncall.fixMonth = monthOf(todayStr());
   let html = "";
 
   // 確定版カレンダー（管理者は入力、スタッフは閲覧のみ。同じ人が続く日は色の帯でつなげて表示）
   {
-    const fm = S.oncall.reqMonth;
+    const fm = S.oncall.fixMonth;
     const fcands = oncallCandidates();
     const mgr = isManager();
     // 帯の色は人ごとに重ならないように割り当てる（職員レコードの表示色が他の人と重なっていたら、未使用の色に置き換える。保存データは変更しない）
@@ -1263,16 +1270,16 @@ function renderOncall() {
   el.innerHTML = html;
   $("#ocReqPrev").onclick = () => { S.oncall.reqMonth = monthAdd(S.oncall.reqMonth, -1); subscribeOncall(); renderOncall(); };
   $("#ocReqNext").onclick = () => { S.oncall.reqMonth = monthAdd(S.oncall.reqMonth, 1); subscribeOncall(); renderOncall(); };
-  const ocFixPrev = $("#ocFixPrev"); if (ocFixPrev) ocFixPrev.onclick = () => { S.oncall.reqMonth = monthAdd(S.oncall.reqMonth, -1); subscribeOncall(); renderOncall(); };
-  const ocFixNext = $("#ocFixNext"); if (ocFixNext) ocFixNext.onclick = () => { S.oncall.reqMonth = monthAdd(S.oncall.reqMonth, 1); subscribeOncall(); renderOncall(); };
+  const ocFixPrev = $("#ocFixPrev"); if (ocFixPrev) ocFixPrev.onclick = () => { S.oncall.fixMonth = monthAdd(S.oncall.fixMonth, -1); subscribeOncall(); renderOncall(); };
+  const ocFixNext = $("#ocFixNext"); if (ocFixNext) ocFixNext.onclick = () => { S.oncall.fixMonth = monthAdd(S.oncall.fixMonth, 1); subscribeOncall(); renderOncall(); };
   $$("[data-reqdate]", el).forEach(b => b.addEventListener("click", () => openRequestDay(b.dataset.reqdate)));
   $$("[data-night-del]", el).forEach(b => b.addEventListener("click", async () => {
     try { await db.collection("nightVisits").doc(b.dataset.nightDel).delete(); toast("削除しました"); } catch (e) { toast(errText(e)); }
   }));
   const nv = $("#nvAdd"); if (nv) nv.onclick = openNightVisitForm;
   const ap = $("#ocApplyReq"); if (ap) ap.onclick = applyRequestsToAssignments;
-  const au = $("#ocAuto"); if (au) au.onclick = previewAutoAssign;
-  const au2 = $("#ocAuto2"); if (au2) au2.onclick = previewAutoAssign;
+  const au = $("#ocAuto"); if (au) au.onclick = () => previewAutoAssign(S.oncall.reqMonth);
+  const au2 = $("#ocAuto2"); if (au2) au2.onclick = () => previewAutoAssign(S.oncall.fixMonth);
   $$("[data-fix-staff]", el).forEach(b => b.addEventListener("click", () => { S.oncall.fixStaff = b.dataset.fixStaff; renderOncall(); }));
   $$("[data-fix-day]", el).forEach(b => b.addEventListener("click", async () => {
     const sid = S.oncall.fixStaff, ds = b.dataset.fixDay;
@@ -1366,8 +1373,8 @@ async function bulkAssignRange(sid, fromDs, toDs, mode) {
   } catch (e) { toast(errText(e)); }
 }
 let autoPreview = null;
-async function previewAutoAssign() {
-  const m = S.oncall.reqMonth, nd = daysInMonth(m);
+async function previewAutoAssign(targetMonth) {
+  const m = targetMonth || S.oncall.reqMonth, nd = daysInMonth(m);
   const cands = oncallCandidates();
   if (!cands.length) { toast("対象の看護師が登録されていません"); return; }
   try {
