@@ -350,7 +350,7 @@
             <li><b>Security Rulesを貼り替える</b>：Firebaseコンソール → Firestore Database →「ルール」タブに、下のルール全文を貼り付けて「公開」。</li>
             <li><b>ログイン用アカウントを作る</b>：コンソール → Authentication →「ユーザー」→「ユーザーを追加」で、メールアドレスとパスワードを登録。</li>
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
-            <li>このページでログインし、「管理」タブの「ダミーデータを入れる」から仮運用データを作成する。</li>
+            <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
@@ -2255,10 +2255,18 @@ function renderAdmin() {
     + '</select></div></div>'
     + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn primary" id="mgrAddBtn">管理者として登録</button></div></div>';
 
+  const dummyMonday = weekMonday(todayStr());
+  const dummyTargets = dummyVisitTargets();
   html += '<div class="card"><h2>仮運用データ</h2>'
-    + '<p class="note" style="margin-bottom:.6rem;">ダミーデータ（架空の職員・利用者・今週の訪問・オンコールなど）を一括で入れます。実名の利用者データは入れないでください。職員名簿が空のときだけ実行できます。</p>'
+    + '<p class="note" style="margin-bottom:.6rem;">今いる職員（看護師・PT・OT）に、今週（' + fmtDateJP(dummyMonday) + '〜' + fmtDateJP(addDays(dummyMonday, 6)) + '）の架空の利用者の訪問だけを追加します。利用者名は「（仮）」付きです。職員名簿・オンコール確定・希望・アカウントは変更しません。固定休み・有給の日と、既存の訪問と重なる時間には入れません。</p>'
+    + '<div class="row-btns" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem;">'
+    + '<button type="button" class="btn primary" id="dummyVisitBtn"' + (!dummyTargets.length || dummyBusy ? " disabled" : "") + '>' + (dummyBusy ? "処理中…" : "今週のダミー訪問を入れる") + "</button>"
+    + '<button type="button" class="btn danger" id="dummyVisitDelBtn"' + (dummyBusy ? " disabled" : "") + ">ダミー訪問をまとめて消す</button></div>"
+    + (!dummyTargets.length ? '<p class="note" style="margin-bottom:.6rem;">訪問を割り当てられる職員（看護師・PT・OT）がまだいません。先に職員名簿へ登録するか、下の一括投入を使ってください。</p>' : "")
+    + '<p class="note" style="margin-bottom:.6rem;">「ダミー訪問をまとめて消す」は、このボタンで入れたダミー訪問だけを消します。手で入れた訪問や職員・オンコールのデータは消えません。</p>'
+    + '<p class="note" style="margin-bottom:.6rem;">下の「ダミーデータを入れる」は、職員名簿が空のときに架空の職員・利用者・今週の訪問・オンコールなどを一括で入れるボタンです。実名の利用者データは入れないでください。</p>'
     + '<button type="button" class="btn" id="seedBtn" ' + (S.staff.length ? "disabled" : "") + '>ダミーデータを入れる</button>'
-    + (S.staff.length ? '<p class="note" style="margin-top:.4rem;">職員名簿にデータがあるため、投入ボタンは無効です。</p>' : "")
+    + (S.staff.length ? '<p class="note" style="margin-top:.4rem;">職員名簿にデータがあるため、一括投入は使えません（登録済みの職員を上書きしないためです）。試用には上の「今週のダミー訪問を入れる」を使ってください。</p>' : "")
     + "</div>";
 
   html += '<div class="card"><h2>Firebaseの状態</h2><p class="note">プロジェクト：schedule（schedule-152a0）／ Firestore：東京（asia-northeast1）。読み取り回数はFirebaseコンソールの「使用量」で確認できます（Spark無料枠：1日5万回）。</p></div>';
@@ -2301,6 +2309,8 @@ function renderAdmin() {
   $$("[data-staff-edit]", el).forEach(b => b.addEventListener("click", () => openStaffForm(S.staff.find(s => s.id === b.dataset.staffEdit))));
   $$("[data-user-edit]", el).forEach(b => b.addEventListener("click", () => openUserForm(S.users.find(u => u.uid === b.dataset.userEdit))));
   const seed = $("#seedBtn"); if (seed) seed.onclick = seedDummyData;
+  const dummyBtn = $("#dummyVisitBtn"); if (dummyBtn) dummyBtn.onclick = confirmDummyVisits;
+  const dummyDelBtn = $("#dummyVisitDelBtn"); if (dummyDelBtn) dummyDelBtn.onclick = confirmDeleteDummyVisits;
 }
 function openStaffForm(s) {
   s = s || { name: "", profession: "NS", status: "active", sortOrder: (S.staff.length + 1) * 10, color: STAFF_COLORS[S.staff.length % STAFF_COLORS.length], oncall: "eligible", oncallEligible: true, employmentType: "fulltime", workStartMin: 540, workEndMin: 1080, workStart: "9:00", workEnd: "18:00", fixedOffDays: [] };
@@ -2357,8 +2367,160 @@ function openUserForm(u) {
   };
 }
 
+/* ---------- 今週のダミー訪問（登録済み職員向け・管理者のみ） ----------
+   職員名簿・オンコール確定・希望・users には一切触れず、
+   visits に dummy:true の訪問だけを追加／削除する。
+   削除は dummy:true のものだけが対象なので、手入力の訪問は残る。 */
+let dummyBusy = false;
+const DUMMY_PATIENTS = [
+  "（仮）青空太郎", "（仮）海野花", "（仮）山田そら", "（仮）川辺実",
+  "（仮）森下ゆき", "（仮）星野健", "（仮）月見和子", "（仮）風間清",
+  "（仮）雪村静江", "（仮）虹野勇", "（仮）朝日富子", "（仮）夕凪正男"
+];
+function dummyVisitTargets() {
+  // 事務と育休中の職員には訪問を割り当てない
+  return S.staff.filter(s => s.status !== "childcare-leave" && (s.profession === "NS" || s.profession === "PT" || s.profession === "OT"));
+}
+async function runBatched(items, apply) {
+  for (let i = 0; i < items.length; i += 400) {
+    const batch = db.batch();
+    items.slice(i, i + 400).forEach(item => apply(batch, item));
+    await batch.commit();
+  }
+}
+function planDummyVisits(targets, monday, existingVisits, dayStatuses) {
+  const busy = {};
+  existingVisits.filter(v => v.status !== "cancelled").forEach(v => {
+    const k = v.date + "_" + v.staffId;
+    (busy[k] = busy[k] || []).push(v);
+  });
+  const planned = [];
+  let pi = 0;
+  for (let d = 0; d < 7; d++) {
+    const ds = addDays(monday, d);
+    const off = isOffDay(ds); // 土日祝
+    let dayTargets;
+    if (off) {
+      // 休日は常勤の看護師2人だけに午前中心で入れる
+      const ns = targets.filter(s => s.profession === "NS" && empType(s) === "fulltime" && !isFixedOffDay(s, ds));
+      dayTargets = (ns.length ? ns : targets.filter(s => s.profession === "NS" && !isFixedOffDay(s, ds))).slice(0, 2);
+    } else {
+      dayTargets = targets.filter(s => !isFixedOffDay(s, ds));
+    }
+    dayTargets.forEach((s, wi) => {
+      const leave = (dayStatuses[ds + "_" + s.id] || {}).leaveType;
+      if (leave === "paid") return;
+      const ws = workStartMin(s), we = workEndMin(s);
+      const count = off ? 3 : (we - ws >= 480 ? 4 : we - ws >= 360 ? 3 : 2);
+      let start = Math.max(ws, 540) + (wi % 3) * 15;
+      if (leave === "half-am") start = Math.max(start, 780);
+      for (let k = 0; k < count; k++) {
+        const st = start + k * 105, en = st + 45;
+        if (en > we || en > DAY_END) break;
+        if (leave === "half-pm" && en > 780) break;
+        const overlaps = (busy[ds + "_" + s.id] || []).some(v => st < v.endMin && en > v.startMin);
+        if (overlaps) continue; // 既存の訪問と重なる枠は飛ばす
+        pi++;
+        planned.push({
+          date: ds, staffId: s.id, patientName: DUMMY_PATIENTS[(pi - 1) % DUMMY_PATIENTS.length],
+          startMin: st, endMin: en, insurance: pi % 3 === 0 ? "care" : "medical",
+          kind: "visit", status: "planned", cancelReason: "",
+          cancelNote: "ダミー訪問（仮運用）", note: "ダミー訪問（仮運用）",
+          source: "dummy", dummy: true,
+          createdBy: S.user ? S.user.uid : "", updatedAt: new Date().toISOString()
+        });
+      }
+    });
+  }
+  return planned;
+}
+function confirmDummyVisits() {
+  if (dummyBusy) return;
+  if (!isManager()) { toast("管理者だけがダミー訪問を入れられます"); return; }
+  const monday = weekMonday(todayStr());
+  const targets = dummyVisitTargets();
+  if (!targets.length) { toast("訪問を割り当てられる職員（看護師・PT・OT）がいません"); return; }
+  openModal("<h2>今週のダミー訪問を入れる</h2>"
+    + "<p>今いる職員 " + targets.length + " 人（看護師・PT・OT）に、今週（" + fmtDateJP(monday) + "〜" + fmtDateJP(addDays(monday, 6)) + "）の「（仮）」付きの架空の利用者の訪問を追加します。</p>"
+    + '<p class="note" style="margin-top:.5rem;">職員名簿・オンコール確定・希望・アカウントは変更しません。固定休み・有給の日と、既存の訪問と重なる時間には入れません。あとで「ダミー訪問をまとめて消す」でこの分だけ消せます。</p>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="dummyGo">ダミー訪問を入れる</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">やめる</button></div>');
+  $("#dummyGo").onclick = () => { closeModal(); insertDummyVisits(); };
+}
+async function insertDummyVisits() {
+  if (dummyBusy) return;
+  dummyBusy = true; renderAdmin();
+  try {
+    const monday = weekMonday(todayStr()), sunday = addDays(monday, 6);
+    const results = await Promise.all([
+      db.collection("visits").where("date", ">=", monday).where("date", "<=", sunday).get(),
+      db.collection("staffDayStatus").where("date", ">=", monday).where("date", "<=", sunday).get()
+    ]);
+    const existing = results[0].docs.map(d => Object.assign({ id: d.id }, d.data()));
+    const already = existing.filter(v => v.dummy === true);
+    if (already.length) {
+      openModal("<h2>今週のダミー訪問は入っています</h2>"
+        + "<p>今週分はすでに " + already.length + " 件入っているため、二重に入れないように止めました。</p>"
+        + '<p class="note" style="margin-top:.5rem;">入れ直したいときは、先に「ダミー訪問をまとめて消す」で消してから、もう一度入れてください。</p>'
+        + '<div class="row-btns"><button type="button" class="btn primary" onclick="closeModal()">閉じる</button></div>');
+      return;
+    }
+    const dayStatuses = {};
+    results[1].docs.forEach(d => { const v = d.data(); dayStatuses[v.date + "_" + v.staffId] = v; });
+    const planned = planDummyVisits(dummyVisitTargets(), monday, existing, dayStatuses);
+    if (!planned.length) {
+      toast("入れられる枠がありませんでした（固定休み・有給・既存の訪問との重なりのため）");
+      return;
+    }
+    await runBatched(planned, (batch, v) => batch.set(db.collection("visits").doc(), v));
+    logChange("dummyVisits.create", monday, planned.length + "件");
+    toast("ダミー訪問を " + planned.length + " 件入れました（1日ボードで確認できます）");
+  } catch (e) {
+    toast("ダミー訪問の投入に失敗しました：" + errText(e));
+  } finally {
+    dummyBusy = false; renderAdmin();
+  }
+}
+async function confirmDeleteDummyVisits() {
+  if (dummyBusy) return;
+  if (!isManager()) { toast("管理者だけがダミー訪問を消せます"); return; }
+  dummyBusy = true; renderAdmin();
+  try {
+    const snap = await db.collection("visits").where("dummy", "==", true).get();
+    if (snap.empty) { toast("消せるダミー訪問はありません"); return; }
+    const dates = snap.docs.map(d => d.data().date || "").filter(Boolean).sort();
+    const range = dates.length ? fmtDateJP(dates[0]) + "〜" + fmtDateJP(dates[dates.length - 1]) : "";
+    const ids = snap.docs.map(d => d.id);
+    openModal("<h2>ダミー訪問をまとめて消す</h2>"
+      + "<p>ダミー訪問 " + ids.length + " 件" + (range ? "（" + range + "）" : "") + "を消します。</p>"
+      + '<p class="note" style="margin-top:.5rem;">消えるのは「今週のダミー訪問を入れる」などで入れたダミー訪問だけです。手で入れた訪問、職員名簿、オンコール確定・希望、アカウントは消えません。</p>'
+      + '<div class="row-btns"><button type="button" class="btn danger" id="dummyDelGo">ダミー訪問だけ消す</button>'
+      + '<button type="button" class="btn" onclick="closeModal()">やめる</button></div>');
+    $("#dummyDelGo").onclick = async () => {
+      closeModal();
+      if (dummyBusy) return;
+      dummyBusy = true; renderAdmin();
+      try {
+        await runBatched(ids, (batch, id) => batch.delete(db.collection("visits").doc(id)));
+        logChange("dummyVisits.delete", "", ids.length + "件");
+        toast("ダミー訪問を " + ids.length + " 件消しました");
+      } catch (e) {
+        toast("ダミー訪問の削除に失敗しました：" + errText(e));
+      } finally {
+        dummyBusy = false; renderAdmin();
+      }
+    };
+  } catch (e) {
+    toast("ダミー訪問の確認に失敗しました：" + errText(e));
+  } finally {
+    dummyBusy = false; renderAdmin();
+  }
+}
+
 /* ---------- ダミーデータ投入（管理者のみ・職員名簿が空のとき） ---------- */
 async function seedDummyData() {
+  if (!isManager()) { toast("管理者だけがダミーデータを入れられます"); return; }
+  if (S.staff.length) { toast("職員名簿にデータがあるため一括投入はできません。「今週のダミー訪問を入れる」を使ってください"); return; }
   const btn = $("#seedBtn"); if (btn) { btn.disabled = true; btn.textContent = "投入中…"; }
   try {
     const batch = db.batch();
@@ -2402,7 +2564,7 @@ async function seedDummyData() {
           b2.set(ref, {
             date: ds, staffId: staffIds[nm], patientName: patients[pi++ % patients.length],
             startMin: start, endMin: start + 45, insurance: pi % 3 === 0 ? "care" : "medical",
-            kind: "visit", status: "planned", cancelReason: "", cancelNote: "", source: "board",
+            kind: "visit", status: "planned", cancelReason: "", cancelNote: "", source: "dummy", dummy: true,
             createdBy: S.user.uid, updatedAt: new Date().toISOString()
           });
         }
@@ -2410,7 +2572,7 @@ async function seedDummyData() {
     }
     // キャンセルのサンプル（今日）
     const c1 = db.collection("visits").doc();
-    b2.set(c1, { date: todayStr(), staffId: staffIds["佐藤花子"], patientName: patients[1], startMin: 780, endMin: 825, insurance: "medical", kind: "visit", status: "cancelled", cancelReason: "hospital", cancelNote: "ダミー：入院のため", source: "board", createdBy: S.user.uid, updatedAt: new Date().toISOString(), cancelledAt: new Date().toISOString() });
+    b2.set(c1, { date: todayStr(), staffId: staffIds["佐藤花子"], patientName: patients[1], startMin: 780, endMin: 825, insurance: "medical", kind: "visit", status: "cancelled", cancelReason: "hospital", cancelNote: "ダミー：入院のため", source: "dummy", dummy: true, createdBy: S.user.uid, updatedAt: new Date().toISOString(), cancelledAt: new Date().toISOString() });
     // オンコール：今月分を看護師で回す
     const m = monthOf(todayStr()), nsIds = ["佐藤花子", "鈴木健太", "高橋美咲", "田中翔太", "伊藤あかり", "渡辺蓮"].map(n => staffIds[n]);
     for (let d = 1; d <= daysInMonth(m); d++) {
