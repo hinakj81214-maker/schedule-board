@@ -340,7 +340,7 @@
           <div id="loginStatus" class="msg-info hidden" role="status" aria-live="polite"></div>
           <button type="submit" class="btn primary block" id="loginBtn">ログイン</button>
         </form>
-        <p class="note" style="margin-top:.9rem;">アカウントは管理者がFirebaseコンソールで作成します。パスワードを忘れたときは管理者に連絡してください（コンソールからリセットメールを送れます）。</p>
+        <p class="note" style="margin-top:.9rem;">アカウントは管理者が作成します。IDとパスワードは管理者から受け取ってください。パスワードを忘れたときは管理者に連絡してください。</p>
       </div>
       <details class="setup" id="setupDetails">
         <summary>はじめての設定（管理者用）：ルールとアカウントの準備</summary>
@@ -2113,6 +2113,105 @@ function initAdmin() {
   }, () => {}));
   renderAdmin();
 }
+/* ---------- アカウントを作る（管理者のみ） ----------
+   セカンダリのFirebaseアプリでAuthユーザーを作るため、
+   作成しても管理者自身のログイン状態は変わらない。
+   入力内容と結果メッセージは acctForm に保持し、users/staff の
+   購読による再描画で消えないようにする（パスワードはメモリ内のみ）。 */
+const acctForm = { staffId: "", email: "", pass: "", role: "staff", showPass: false, busy: false, msg: "", msgKind: "" };
+function setAcctMsg(kind, text) {
+  acctForm.msgKind = kind; acctForm.msg = text;
+  const el = $("#acctMsg");
+  if (el) {
+    el.className = kind === "error" ? "msg-error" : "msg-info";
+    el.textContent = text;
+    el.classList.toggle("hidden", !text);
+  }
+}
+function acctErrorText(e) {
+  const map = {
+    "auth/email-already-in-use": "このIDは既に使われています。別のIDにしてください。",
+    "auth/invalid-email": "IDの形式が違います。tanaka@peaceful.local のように、@とドメインを含む形にしてください。",
+    "auth/weak-password": "仮パスワードが短すぎます。6文字以上にしてください。",
+    "auth/operation-not-allowed": "Firebase側でメール／パスワードの登録が有効になっていません。コンソールの Authentication を確認してください。",
+    "auth/network-request-failed": "通信できませんでした。電波の良い場所でもう一度試してください。",
+    "auth/too-many-requests": "試行が続いたため一時的に止められています。しばらく待ってからもう一度試してください。",
+    "permission-denied": "役割の登録が権限で止められました。Firestoreのルール設定を確認してください。"
+  };
+  if (e && map[e.code]) return map[e.code];
+  return "アカウントを作れませんでした：" + errText(e) + (e && e.code ? "（" + e.code + "）" : "");
+}
+function acctCardHtml() {
+  const linked = {};
+  S.users.forEach(u => { if (u.staffId) linked[u.staffId] = true; });
+  const dis = acctForm.busy ? " disabled" : "";
+  return '<div class="card"><h2>アカウントを作る</h2>'
+    + '<p class="note" style="margin-bottom:.6rem;">Firebaseの管理画面に行かなくても、ここでスタッフのログインアカウントを作れます。IDは本物のメールアドレスでなくて大丈夫です（例：tanaka@peaceful.local）。作ったあとは、本人にIDと仮パスワードを伝えてください。パスワードを忘れたときはメールで再設定できないので、仮パスワードは確実に伝えてください。</p>'
+    + '<div class="form-grid">'
+    + '<div class="field"><label for="acctStaff">職員</label><select id="acctStaff"' + dis + '><option value="">職員を選んでください</option>'
+    + S.staff.map(s => '<option value="' + s.id + '"' + (acctForm.staffId === s.id ? " selected" : "") + ">" + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + (s.status === "childcare-leave" ? "・育休" : "") + (linked[s.id] ? "・アカウントあり" : "") + "）</option>").join("")
+    + "</select></div>"
+    + '<div class="field"><label for="acctRole">権限</label><select id="acctRole"' + dis + '>'
+    + '<option value="staff"' + (acctForm.role !== "manager" ? " selected" : "") + ">スタッフ</option>"
+    + '<option value="manager"' + (acctForm.role === "manager" ? " selected" : "") + ">管理者</option>"
+    + "</select></div>"
+    + '<div class="field"><label for="acctEmail">ID（メール形式）</label><input id="acctEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="例：tanaka@peaceful.local"' + dis + " /></div>"
+    + '<div class="field"><label for="acctPass">仮パスワード（6文字以上）</label><div style="display:flex;gap:.5rem;"><input id="acctPass" type="' + (acctForm.showPass ? "text" : "password") + '" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="管理者が決める仮パスワード" style="flex:1;min-width:0;"' + dis + ' /><button type="button" class="btn small" id="acctShowPass">' + (acctForm.showPass ? "隠す" : "表示") + "</button></div></div>"
+    + "</div>"
+    + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn primary" id="acctCreateBtn"' + dis + ">" + (acctForm.busy ? "作成中…" : "アカウントを作る") + "</button></div>"
+    + (acctForm.msg
+      ? '<div id="acctMsg" class="' + (acctForm.msgKind === "error" ? "msg-error" : "msg-info") + '" role="status" aria-live="polite">' + esc(acctForm.msg) + "</div>"
+      : '<div id="acctMsg" class="hidden" role="status" aria-live="polite"></div>')
+    + "</div>";
+}
+async function createAccount() {
+  if (acctForm.busy) return;
+  if (!isManager()) { setAcctMsg("error", "管理者だけがアカウントを作れます。"); return; }
+  const staff = staffById(acctForm.staffId);
+  const email = acctForm.email.trim().toLowerCase();
+  const pass = acctForm.pass;
+  const role = acctForm.role === "manager" ? "manager" : "staff";
+  if (!staff) { setAcctMsg("error", "職員を選んでください。"); const f = $("#acctStaff"); if (f) f.focus(); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setAcctMsg("error", "IDの形式が違います。tanaka@peaceful.local のように、@とドメインを含む形にしてください。"); const f = $("#acctEmail"); if (f) f.focus(); return; }
+  if (pass.length < 6) { setAcctMsg("error", "仮パスワードは6文字以上にしてください。"); const f = $("#acctPass"); if (f) f.focus(); return; }
+  const dup = S.users.find(u => String(u.email || "").toLowerCase() === email);
+  if (dup) { setAcctMsg("error", "このIDは既に登録されています（" + (dup.displayName || dup.email) + "さん）。別のIDにしてください。"); return; }
+  acctForm.busy = true;
+  setAcctMsg("info", "作成中…");
+  renderAdmin();
+  let secondaryApp = null, secondaryAuth = null, createdUser = null, registered = false;
+  try {
+    try { secondaryApp = firebase.app("accountCreator"); }
+    catch (e) { secondaryApp = firebase.initializeApp(firebaseConfig, "accountCreator"); }
+    secondaryAuth = secondaryApp.auth();
+    try { await secondaryAuth.setPersistence(firebase.auth.Auth.Persistence.NONE); } catch (e) {}
+    const cred = await secondaryAuth.createUserWithEmailAndPassword(email, pass);
+    createdUser = cred.user;
+    await db.collection("users").doc(createdUser.uid).set({
+      role: role, staffId: staff.id, displayName: staff.name, email: email, active: true
+    });
+    registered = true;
+    logChange("account.create", createdUser.uid, email + " / " + role);
+    acctForm.staffId = ""; acctForm.email = ""; acctForm.pass = ""; acctForm.role = "staff"; acctForm.showPass = false;
+    setAcctMsg("info", "作りました：" + email + "（" + staff.name + "さん／" + (role === "manager" ? "管理者" : "スタッフ") + "）本人にIDと仮パスワードを伝えてください。");
+  } catch (e) {
+    if (createdUser && !registered) {
+      // Authだけ作れて役割登録に失敗した場合は、作りかけを取り消して作り直せるようにする
+      let rolledBack = false;
+      try { await createdUser.delete(); rolledBack = true; } catch (e2) {}
+      setAcctMsg("error", rolledBack
+        ? "役割の登録に失敗したため、作りかけのアカウントを取り消しました（" + errText(e) + "）。もう一度試してください。"
+        : "アカウント（" + email + "）は作れましたが、役割の登録に失敗しました（" + errText(e) + "）。同じIDでは作り直せないため、Firebaseコンソールでこのユーザーを削除してから、もう一度作ってください。");
+    } else {
+      setAcctMsg("error", acctErrorText(e));
+    }
+  } finally {
+    acctForm.busy = false;
+    if (secondaryAuth) { try { await secondaryAuth.signOut(); } catch (e) {} }
+    if (secondaryApp) { try { await secondaryApp.delete(); } catch (e) {} }
+    renderAdmin();
+  }
+}
 function renderAdmin() {
   const el = $("#tab-admin"); if (!el || S.tab !== "admin") return;
   let html = '<div class="card"><h2>自分の職員連携</h2>'
@@ -2124,6 +2223,8 @@ function renderAdmin() {
     + '<div class="field"><label>　</label><button type="button" class="btn primary" id="selfLinkSave">連携を保存</button></div></div>'
     + '<p class="note" style="margin-top:.5rem;">現在の連携：' + (myStaffId() ? esc(staffName(myStaffId())) : "未連携") + '</p></div>';
 
+  html += acctCardHtml();
+
   html += '<div class="card"><h2>職員名簿</h2>'
     + '<div class="req-table-wrap"><table class="grid"><tr><th>氏名</th><th>職種</th><th>状態</th><th>勤務形態</th><th>勤務時間</th><th>固定休み</th><th>オンコール</th><th>並び順</th><th></th></tr>';
   S.staff.forEach(s => {
@@ -2133,7 +2234,7 @@ function renderAdmin() {
   html += '</table></div><button type="button" class="btn primary small" id="staffAdd" style="margin-top:.7rem;">＋ 職員を追加</button></div>';
 
   html += '<div class="card"><h2>ログインアカウントと役割</h2>'
-    + '<p class="note" style="margin-bottom:.6rem;">アカウント自体はFirebaseコンソール（Authentication）で作成します。ここでは役割（管理者／スタッフ）と職員名簿との連携を設定します。</p>';
+    + '<p class="note" style="margin-bottom:.6rem;">アカウントは上の「アカウントを作る」で作成できます。ここでは役割（管理者／スタッフ）と職員名簿との連携の確認・変更ができます。</p>';
   if (S.users.length === 0) html += '<p class="note">users ドキュメントはまだありません。</p>';
   S.users.forEach(u => {
     html += '<div class="item"><span class="ttl">' + esc(u.displayName || u.email || u.uid) + '</span> <span class="badge">' + (u.role === "manager" ? "管理者" : "スタッフ") + "</span>"
@@ -2148,7 +2249,7 @@ function renderAdmin() {
     + '<div class="form-grid">'
     + '<div class="field"><label>UID（AuthenticationのユーザーID）</label><input id="mgrUid" placeholder="例：AbCdEf123…" /></div>'
     + '<div class="field"><label>メールアドレス</label><input id="mgrEmail" type="email" placeholder="ログインに使うメールアドレス" /></div>'
-    + '<div class="field"><label>表示名</label><input id="mgrName" placeholder="例：岡部渚" /></div>'
+    + '<div class="field"><label>表示名</label><input id="mgrName" placeholder="表示名を入力" /></div>'
     + '<div class="field"><label>職員名簿との連携（任意）</label><select id="mgrStaff"><option value="">未連携</option>'
     + S.staff.map(s => '<option value="' + s.id + '">' + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + "）</option>").join("")
     + '</select></div></div>'
@@ -2162,6 +2263,18 @@ function renderAdmin() {
 
   html += '<div class="card"><h2>Firebaseの状態</h2><p class="note">プロジェクト：schedule（schedule-152a0）／ Firestore：東京（asia-northeast1）。読み取り回数はFirebaseコンソールの「使用量」で確認できます（Spark無料枠：1日5万回）。</p></div>';
   el.innerHTML = html;
+  const acctEmailEl = $("#acctEmail"), acctPassEl = $("#acctPass");
+  if (acctEmailEl) { acctEmailEl.value = acctForm.email; acctEmailEl.oninput = e => { acctForm.email = e.target.value; }; }
+  if (acctPassEl) { acctPassEl.value = acctForm.pass; acctPassEl.oninput = e => { acctForm.pass = e.target.value; }; }
+  const acctStaffEl = $("#acctStaff"); if (acctStaffEl) acctStaffEl.onchange = e => { acctForm.staffId = e.target.value; };
+  const acctRoleEl = $("#acctRole"); if (acctRoleEl) acctRoleEl.onchange = e => { acctForm.role = e.target.value; };
+  const acctShowEl = $("#acctShowPass");
+  if (acctShowEl) acctShowEl.onclick = () => {
+    acctForm.showPass = !acctForm.showPass;
+    const p = $("#acctPass"); if (p) p.type = acctForm.showPass ? "text" : "password";
+    acctShowEl.textContent = acctForm.showPass ? "隠す" : "表示";
+  };
+  const acctBtnEl = $("#acctCreateBtn"); if (acctBtnEl) acctBtnEl.onclick = createAccount;
   $("#selfLinkSave").onclick = async () => {
     const sid = $("#selfLinkSel").value;
     try {
