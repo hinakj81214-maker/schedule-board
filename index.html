@@ -140,26 +140,28 @@
       .tt-offhours { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(110,125,135,.16) 0 6px, rgba(110,125,135,.26) 6px 12px); z-index: 0; pointer-events: none; }
       .tt-offday { position: absolute; inset: 0; background: repeating-linear-gradient(45deg, rgba(110,125,135,.16) 0 6px, rgba(110,125,135,.26) 6px 12px); display: flex; align-items: center; justify-content: center; z-index: 1; pointer-events: none; }
       .tt-offday span { font-weight: 800; font-size: .85rem; color: var(--ink-soft); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .1rem .8rem; }
-      .tt { position: relative; min-width: 46rem; }
+      /* 横軸：名前列7.6rem ＋ 1時間10rem×10時間（8:00〜18:00）。
+         40分ブロックでも利用者名が途切れない幅にする。横スクロールは .tt-scroll の中だけ。 */
+      .tt { position: relative; min-width: calc(7.6rem + 100rem); }
       .tt-head, .tt-row { display: flex; border-bottom: 1px solid var(--line); }
       .tt-row:last-child { border-bottom: none; }
       .tt-name {
-        flex: 0 0 7.2rem; width: 7.2rem; padding: .3rem .55rem; border-right: 1px solid var(--line);
-        position: sticky; left: 0; background: var(--surface); z-index: 3; font-size: .86rem;
+        flex: 0 0 7.6rem; width: 7.6rem; padding: .16rem .45rem; border-right: 1px solid var(--line);
+        position: sticky; left: 0; background: var(--surface); z-index: 3; font-size: .86rem; line-height: 1.28;
       }
       .tt-name .nm { font-weight: 700; white-space: nowrap; }
-      .tt-name .prof { font-size: .7rem; color: var(--ink-soft); }
-      .tt-name .leave { display: inline-block; font-size: .7rem; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 5px; padding: 0 .35rem; margin-top: .15rem; }
-      .tt-name .oc-chip { display: inline-block; font-size: .66rem; font-weight: 800; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: .02rem .45rem; margin-left: .35rem; vertical-align: .12em; white-space: nowrap; }
-      .tt-lane { position: relative; flex: 1; min-height: 3.3rem; }
-      .tt-head .tt-lane { min-height: 1.7rem; }
-      .tt-hour { position: absolute; top: .3rem; font-size: .72rem; color: var(--ink-soft); transform: translateX(-.2rem); }
+      .tt-name .prof { font-size: .7rem; color: var(--ink-soft); white-space: nowrap; }
+      .tt-name .leave { display: inline-block; font-size: .7rem; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 5px; padding: 0 .35rem; margin-left: .3rem; white-space: nowrap; }
+      .tt-name .oc-chip { display: inline-block; font-size: .66rem; font-weight: 800; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: .02rem .35rem; margin-left: .3rem; vertical-align: .12em; white-space: nowrap; }
+      .tt-lane { position: relative; flex: 1; min-height: 2.6rem; }
+      .tt-head .tt-lane { min-height: 1.35rem; }
+      .tt-hour { position: absolute; top: .18rem; font-size: .72rem; color: var(--ink-soft); transform: translateX(-.2rem); }
       .tt-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); opacity: .55; }
       .tt-now { position: absolute; top: 0; bottom: 0; width: 2px; background: #e23b2e; z-index: 4; }
       .tt-now::before { content: ""; position: absolute; top: -1px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: #e23b2e; }
       .visit {
-        position: absolute; top: .3rem; bottom: .3rem; border-radius: 7px; border: 1.5px solid;
-        padding: .22rem .4rem; font-size: .76rem; line-height: 1.3; overflow: hidden; cursor: pointer; z-index: 2;
+        position: absolute; top: .16rem; bottom: .16rem; border-radius: 7px; border: 1.5px solid;
+        padding: .1rem .35rem; font-size: .76rem; line-height: 1.25; overflow: hidden; cursor: pointer; z-index: 2;
         text-align: left; color: var(--ink);
       }
       .visit .vp { font-weight: 700; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -889,7 +891,7 @@ function renderBoard() {
   html += '<div class="tt-head"><div class="tt-name"><span class="prof">' + esc(date) + '</span></div><div class="tt-lane">';
   for (let h = DAY_START; h <= DAY_END; h += 60) {
     const left = ((h - DAY_START) / (DAY_END - DAY_START) * 100);
-    html += '<span class="tt-grid" style="left:' + left + '%"></span><span class="tt-hour" style="left:' + left + '%">' + (h / 60) + ":00</span>";
+    html += '<span class="tt-grid" style="left:' + left + '%"></span><span class="tt-hour" style="left:' + left + "%" + (h === DAY_START ? ";transform:translateX(.2rem)" : "") + '">' + (h / 60) + ":00</span>";
   }
   html += "</div></div>";
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
@@ -901,7 +903,7 @@ function renderBoard() {
       + '<span class="nm"><span style="display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:' + staffColor(s, idx) + ';margin-right:.3rem;"></span>' + esc(s.name) + "</span><br />"
       + '<span class="prof">' + (PROF_LABEL[s.profession] || s.profession) + "</span>"
       + (S.board.oncall && S.board.oncall === s.id ? '<span class="oc-chip">オンコール</span>' : "")
-      + (leaveLabel ? '<br /><span class="leave">' + leaveLabel + "</span>" : "")
+      + (leaveLabel ? '<span class="leave">' + leaveLabel + "</span>" : "")
       + "</div><div class=\"tt-lane\">";
     for (let h = DAY_START; h <= DAY_END; h += 60) {
       html += '<span class="tt-grid" style="left:' + ((h - DAY_START) / (DAY_END - DAY_START) * 100) + '%"></span>';
@@ -2384,6 +2386,10 @@ const DUMMY_PATIENTS = [
   "（仮）森下ゆき", "（仮）星野健", "（仮）月見和子", "（仮）風間清",
   "（仮）雪村静江", "（仮）虹野勇", "（仮）朝日富子", "（仮）夕凪正男"
 ];
+/* ダミー訪問の長さ：基本60分。10件中8件が60分、40分と90分が各1件だけ混ざる。
+   45分など他の長さは作らない。seq は投入する訪問の通し番号。 */
+const DUMMY_DURATIONS = [60, 60, 60, 60, 40, 60, 60, 60, 60, 90];
+function dummyDuration(seq) { return DUMMY_DURATIONS[seq % DUMMY_DURATIONS.length]; }
 function dummyVisitTargets() {
   // 事務と育休中の職員には訪問を割り当てない
   return S.staff.filter(s => s.status !== "childcare-leave" && (s.profession === "NS" || s.profession === "PT" || s.profession === "OT"));
@@ -2422,8 +2428,8 @@ function planDummyVisits(targets, monday, existingVisits, dayStatuses) {
       let start = Math.max(ws, 540) + (wi % 3) * 15;
       if (leave === "half-am") start = Math.max(start, 780);
       for (let k = 0; k < count; k++) {
-        // 訪問の長さは40分・60分・90分だけ（45分などは作らない）
-        const dur = [60, 40, 90, 60][(k + wi + d) % 4];
+        // 訪問の長さは基本60分（10件中8件）。40分・90分は各1件だけ混ぜる
+        const dur = dummyDuration(planned.length);
         const st = start + k * 105, en = st + dur;
         if (en > we || en > DAY_END) break;
         if (leave === "half-pm" && en > 780) break;
@@ -2569,8 +2575,8 @@ async function seedDummyData() {
         const n = isWknd ? (wi < 2 ? 3 : 0) : (wi % 3 === 0 ? 5 : 4);
         for (let k = 0; k < n; k++) {
           const start = 540 + k * 105 + (wi % 3) * 15;
-          // 訪問の長さは40分・60分・90分だけ（45分などは作らない）
-          const dur = [60, 40, 90, 60][(k + wi + d) % 4];
+          // 訪問の長さは基本60分（10件中8件）。40分・90分は各1件だけ混ぜる
+          const dur = dummyDuration(pi);
           const ref = db.collection("visits").doc();
           b2.set(ref, {
             date: ds, staffId: staffIds[nm], patientName: patients[pi++ % patients.length],
