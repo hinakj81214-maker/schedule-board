@@ -309,6 +309,18 @@
       @media (min-width: 40rem) { .modal { border-radius: 16px; } }
       .modal h2 { font-size: 1.1rem; margin-bottom: .8rem; }
       .modal .row-btns { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1.1rem; }
+      /* 訪問タップ時のキャンセル理由ボタン（1タップでキャンセル） */
+      .vd-meta { color: var(--ink-soft); font-size: .9rem; line-height: 1.6; }
+      .vd-cancel-title { font-weight: 800; margin: 1.1rem 0 .5rem; }
+      .cancel-reason-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; }
+      .cancel-reason-btn {
+        min-height: 3.3rem; padding: .6rem .5rem; border-radius: 10px; cursor: pointer;
+        border: 1.5px solid var(--danger); background: var(--surface); color: var(--danger);
+        font-size: 1rem; font-weight: 800;
+      }
+      .cancel-reason-btn:active { background: var(--danger-soft); }
+      .cancel-reason-btn.current { background: var(--danger-soft); box-shadow: inset 0 0 0 1.5px var(--danger); }
+      .cancel-reason-btn:disabled { opacity: .45; cursor: default; }
       #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); z-index: 99; background: var(--ink); color: var(--bg); border-radius: 999px; padding: .55rem 1.1rem; font-size: .88rem; box-shadow: var(--shadow); max-width: 92vw; text-align: center; }
       .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
       .seg button { border: none; background: var(--surface); padding: .4rem .8rem; font-weight: 600; min-height: 2.5rem; color: var(--ink-soft); }
@@ -931,7 +943,7 @@ function renderBoard() {
     html += "</div></div>";
   });
   html += "</div></div>";
-  html += '<p class="note" style="margin-top:.5rem;">訪問ブロックをタップすると詳細・変更ができます。斜線のグレー部分は勤務時間外で、その時間には訪問を入れられません。固定休みの曜日は「休み」と表示されます。' + (isManager() ? "スタッフ名をタップすると勤務状況（有給・半休）を変更できます。" : "") + "</p>";
+  html += '<p class="note" style="margin-top:.5rem;">訪問ブロックをタップすると、キャンセル理由（入院／ショートステイ／利用者都合／スタッフ都合／ご逝去）を1タップで入れてキャンセルできます。時間などの詳細・変更もそこからできます。斜線のグレー部分は勤務時間外で、その時間には訪問を入れられません。固定休みの曜日は「休み」と表示されます。' + (isManager() ? "スタッフ名をタップすると勤務状況（有給・半休）を変更できます。" : "") + "</p>";
 
   // 管理者メモ
   html += '<div class="card" style="margin-top:1rem;"><h2>申し送りメモ</h2>'
@@ -1076,6 +1088,36 @@ function openVisitForm(v, emergency) {
     catch (e) { toast(errText(e)); }
   };
 }
+/* 訪問タップ時：キャンセル理由のボタンをすぐ出し、1タップでキャンセルできるようにする。
+   ダミー訪問（dummy:true）も手入力の訪問と同じ扱い。dummy/source/cancelNote は書き換えないので、
+   キャンセル後も「ダミー訪問をまとめて消す」の対象のままになる。 */
+let visitCancelBusy = false;
+async function setVisitCancel(v, reason) {
+  // reason が空文字ならキャンセル取り消し（予定に戻す）
+  if (visitCancelBusy) return;
+  visitCancelBusy = true;
+  $$("[data-cancel-reason], #vdUncancel, #vdEdit").forEach(b => { b.disabled = true; });
+  const nowIso = new Date().toISOString();
+  const data = reason
+    ? { status: "cancelled", cancelReason: reason,
+        cancelledAt: (v.status === "cancelled" && v.cancelledAt) ? v.cancelledAt : nowIso,
+        updatedAt: nowIso }
+    : { status: "planned", cancelReason: "", cancelledAt: "", updatedAt: nowIso };
+  try {
+    await db.collection("visits").doc(v.id).update(data);
+    Object.assign(v, data);
+    logChange(reason ? "visit.cancel" : "visit.uncancel", v.id,
+      v.patientName + (reason ? "：" + (REASON_LABEL[reason] || reason) : ""));
+    closeModal();
+    toast(reason ? "キャンセルしました（" + (REASON_LABEL[reason] || reason) + "）" : "キャンセルを取り消して予定に戻しました");
+    if (S.tab === "board") renderBoard();
+  } catch (e) {
+    toast("キャンセルの保存に失敗しました：" + errText(e));
+    $$("[data-cancel-reason], #vdUncancel, #vdEdit").forEach(b => { b.disabled = false; });
+  } finally {
+    visitCancelBusy = false;
+  }
+}
 function openVisitDetail(id) {
   const v = S.board.visits.find(x => x.id === id) || S.tomorrow.visits.find(x => x.id === id);
   if (!v) return;
@@ -1084,7 +1126,29 @@ function openVisitDetail(id) {
     openModal("<h2>" + esc(v.patientName) + "</h2><p>" + fmtDateJP(v.date) + " " + fmtMin(v.startMin) + "–" + fmtMin(v.endMin) + "<br />担当：" + esc(staffName(v.staffId)) + (v.status === "cancelled" ? "<br />キャンセル（" + esc(REASON_LABEL[v.cancelReason] || "") + "）" : "") + '</p><div class="row-btns"><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
     return;
   }
-  openVisitForm(v, false);
+  // 会議・契約はキャンセル理由の対象外なので、これまで通り変更フォームを開く
+  if (v.kind === "meeting" || v.kind === "contract") { openVisitForm(v, false); return; }
+  const cancelled = v.status === "cancelled";
+  openModal("<h2>" + esc(v.patientName) + "</h2>"
+    + '<p class="vd-meta">' + fmtDateJP(v.date) + " " + fmtMin(v.startMin) + "–" + fmtMin(v.endMin)
+    + "<br />担当：" + esc(staffName(v.staffId))
+    + (v.kind === "emergency" ? "／緊急（臨時訪問）" : "")
+    + (v.dummy ? "／ダミー訪問" : "")
+    + (cancelled ? "<br />現在：キャンセル（" + esc(REASON_LABEL[v.cancelReason] || "理由未入力") + "）" : "")
+    + "</p>"
+    + '<p class="vd-cancel-title">' + (cancelled ? "キャンセル理由を変更（1タップ）" : "キャンセルする — 理由を1タップ") + "</p>"
+    + '<div class="cancel-reason-grid">'
+    + CANCEL_REASONS.map(r => '<button type="button" class="cancel-reason-btn' + (cancelled && v.cancelReason === r.v ? " current" : "")
+        + '" data-cancel-reason="' + r.v + '" aria-pressed="' + (cancelled && v.cancelReason === r.v ? "true" : "false") + '">' + r.label + "</button>").join("")
+    + "</div>"
+    + '<p class="note" style="margin-top:.55rem;">理由を押すと、そのままキャンセルとして保存されます。ご逝去はキャンセル率の対象外、入院は14日を過ぎると対象外になります。</p>'
+    + '<div class="row-btns">'
+    + (cancelled ? '<button type="button" class="btn" id="vdUncancel">キャンセルを取り消す（予定に戻す）</button>' : "")
+    + '<button type="button" class="btn" id="vdEdit">詳細・変更</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  $$("[data-cancel-reason]").forEach(b => b.addEventListener("click", () => setVisitCancel(v, b.dataset.cancelReason)));
+  const un = $("#vdUncancel"); if (un) un.onclick = () => setVisitCancel(v, "");
+  $("#vdEdit").onclick = () => openVisitForm(v, false);
 }
 
 /* ============================================================
