@@ -2422,7 +2422,9 @@ function planDummyVisits(targets, monday, existingVisits, dayStatuses) {
       let start = Math.max(ws, 540) + (wi % 3) * 15;
       if (leave === "half-am") start = Math.max(start, 780);
       for (let k = 0; k < count; k++) {
-        const st = start + k * 105, en = st + 45;
+        // 訪問の長さは40分・60分・90分だけ（45分などは作らない）
+        const dur = [60, 40, 90, 60][(k + wi + d) % 4];
+        const st = start + k * 105, en = st + dur;
         if (en > we || en > DAY_END) break;
         if (leave === "half-pm" && en > 780) break;
         const overlaps = (busy[ds + "_" + s.id] || []).some(v => st < v.endMin && en > v.startMin);
@@ -2567,10 +2569,12 @@ async function seedDummyData() {
         const n = isWknd ? (wi < 2 ? 3 : 0) : (wi % 3 === 0 ? 5 : 4);
         for (let k = 0; k < n; k++) {
           const start = 540 + k * 105 + (wi % 3) * 15;
+          // 訪問の長さは40分・60分・90分だけ（45分などは作らない）
+          const dur = [60, 40, 90, 60][(k + wi + d) % 4];
           const ref = db.collection("visits").doc();
           b2.set(ref, {
             date: ds, staffId: staffIds[nm], patientName: patients[pi++ % patients.length],
-            startMin: start, endMin: start + 45, insurance: pi % 3 === 0 ? "care" : "medical",
+            startMin: start, endMin: start + dur, insurance: pi % 3 === 0 ? "care" : "medical",
             kind: "visit", status: "planned", cancelReason: "", cancelNote: "", source: "dummy", dummy: true,
             createdBy: S.user.uid, updatedAt: new Date().toISOString()
           });
@@ -2579,7 +2583,7 @@ async function seedDummyData() {
     }
     // キャンセルのサンプル（今日）
     const c1 = db.collection("visits").doc();
-    b2.set(c1, { date: todayStr(), staffId: staffIds["佐藤花子"], patientName: patients[1], startMin: 780, endMin: 825, insurance: "medical", kind: "visit", status: "cancelled", cancelReason: "hospital", cancelNote: "ダミー：入院のため", source: "dummy", dummy: true, createdBy: S.user.uid, updatedAt: new Date().toISOString(), cancelledAt: new Date().toISOString() });
+    b2.set(c1, { date: todayStr(), staffId: staffIds["佐藤花子"], patientName: patients[1], startMin: 780, endMin: 840, insurance: "medical", kind: "visit", status: "cancelled", cancelReason: "hospital", cancelNote: "ダミー：入院のため", source: "dummy", dummy: true, createdBy: S.user.uid, updatedAt: new Date().toISOString(), cancelledAt: new Date().toISOString() });
     // オンコール：今月分を看護師で回す
     const m = monthOf(todayStr()), nsIds = ["佐藤花子", "鈴木健太", "高橋美咲", "田中翔太", "伊藤あかり", "渡辺蓮"].map(n => staffIds[n]);
     for (let d = 1; d <= daysInMonth(m); d++) {
@@ -2594,7 +2598,7 @@ async function seedDummyData() {
     }
     // 夜間訪問サンプル
     const nv = db.collection("nightVisits").doc();
-    b2.set(nv, { date: todayStr(), staffId: nsIds[0], patientName: patients[2], startMin: 1260, durationMin: 45, memo: "ダミー：発熱の連絡で訪問" });
+    b2.set(nv, { date: todayStr(), staffId: nsIds[0], patientName: patients[2], startMin: 1260, durationMin: 60, memo: "ダミー：発熱の連絡で訪問" });
     await b2.commit();
 
     const b3 = db.batch();
