@@ -766,7 +766,7 @@ function enterApp() {
 const TABS = [
   { id: "board", label: "1日ボード" },
   { id: "oncall", label: "オンコール予定表" },
-  { id: "care", label: "ケアマネ依頼" },
+  { id: "care", label: "新規" },
   { id: "cap", label: "上限管理" },
   { id: "special", label: "特指示" },
   { id: "tomorrow", label: "明日の確認" },
@@ -1527,7 +1527,7 @@ function openNightVisitForm() {
 }
 
 /* ============================================================
-   ケアマネ依頼
+   新規
    ============================================================ */
 function initCare() {
   if (tabSubs.care) { tabSubs.care.forEach(u => { try { u(); } catch (e) {} }); tabSubs.care = []; }
@@ -1543,9 +1543,9 @@ function initCare() {
 }
 function renderCare() {
   const el = $("#tab-care"); if (!el || S.tab !== "care") return;
-  let html = '<div class="toolbar"><span class="date-title">ケアマネ依頼</span><span class="spacer"></span>'
-    + (isManager() ? '<button type="button" class="btn primary small" id="crAdd">＋ 依頼を追加</button>' : "") + "</div>";
-  if (S.care.list.length === 0) html += '<div class="card"><p class="note">依頼はまだありません。</p></div>';
+  let html = '<div class="toolbar"><span class="date-title">新規</span><span class="spacer"></span>'
+    + (isManager() ? '<button type="button" class="btn primary small" id="crAdd">＋ 新規を追加</button>' : "") + "</div>";
+  if (S.care.list.length === 0) html += '<div class="card"><p class="note">新規はまだありません。</p></div>';
   S.care.list.forEach(r => {
     const cl = S.care.checklists[r.id] || { items: {} };
     const replied = !!(cl.items && cl.items.reply);
@@ -1662,7 +1662,7 @@ async function saveCareDate(rid, k, ds) {
 function openCareForm(r) {
   r = r || { receivedDate: todayStr(), office: "", careManager: "", type: "nursing", weeklyNursing: 1, weeklyRehab: 0, desiredWeekday: "", desiredAmPm: "", status: "受付", assigneeStaffId: "", contractDate: "", firstVisitDate: "", memo: "" };
   const staffOpts = '<option value="">未定</option>' + visitStaff().map(s => '<option value="' + s.id + '"' + (r.assigneeStaffId === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>").join("");
-  openModal("<h2>" + (r.id ? "ケアマネ依頼を編集" : "ケアマネ依頼を追加") + '</h2><div class="form-grid">'
+  openModal("<h2>" + (r.id ? "新規を編集" : "新規を追加") + '</h2><div class="form-grid">'
     + '<div class="field"><label>受付日</label><input type="date" id="cfDate" value="' + esc(r.receivedDate) + '" /></div>'
     + '<div class="field"><label>状態</label><select id="cfStatus">' + ["受付", "対応中", "契約済", "見送り"].map(s => '<option' + (r.status === s ? " selected" : "") + ">" + s + "</option>").join("") + "</select></div>"
     + '<div class="field"><label>居宅介護支援事業所</label><input id="cfOffice" value="' + esc(r.office) + '" /></div>'
