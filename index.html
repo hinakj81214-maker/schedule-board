@@ -231,20 +231,20 @@
       .bulk-mode.active-yes { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
       .bulk-mode.active-no { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
       .bulk-mode.active-unset { background: var(--surface-2); }
-      .bcell { min-height: 4.4rem; padding: .35rem .25rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; width: 100%; font: inherit; color: var(--ink); display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
+      .bcell { min-height: 4.4rem; padding: .35rem .25rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; width: 100%; font: inherit; color: var(--ink); }
       .bcell:nth-child(7n) { border-right: none; }
-      .bcell .dnum { display: block; height: 1.25rem; line-height: 1.25rem; font-weight: 800; font-size: .95rem; flex: 0 0 auto; }
+      .bcell .dnum { font-weight: 800; font-size: .95rem; }
       .bcell.today { box-shadow: inset 0 0 0 2px var(--accent); }
       .bcell.holiday { background: var(--danger-soft); }
-      .bcell .hol { font-size: .62rem; color: var(--danger); font-weight: 700; display: block; height: .85rem; line-height: .85rem; flex: 0 0 auto; }
+      .bcell .hol { font-size: .62rem; color: var(--danger); font-weight: 700; display: block; }
       .bcell.dim { opacity: .35; cursor: default; background: var(--surface-2); }
       .wcell .nm-no { display: block; font-size: .62rem; color: var(--danger); font-weight: 700; line-height: 1.3; }
-      .fcell { display: flex; flex-direction: column; justify-content: flex-start; overflow: visible; min-width: 0; }
+      .fcell { display: flex; flex-direction: column; overflow: visible; min-width: 0; }
       .fcell.readonly { cursor: default; }
       .fcell.band-start { position: relative; z-index: 6; }
       .fcell .hol { min-height: .85rem; }
       .fcell .nm-no { display: block; text-align: center; font-size: .62rem; color: var(--danger); font-weight: 700; line-height: 1.3; }
-      .fband-slot { display: block; height: 1.05rem; flex: 0 0 1.05rem; margin-top: .15rem; max-width: 100%; overflow: visible; position: relative; }
+      .fband-slot { display: block; margin-top: .15rem; max-width: 100%; overflow: visible; position: relative; }
       .fband { display: block; height: 1.05rem; position: relative; margin: 0 -.36rem; overflow: visible; }
       .fband.rs { border-top-left-radius: 5px; border-bottom-left-radius: 5px; margin-left: .06rem; }
       .fband.re { border-top-right-radius: 5px; border-bottom-right-radius: 5px; margin-right: .06rem; }
@@ -264,6 +264,27 @@
       .check-list label { display: flex; gap: .55rem; align-items: center; padding: .45rem .5rem; border-radius: 8px; cursor: pointer; min-height: 2.5rem; }
       .check-list label:hover { background: var(--surface-2); }
       .check-list input[type="checkbox"] { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); flex: 0 0 auto; }
+      .check-date-btn { display: flex; align-items: center; gap: .55rem; width: 100%; text-align: left; background: transparent; border: none; padding: .45rem .5rem; border-radius: 8px; min-height: 2.75rem; color: var(--ink); font: inherit; cursor: pointer; }
+      .check-date-btn:hover { background: var(--surface-2); }
+      .check-box { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; border: 1.5px solid var(--ink-soft); border-radius: .3rem; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: .85rem; font-weight: 800; line-height: 1; background: var(--surface); }
+      .check-box.on { background: var(--accent); border-color: var(--accent); }
+      .check-date-val { margin-left: auto; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 999px; padding: .05rem .6rem; font-size: .85rem; white-space: nowrap; }
+      .check-date-none { margin-left: auto; color: var(--ink-soft); font-size: .82rem; white-space: nowrap; }
+      /* ---------- 日付カレンダー（契約日・初回訪問日） ---------- */
+      .datepick-cal { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+      .datepick-cal .dp-h { background: var(--surface-2); font-size: .78rem; font-weight: 700; text-align: center; padding: .35rem 0; border-bottom: 1px solid var(--line); }
+      .datepick-cal .dp-h.sat { color: var(--sat); } .datepick-cal .dp-h.sun { color: var(--sun); }
+      .dp-cell { min-height: 3.3rem; padding: .3rem .1rem; border: none; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: center; width: 100%; font: inherit; color: var(--ink); }
+      .dp-cell:nth-child(7n) { border-right: none; }
+      .dp-cell .dnum { display: block; font-weight: 800; font-size: 1rem; line-height: 1.3; }
+      .dp-cell.sat .dnum { color: var(--sat); } .dp-cell.sun .dnum { color: var(--sun); }
+      .dp-cell .hol { display: block; font-size: .6rem; color: var(--danger); font-weight: 700; line-height: 1.25; }
+      .dp-cell.holiday { background: var(--danger-soft); }
+      .dp-cell.today { box-shadow: inset 0 0 0 2px var(--accent); }
+      .dp-cell.selected { background: var(--accent); color: var(--accent-ink); }
+      .dp-cell.selected .dnum, .dp-cell.selected .hol { color: var(--accent-ink); }
+      .dp-cell.dim { background: var(--surface-2); cursor: default; }
+      .dp-cell.dim .dnum { color: var(--ink-soft); opacity: .55; font-weight: 700; }
       .todo-item { display: flex; align-items: center; gap: .6rem; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem .9rem; margin-bottom: .5rem; color: var(--ink); font: inherit; cursor: pointer; min-height: 3rem; }
       .todo-item .x { margin-left: auto; color: var(--ink-soft); font-size: .8rem; white-space: nowrap; }
       .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem .9rem; }
@@ -274,12 +295,10 @@
       .avail-free { color: var(--accent); font-weight: 800; }
       .avail-busy { color: var(--warn); font-weight: 700; }
       .avail-full { color: var(--danger); font-weight: 700; }
-      .band-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; }
-      .band-day { min-height: 3.4rem; border: 1px solid var(--line); border-radius: 0; padding: .2rem .3rem; font-size: .68rem; background: var(--surface); overflow: visible; }
-      .band-day .dn { font-weight: 800; font-size: .75rem; }
-      .band-day.dim { opacity: .38; }
-      .band { display: block; height: 1.05rem; line-height: 1.05rem; border-radius: 4px; color: #fff; padding: 0 .3rem; margin-top: 2px; white-space: nowrap; overflow: visible; font-weight: 700; position: relative; z-index: 2; }
-      .band-empty { background: transparent; }
+      /* 特指示カレンダー：確定版と同じ一本帯（レーン固定） */
+      .spcell { min-height: 3.6rem; }
+      .spcell.dim { background: var(--surface-2); }
+      .spcell.dim .dnum { color: var(--ink-soft); opacity: .55; }
 
       /* ---------- modal / toast ---------- */
       .modal-back { position: fixed; inset: 0; background: rgba(10, 20, 24, .5); z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
@@ -477,6 +496,11 @@ const CHECKLIST_ITEMS = [
   { k: "firstVisit", label: "初回訪問の日程を決める" },
   { k: "instruction", label: "指示書を依頼する" }
 ];
+/* チェックリストのうち、カレンダーで日付を選ぶ項目（依頼のどの日付欄と連動するか） */
+const CARE_DATE_ITEMS = {
+  contract: { field: "contractDate", title: "契約日" },
+  firstVisit: { field: "firstVisitDate", title: "初回訪問日" }
+};
 const BUILTIN_HOLIDAYS = {
   "2027-01-01": "元日", "2027-01-11": "成人の日", "2027-02-11": "建国記念の日", "2027-02-23": "天皇誕生日",
   "2027-03-20": "春分の日", "2027-04-29": "昭和の日", "2027-05-03": "憲法記念日", "2027-05-04": "みどりの日",
@@ -1464,12 +1488,21 @@ function renderCare() {
       + (r.firstVisitDate ? "｜初回訪問：" + esc(r.firstVisitDate) : "")
       + (r.memo ? "<br />" + esc(r.memo) : "") + "</p>";
     if (isManager()) {
-      html += '<ul class="check-list">' + CHECKLIST_ITEMS.map(it =>
-        '<li><label><input type="checkbox" data-check="' + r.id + "|" + it.k + '"' + (cl.items && cl.items[it.k] ? " checked" : "") + " /> " + it.label + "</label></li>").join("") + "</ul>"
+      html += '<ul class="check-list">' + CHECKLIST_ITEMS.map(it => {
+        const di = CARE_DATE_ITEMS[it.k], done = careItemDone(r, cl, it.k);
+        if (di) {
+          const dv = r[di.field] || "";
+          return '<li><button type="button" class="check-date-btn" data-care-date="' + r.id + "|" + it.k + '" aria-label="' + it.label + (dv ? "（" + fmtCareDate(dv) + "）タップで日付を変更" : " タップで日付を選ぶ") + '">'
+            + '<span class="check-box' + (done ? " on" : "") + '">' + (done ? "✓" : "") + "</span><span>" + it.label + "</span>"
+            + (dv ? '<span class="check-date-val">' + fmtCareDate(dv) + "</span>" : '<span class="check-date-none">日付を選ぶ ›</span>')
+            + "</button></li>";
+        }
+        return '<li><label><input type="checkbox" data-check="' + r.id + "|" + it.k + '"' + (done ? " checked" : "") + " /> " + it.label + "</label></li>";
+      }).join("") + "</ul>"
         + '<div class="row-btns" style="margin-top:.5rem;"><button type="button" class="btn small" data-cr-edit="' + r.id + '">編集</button>'
         + '<button type="button" class="btn small danger" data-cr-del="' + r.id + '">削除</button></div>';
     } else {
-      const done = CHECKLIST_ITEMS.filter(it => cl.items && cl.items[it.k]).length;
+      const done = CHECKLIST_ITEMS.filter(it => careItemDone(r, cl, it.k)).length;
       html += '<p class="meta">進捗チェック：' + done + "／" + CHECKLIST_ITEMS.length + " 項目完了</p>";
     }
     html += "</div>";
@@ -1483,10 +1516,75 @@ function renderCare() {
     try { await db.collection("careRequestChecklist").doc(rid).set({ requestId: rid, items: items, updatedAt: new Date().toISOString() }, { merge: true }); }
     catch (e) { toast(errText(e)); c.checked = !c.checked; }
   }));
+  $$("[data-care-date]", el).forEach(b => b.addEventListener("click", () => {
+    const parts = b.dataset.careDate.split("|");
+    openCareDatePicker(parts[0], parts[1]);
+  }));
   $$("[data-cr-edit]", el).forEach(b => b.addEventListener("click", () => openCareForm(S.care.list.find(r => r.id === b.dataset.crEdit))));
   $$("[data-cr-del]", el).forEach(b => b.addEventListener("click", async () => {
     try { await db.collection("careRequests").doc(b.dataset.crDel).delete(); toast("削除しました"); } catch (e) { toast(errText(e)); }
   }));
+}
+function careItemDone(r, cl, k) {
+  const di = CARE_DATE_ITEMS[k];
+  if (di && r && r[di.field]) return true; // 日付が入っていればチェック済みとして扱う
+  return !!(cl && cl.items && cl.items[k]);
+}
+function fmtCareDate(s) { const d = parseYmd(s); return (d.getMonth() + 1) + "/" + d.getDate() + "（" + WEEKDAYS[d.getDay()] + "）"; }
+function openCareDatePicker(rid, k) {
+  const r = S.care.list.find(x => x.id === rid), di = CARE_DATE_ITEMS[k];
+  if (!r || !di) return;
+  const cur = r[di.field] || "";
+  const cl = S.care.checklists[rid] || { items: {} };
+  let m = monthOf(cur || todayStr());
+  const draw = () => {
+    const nd = daysInMonth(m), firstDow = parseYmd(m + "-01").getDay();
+    const cellCount = Math.ceil((firstDow + nd) / 7) * 7;
+    let html = "<h2>" + di.title + "を選ぶ</h2>"
+      + '<p class="note" style="margin-bottom:.7rem;">' + esc(r.office || "事業所未入力") + (r.careManager ? "／" + esc(r.careManager) : "")
+      + (cur ? "　現在の" + di.title + "：" + fmtDateJP(cur) : "") + "</p>"
+      + '<div class="toolbar"><button type="button" class="btn small" id="dpPrev">← 前月</button>'
+      + '<span class="date-title">' + fmtMonthJP(m) + "</span>"
+      + '<button type="button" class="btn small" id="dpNext">翌月 →</button></div>'
+      + '<div class="datepick-cal">';
+    WEEKDAYS.forEach((w, i) => { html += '<div class="dp-h' + (i === 6 ? " sat" : i === 0 ? " sun" : "") + '">' + w + "</div>"; });
+    for (let i = 0; i < cellCount; i++) {
+      const ds = addDays(m + "-01", i - firstDow), d = parseYmd(ds);
+      if (monthOf(ds) !== m) { html += '<div class="dp-cell dim"><span class="dnum">' + d.getDate() + "</span></div>"; continue; }
+      const off = isOffDay(ds), hol = S.holidays[ds], dow = d.getDay();
+      html += '<button type="button" class="dp-cell' + (dow === 6 ? " sat" : dow === 0 ? " sun" : "") + (off ? " holiday" : "") + (ds === todayStr() ? " today" : "") + (ds === cur ? " selected" : "") + '" data-dp-day="' + ds + '" aria-label="' + fmtDateJP(ds) + '">'
+        + '<span class="dnum">' + d.getDate() + "</span>"
+        + (hol ? '<span class="hol">' + esc(hol) + "</span>" : off ? '<span class="hol">休日</span>' : "")
+        + "</button>";
+    }
+    html += '</div><div class="row-btns">'
+      + (cur || careItemDone(r, cl, k) ? '<button type="button" class="btn danger" id="dpClear">日付を消してチェックを外す</button>' : "")
+      + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>';
+    openModal(html);
+    $("#dpPrev").onclick = () => { m = monthAdd(m, -1); draw(); };
+    $("#dpNext").onclick = () => { m = monthAdd(m, 1); draw(); };
+    $$("[data-dp-day]").forEach(b => b.addEventListener("click", () => saveCareDate(rid, k, b.dataset.dpDay)));
+    const clr = $("#dpClear");
+    if (clr) clr.onclick = () => saveCareDate(rid, k, "");
+  };
+  draw();
+}
+async function saveCareDate(rid, k, ds) {
+  const di = CARE_DATE_ITEMS[k];
+  if (!di) return;
+  const curItems = (S.care.checklists[rid] || { items: {} }).items || {};
+  const items = Object.assign({}, curItems);
+  items[k] = !!ds; // 日付が入ればチェック、日付を消せばチェックも外れる
+  try {
+    const batch = db.batch(), upd = {};
+    upd[di.field] = ds;
+    batch.update(db.collection("careRequests").doc(rid), upd);
+    batch.set(db.collection("careRequestChecklist").doc(rid), { requestId: rid, items: items, updatedAt: new Date().toISOString() }, { merge: true });
+    await batch.commit();
+    logChange("careRequest", rid, di.title + (ds ? "：" + ds : "を消しました"));
+    closeModal();
+    toast(ds ? di.title + "を" + fmtDateJP(ds) + "にしました" : di.title + "を消しました");
+  } catch (e) { toast(errText(e)); }
 }
 function openCareForm(r) {
   r = r || { receivedDate: todayStr(), office: "", careManager: "", type: "nursing", weeklyNursing: 1, weeklyRehab: 0, desiredWeekday: "", desiredAmPm: "", status: "受付", assigneeStaffId: "", contractDate: "", firstVisitDate: "", memo: "" };
@@ -1509,8 +1607,17 @@ function openCareForm(r) {
   $("#cfSave").onclick = async () => {
     const data = { receivedDate: $("#cfDate").value, office: $("#cfOffice").value.trim(), careManager: $("#cfCm").value.trim(), type: $("#cfType").value, weeklyNursing: +$("#cfWn").value || 0, weeklyRehab: +$("#cfWr").value || 0, desiredWeekday: $("#cfWeekday").value.trim(), desiredAmPm: $("#cfAmpm").value, status: $("#cfStatus").value, assigneeStaffId: $("#cfAssignee").value, contractDate: $("#cfContract").value, firstVisitDate: $("#cfFirst").value, memo: $("#cfMemo").value };
     try {
-      if (r.id) await db.collection("careRequests").doc(r.id).update(data);
-      else { data.createdBy = S.user.uid; await db.collection("careRequests").add(data); }
+      const batch = db.batch();
+      let rid = r.id;
+      if (rid) batch.update(db.collection("careRequests").doc(rid), data);
+      else { data.createdBy = S.user.uid; const ref = db.collection("careRequests").doc(); rid = ref.id; batch.set(ref, data); }
+      // 編集フォームの契約日・初回訪問日とチェックリストを連動させる
+      const curItems = (S.care.checklists[rid] || { items: {} }).items || {};
+      const items = Object.assign({}, curItems);
+      items.contract = !!data.contractDate;
+      items.firstVisit = !!data.firstVisitDate;
+      batch.set(db.collection("careRequestChecklist").doc(rid), { requestId: rid, items: items, updatedAt: new Date().toISOString() }, { merge: true });
+      await batch.commit();
       logChange("careRequest", r.id || "new", data.office); closeModal(); toast("保存しました");
     } catch (e) { toast(errText(e)); }
   };
@@ -1601,23 +1708,38 @@ function renderSpecial() {
     + '<span class="date-title">特指示 ' + fmtMonthJP(m) + "</span>"
     + '<button type="button" class="btn small" id="spNext">→</button><span class="spacer"></span>'
     + (isManager() ? '<button type="button" class="btn primary small" id="spAdd">＋ 特指示を追加</button>' : "") + "</div>";
-  // 帯カレンダー
+  // 帯カレンダー（オンコール確定版と同じ一本帯。特指示ごとにレーンを固定する）
   const first = parseYmd(monthStart(m)), startDow = first.getDay();
   const gridStart = addDays(monthStart(m), -startDow), nd = daysInMonth(m);
   const totalCells = Math.ceil((startDow + nd) / 7) * 7;
-  html += '<div class="card"><div class="band-cal">';
-  ["日", "月", "火", "水", "木", "金", "土"].forEach(w => html += '<div style="text-align:center;font-weight:700;font-size:.78rem;">' + w + "</div>");
+  const gridEnd = addDays(gridStart, totalCells - 1);
+  // この月にかかる特指示だけにレーンを割り当てる（色は一覧の丸印と同じ順番）
+  const lanes = [];
+  S.special.forEach((si, idx) => {
+    if (si.startDate <= gridEnd && si.endDate >= gridStart) lanes.push({ si: si, color: STAFF_COLORS[idx % STAFF_COLORS.length] });
+  });
+  html += '<div class="card"><div class="req-cal">';
+  ["日", "月", "火", "水", "木", "金", "土"].forEach((w, i) => {
+    html += '<div class="rh' + (i === 6 ? " sat" : i === 0 ? " sun" : "") + '">' + w + "</div>";
+  });
   for (let i = 0; i < totalCells; i++) {
-    const ds = addDays(gridStart, i), inMonth = monthOf(ds) === m, d = parseYmd(ds);
-    html += '<div class="band-day' + (inMonth ? "" : " dim") + '"><span class="dn">' + d.getDate() + "</span>";
-    S.special.forEach((si, idx) => {
+    const ds = addDays(gridStart, i), inMonth = monthOf(ds) === m, d = parseYmd(ds), col = i % 7;
+    let bandStartCls = "", bands = "";
+    lanes.forEach(lane => {
+      const si = lane.si;
       if (ds >= si.startDate && ds <= si.endDate) {
-        html += '<span class="band" style="background:' + STAFF_COLORS[idx % STAFF_COLORS.length] + '">' + (ds === si.startDate ? esc(si.patientName) : "　") + "</span>";
+        const runStart = ds === si.startDate || col === 0; // 週の頭で帯を分ける
+        const runEnd = ds === si.endDate || col === 6;
+        if (runStart) bandStartCls = " band-start";
+        bands += '<span class="fband-slot"><span class="fband' + (runStart ? " rs" : "") + (runEnd ? " re" : "") + '" style="background:' + lane.color + ';">'
+          + (runStart ? '<span class="fband-nm">' + esc(si.patientName) + "</span>" : "")
+          + "</span></span>";
       } else {
-        html += '<span class="band band-empty">　</span>';
+        bands += '<span class="fband-slot"><span class="fband-none"></span></span>'; // レーンの高さを保つ
       }
     });
-    html += "</div>";
+    html += '<div class="bcell fcell spcell readonly' + bandStartCls + (inMonth ? "" : " dim") + (ds === todayStr() ? " today" : "") + '">'
+      + '<span class="dnum">' + d.getDate() + "</span>" + bands + "</div>";
   }
   html += "</div></div>";
   // 一覧
@@ -1812,13 +1934,15 @@ function renderOps() {
         const n = cancelled.filter(v => v.cancelReason === r.v).length;
         return n ? '<p class="meta">' + r.label + "：" + n + " 件</p>" : "";
       }).join("") : '<p class="note">キャンセルはありません。</p>') + "</div>";
-  html += '<div class="card"><h2>スタッフ別 月間時間</h2><div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th><th>勤務形態</th><th class="num">訪問件数</th><th class="num">訪問時間</th></tr>';
+  html += '<div class="card"><h2>スタッフ別 月間時間</h2><div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th><th>勤務形態</th><th class="num">訪問件数</th><th class="num">訪問時間</th><th class="num">実績入力（手入力）</th><th></th></tr>';
   visitStaff().forEach(s => {
     const mine = planned.filter(v => v.staffId === s.id && !isFixedOffDay(s, v.date));
     const mins = mine.reduce((a, v) => a + (v.endMin - v.startMin), 0);
-    html += "<tr><td>" + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + ')</td><td>' + empLabel(s) + "<br /><span class=\"note\">" + workHoursText(s) + (fixedOffText(s) ? "／" + fixedOffText(s) : "") + '</span></td><td class="num">' + mine.length + '</td><td class="num">' + (Math.round(mins / 6) / 10) + " 時間</td></tr>";
+    const rec = S.ops.records[s.id + "_actualHours"];
+    html += "<tr><td>" + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + ')</td><td>' + empLabel(s) + "<br /><span class=\"note\">" + workHoursText(s) + (fixedOffText(s) ? "／" + fixedOffText(s) : "") + '</span></td><td class="num">' + mine.length + '</td><td class="num">' + (Math.round(mins / 6) / 10) + ' 時間</td><td class="num">' + (rec ? esc(String(rec.value)) + " 時間" : "―") + '</td>'
+      + '<td><button type="button" class="btn small" data-ops-edit="' + s.id + '">入力</button></td></tr>';
   });
-  html += '</table></div><p class="note" style="margin-top:.5rem;">訪問時間は予定ベースの自動集計です。固定休みの曜日にあたる日は集計から外しています。</p></div>';
+  html += '</table></div><p class="note" style="margin-top:.5rem;">訪問時間は予定ベースの自動集計です。固定休みの曜日にあたる日は集計から外しています。「実績入力」は管理者が手で入れる欄で、自動集計とは別に保存されます。</p></div>';
   el.innerHTML = html;
   $("#opsMonth").onchange = e => { if (e.target.value) { S.opsMonth = e.target.value; initOps(); } };
   const ps = $("#opsPriceSave");
@@ -1834,6 +1958,19 @@ function renderOps() {
       toast("単価を保存しました");
     } catch (e) { toast(errText(e)); }
   };
+  $$("[data-ops-edit]", el).forEach(b => b.addEventListener("click", () => {
+    const s = staffById(b.dataset.opsEdit); const rec = S.ops.records[s.id + "_actualHours"];
+    openModal("<h2>" + esc(s.name) + " さんの実績入力（" + fmtMonthJP(S.opsMonth) + '）</h2>'
+      + '<div class="field"><label>実績時間（時間）</label><input type="number" id="recVal" step="0.5" min="0" value="' + (rec ? esc(String(rec.value)) : "") + '" /></div>'
+      + '<div class="row-btns"><button type="button" class="btn primary" id="recSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+    $("#recSave").onclick = async () => {
+      try {
+        if (rec) await db.collection("monthlyRecords").doc(rec.id).update({ value: +$("#recVal").value || 0, updatedBy: S.user.uid });
+        else await db.collection("monthlyRecords").add({ month: S.opsMonth, staffId: s.id, field: "actualHours", value: +$("#recVal").value || 0, updatedBy: S.user.uid });
+        closeModal(); toast("保存しました");
+      } catch (e) { toast(errText(e)); }
+    };
+  }));
 }
 
 /* ============================================================
