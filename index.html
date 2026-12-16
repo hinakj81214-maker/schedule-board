@@ -366,6 +366,7 @@
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
             <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
+          <p class="note" style="margin-bottom:.6rem;">「入院中」タブを使うには、<code>hospitalizations</code> のルールを含む最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。</p>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
         </div>
@@ -399,6 +400,7 @@
         <section class="tab" id="tab-care"></section>
         <section class="tab" id="tab-cap"></section>
         <section class="tab" id="tab-special"></section>
+        <section class="tab" id="tab-hospital"></section>
         <section class="tab" id="tab-tomorrow"></section>
         <section class="tab" id="tab-avail"></section>
         <section class="tab" id="tab-ops"></section>
@@ -476,6 +478,7 @@ const SECURITY_RULES = [
 "      allow delete: if isManager();",
 "    }",
 "    match /specialInstructions/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /hospitalizations/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
 "    match /todos/{todoId} { allow read, write: if isManager(); }",
 "    match /holidays/{date} { allow read: if isSignedIn(); allow write: if isManager(); }",
 "    match /monthlyRecords/{id} { allow read, write: if isManager(); }",
@@ -568,6 +571,7 @@ const S = {
   care: { list: [], checklists: {} },
   cap: [],
   special: [],
+  hospital: [], hospitalError: "", hospitalLoaded: false, hospitalUnsub: null,
   specialMonth: monthOf(todayStr()),
   opsMonth: monthOf(todayStr()),
   ops: { visits: [], records: {}, settings: {} },
@@ -681,6 +685,7 @@ function initFirebase() {
 }
 function showLogin() {
   S.user = null; S.profile = null; clearUnsubs();
+  S.hospital = []; S.hospitalError = ""; S.hospitalLoaded = false; S.hospitalUnsub = null;
   profileLoadPromise = null; profileLoadUid = null; appEnteredUid = null;
   setLoginStatus("");
   const btn = $("#loginBtn");
@@ -757,6 +762,8 @@ function enterApp() {
     snap.docs.forEach(d => { S.holidays[d.id] = d.data().name || "祝日"; });
     renderActive();
   }, () => {}));
+  // 入院中リストは1日ボードのキャンセル率にも使うため常時購読する
+  subscribeHospitalizations();
   switchTab("board");
 }
 
@@ -769,6 +776,7 @@ const TABS = [
   { id: "care", label: "新規" },
   { id: "cap", label: "上限管理" },
   { id: "special", label: "特指示" },
+  { id: "hospital", label: "入院中" },
   { id: "tomorrow", label: "明日の確認" },
   { id: "avail", label: "空き枠", manager: true },
   { id: "ops", label: "月次運営", manager: true },
@@ -793,11 +801,13 @@ function switchTab(tab) {
 function tsub(tab, unsub) { (tabSubs[tab] = tabSubs[tab] || []).push(unsub); }
 function initTab(tab) {
   ({ board: initBoard, oncall: initOncall, care: initCare, cap: initCap, special: initSpecial,
+     hospital: initHospital,
      tomorrow: initTomorrow, avail: initAvail, ops: initOps, allowance: initAllowance,
      todo: initTodo, admin: initAdmin })[tab]();
 }
 function renderActive() {
   ({ board: renderBoard, oncall: renderOncall, care: renderCare, cap: renderCap, special: renderSpecial,
+     hospital: renderHospital,
      tomorrow: renderTomorrow, avail: renderAvail, ops: renderOps, allowance: renderAllowance,
      todo: renderTodo, admin: renderAdmin })[S.tab]();
 }
@@ -834,23 +844,30 @@ function boardStaffRows() {
   // 育休は行を作らない。事務は訪問行の対象外だが申し送り確認のため行は出す（訪問は入らない）
   return S.staff.filter(s => s.status !== "childcare-leave");
 }
+/* キャンセル率の対象かどうか。
+   ご逝去は対象外。入院は、入院中リストにいる人は入院開始日から14日後の訪問から対象外
+   （開始日〜13日後は対象）。リストにいない人は従来通り、入院キャンセルが始まって
+   （cancelledAt/updatedAtから）14日経過したら対象外。 */
+function isCancelRateTarget(v, now) {
+  if (v.status !== "cancelled") return true;
+  if (v.cancelReason === "deceased") return false;
+  if (v.cancelReason === "hospital") {
+    const start = hospitalStartFor(v.patientName);
+    if (start) return v.date < addDays(start, 14);
+    const at = v.cancelledAt ? Date.parse(v.cancelledAt) : (v.updatedAt ? Date.parse(v.updatedAt) : now);
+    if (now - at >= 14 * 24 * 3600 * 1000) return false;
+  }
+  return true;
+}
 function renderBoard() {
   const el = $("#tab-board"); if (!el || S.tab !== "board") return;
   const date = S.boardDate, isToday = date === todayStr();
   const visits = S.board.visits;
   const vOnly = visits.filter(v => v.kind === "visit" || v.kind === "emergency");
   const planned = vOnly.filter(v => v.status !== "cancelled");
-  // キャンセル率：ご逝去は対象外、入院は14日経過で対象外（cancelledAt/updatedAtで判定）
+  // キャンセル率の対象判定は isCancelRateTarget（入院中リストの開始日を優先）
   const now = Date.now();
-  const rateTarget = vOnly.filter(v => {
-    if (v.status !== "cancelled") return true;
-    if (v.cancelReason === "deceased") return false;
-    if (v.cancelReason === "hospital") {
-      const at = v.cancelledAt ? Date.parse(v.cancelledAt) : (v.updatedAt ? Date.parse(v.updatedAt) : now);
-      if (now - at >= 14 * 24 * 3600 * 1000) return false;
-    }
-    return true;
-  });
+  const rateTarget = vOnly.filter(v => isCancelRateTarget(v, now));
   const rateCancelled = rateTarget.filter(v => v.status === "cancelled").length;
   const rate = rateTarget.length ? Math.round(rateCancelled / rateTarget.length * 1000) / 10 : 0;
   const cancelCount = vOnly.filter(v => v.status === "cancelled").length;
@@ -1044,7 +1061,7 @@ function openVisitForm(v, emergency) {
     const st = $("#vfStatus").value;
     $("#vfReasonWrap").style.display = st === "cancelled" ? "" : "none";
     const r = $("#vfReason").value;
-    $("#vfHint").textContent = st === "cancelled" && r === "deceased" ? "ご逝去は即終了扱いとなり、キャンセル率の対象から外れます。" : st === "cancelled" && r === "hospital" ? "入院は14日を過ぎるとキャンセル率・空き枠の対象から外れます。" : "";
+    $("#vfHint").textContent = st === "cancelled" && r === "deceased" ? "ご逝去は即終了扱いとなり、キャンセル率の対象から外れます。" : st === "cancelled" && r === "hospital" ? "入院キャンセルは、入院中リストの入院開始日から14日後以降（リストにない人はキャンセルが始まって14日後から）、キャンセル率の対象から外れます。" : "";
   };
   $("#vfStatus").addEventListener("change", syncReason);
   $("#vfReason").addEventListener("change", syncReason);
@@ -1141,7 +1158,7 @@ function openVisitDetail(id) {
     + CANCEL_REASONS.map(r => '<button type="button" class="cancel-reason-btn' + (cancelled && v.cancelReason === r.v ? " current" : "")
         + '" data-cancel-reason="' + r.v + '" aria-pressed="' + (cancelled && v.cancelReason === r.v ? "true" : "false") + '">' + r.label + "</button>").join("")
     + "</div>"
-    + '<p class="note" style="margin-top:.55rem;">理由を押すと、そのままキャンセルとして保存されます。ご逝去はキャンセル率の対象外、入院は14日を過ぎると対象外になります。</p>'
+    + '<p class="note" style="margin-top:.55rem;">理由を押すと、そのままキャンセルとして保存されます。ご逝去はキャンセル率の対象外、入院は入院開始日から14日後以降に対象外になります。</p>'
     + '<div class="row-btns">'
     + (cancelled ? '<button type="button" class="btn" id="vdUncancel">キャンセルを取り消す（予定に戻す）</button>' : "")
     + '<button type="button" class="btn" id="vdEdit">詳細・変更</button>'
@@ -1858,6 +1875,312 @@ function openSpecialForm(si) {
       else { data.createdBy = S.user.uid; await db.collection("specialInstructions").add(data); }
       closeModal(); toast("保存しました");
     } catch (e) { toast(errText(e)); }
+  };
+}
+
+/* ============================================================
+   入院中
+   登録は管理者のみ、スタッフは閲覧のみ（特指示と同じ権限）。
+   保存先は hospitalizations コレクション。
+   登録・開始日変更のときは、開始日以降の「予定」訪問（名前が完全一致）を
+   自動で入院キャンセルにする。実行前に件数を確認表示する。
+   ============================================================ */
+function hospErrText(e) {
+  if (e && e.code === "permission-denied") {
+    return "入院中リストを保存・表示できませんでした。FirebaseのSecurity Rulesに hospitalizations のルールがまだ追加されていない可能性があります。"
+      + "ログイン画面の「はじめての設定」にあるルール全文をコピーし、Firebaseコンソールの Firestore Database →「ルール」に貼り替えて「公開」してから、もう一度試してください。"
+      + "（管理者でログインしているかも確認してください）";
+  }
+  return errText(e);
+}
+function subscribeHospitalizations() {
+  if (S.hospitalUnsub) { try { S.hospitalUnsub(); } catch (e) {} S.hospitalUnsub = null; }
+  S.hospitalLoaded = false;
+  S.hospitalUnsub = db.collection("hospitalizations").onSnapshot(snap => {
+    S.hospital = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+      .sort((a, b) => {
+        const sa = a.startDate || "9999-12-31", sb = b.startDate || "9999-12-31";
+        if (sa !== sb) return sa < sb ? -1 : 1;
+        return String(a.patientName || "").localeCompare(String(b.patientName || ""), "ja");
+      });
+    S.hospitalError = "";
+    S.hospitalLoaded = true;
+    if (S.tab === "hospital" || S.tab === "board") renderActive();
+  }, e => {
+    // ルール未更新でも他のタブは使えるように、ここではトーストを出さず入院中タブに表示する
+    S.hospitalError = hospErrText(e);
+    S.hospitalLoaded = false;
+    if (S.tab === "hospital") renderHospital();
+  });
+  sub(S.hospitalUnsub);
+}
+/* 入院中リストにいる人の入院開始日（名前は完全一致）。いなければ null */
+function hospitalStartFor(patientName) {
+  const hits = S.hospital.filter(h => h.patientName === patientName && h.startDate);
+  if (!hits.length) return null;
+  return hits.map(h => h.startDate).sort()[0];
+}
+function hospitalDays(startDate) {
+  // 入院開始日を1日目として数える
+  return Math.round((parseYmd(todayStr()) - parseYmd(startDate)) / 86400000) + 1;
+}
+function fmtDateJPFull(s) {
+  const d = parseYmd(s);
+  return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日（" + WEEKDAYS[d.getDay()] + "）";
+}
+function initHospital() {
+  // ルール更新後にタブを開き直したら読み込み直せるようにする
+  if (S.hospitalError) subscribeHospitalizations();
+  renderHospital();
+}
+function renderHospital() {
+  const el = $("#tab-hospital"); if (!el || S.tab !== "hospital") return;
+  let html = '<div class="toolbar"><span class="date-title">入院中</span><span class="spacer"></span>'
+    + (isManager() ? '<button type="button" class="btn primary small" id="hospAdd">＋ 登録する</button>' : "") + "</div>"
+    + '<p class="note" style="margin-bottom:.8rem;">入院中の人の一覧です（入院開始日が古い順）。登録すると、その人の入院開始日以降の予定訪問は自動で入院キャンセルになります。キャンセル率は入院開始日から14日後以降の入院キャンセルが対象外です。'
+    + (isManager() ? "" : "登録・変更は管理者だけができます。") + "</p>";
+  if (S.hospitalError) {
+    html += '<div class="card"><div class="msg-error" style="margin-top:0;">' + esc(S.hospitalError) + "</div>"
+      + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="hospRetry">もう一度読み込む</button></div></div>';
+  } else if (!S.hospitalLoaded) {
+    html += '<div class="card"><p class="note">読み込み中…</p></div>';
+  } else if (S.hospital.length === 0) {
+    html += '<div class="card"><p class="note">入院中の人はまだ登録されていません。</p></div>';
+  }
+  if (!S.hospitalError && S.hospitalLoaded) {
+    S.hospital.forEach(h => {
+      const days = h.startDate ? hospitalDays(h.startDate) : null;
+      const dayBadge = days == null ? ""
+        : days >= 1 ? '<span class="badge hol">入院' + days + "日目</span>"
+        : '<span class="badge wait">開始前（あと' + (1 - days) + "日）</span>";
+      html += '<div class="item"><span class="ttl">' + esc(h.patientName) + "</span> " + dayBadge
+        + '<p class="meta">入院開始日：' + (h.startDate ? fmtDateJPFull(h.startDate) : "未入力") + "</p>"
+        + (h.memo ? '<p class="meta" style="white-space:pre-wrap;margin-top:.25rem;">' + esc(h.memo) + "</p>" : "")
+        + (isManager()
+          ? '<div class="row-btns" style="margin-top:.5rem;"><button type="button" class="btn small" data-hosp-edit="' + h.id + '">編集</button>'
+            + '<button type="button" class="btn small danger" data-hosp-discharge="' + h.id + '">退院</button></div>'
+          : "")
+        + "</div>";
+    });
+  }
+  el.innerHTML = html;
+  const add = $("#hospAdd"); if (add) add.onclick = () => openHospitalForm(null);
+  const retry = $("#hospRetry"); if (retry) retry.onclick = () => { subscribeHospitalizations(); renderHospital(); };
+  $$("[data-hosp-edit]", el).forEach(b => b.addEventListener("click", () => openHospitalForm(S.hospital.find(x => x.id === b.dataset.hospEdit))));
+  $$("[data-hosp-discharge]", el).forEach(b => b.addEventListener("click", () => {
+    const h = S.hospital.find(x => x.id === b.dataset.hospDischarge);
+    if (h) openDischargeConfirm(h);
+  }));
+}
+/* 既存の訪問に出てくる利用者名（選択候補。手入力もできる） */
+let hospNameOptions = null;
+async function loadHospNameOptions() {
+  if (!hospNameOptions) {
+    try {
+      const snap = await db.collection("visits").orderBy("date", "desc").limit(1000).get();
+      const seen = {}; hospNameOptions = [];
+      snap.docs.forEach(d => {
+        const v = d.data();
+        if (v.kind && v.kind !== "visit" && v.kind !== "emergency") return;
+        const nm = String(v.patientName || "").trim();
+        if (nm && !seen[nm]) { seen[nm] = 1; hospNameOptions.push(nm); }
+      });
+      hospNameOptions.sort((a, b) => a.localeCompare(b, "ja"));
+    } catch (e) { hospNameOptions = []; }
+  }
+  const dl = $("#hospNameList");
+  if (dl) dl.innerHTML = hospNameOptions.map(n => '<option value="' + esc(n) + '"></option>').join("");
+}
+/* 自動キャンセルの対象：名前が完全一致し、入院開始日以降の「予定」の訪問 */
+async function fetchHospitalCancelTargets(name, startDate) {
+  const snap = await db.collection("visits").where("patientName", "==", name).get();
+  return snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+    .filter(v => v.patientName === name && v.date >= startDate && v.status !== "cancelled"
+      && (!v.kind || v.kind === "visit" || v.kind === "emergency"))
+    .sort((a, b) => a.date === b.date ? (a.startMin || 0) - (b.startMin || 0) : (a.date < b.date ? -1 : 1));
+}
+function openHospitalForm(h, preset) {
+  const isNew = !h || !h.id;
+  const init = preset || {
+    patientName: h ? h.patientName : "",
+    startDate: h && h.startDate ? h.startDate : todayStr(),
+    memo: h ? (h.memo || "") : ""
+  };
+  let selDate = init.startDate || todayStr();
+  let viewMonth = monthOf(selDate);
+  openModal("<h2>" + (isNew ? "入院中を登録" : "入院中を編集") + "</h2>"
+    + '<div class="form-grid">'
+    + '<div class="field full"><label>利用者名</label><input id="hospName" list="hospNameList" autocomplete="off" value="' + esc(init.patientName) + '" placeholder="既存の訪問の名前から選ぶ／手入力" />'
+    + '<datalist id="hospNameList"></datalist>'
+    + '<p class="note" style="margin-top:.3rem;">訪問の名前と完全一致した分だけ自動キャンセルされます。表記（スペースなど）を訪問とそろえてください。</p></div>'
+    + '<div class="field full"><label>入院開始日：<span id="hospSelDate">' + fmtDateJPFull(selDate) + "</span></label>"
+    + '<div class="toolbar" style="margin-bottom:.5rem;"><button type="button" class="btn small" id="hospPrev">← 前月</button>'
+    + '<span class="date-title" id="hospMonthTitle" style="font-size:1rem;"></span>'
+    + '<button type="button" class="btn small" id="hospNext">翌月 →</button></div>'
+    + '<div id="hospCal"></div></div>'
+    + '<div class="field full"><label>メモ</label><textarea id="hospMemo" placeholder="入院先など（任意）">' + esc(init.memo) + "</textarea></div>"
+    + "</div>"
+    + '<div id="hospFormError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="hospSave">' + (isNew ? "確認して登録" : "保存する") + "</button>"
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  const drawCal = () => {
+    $("#hospMonthTitle").textContent = fmtMonthJP(viewMonth);
+    $("#hospSelDate").textContent = fmtDateJPFull(selDate);
+    const nd = daysInMonth(viewMonth), firstDow = parseYmd(viewMonth + "-01").getDay();
+    const cellCount = Math.ceil((firstDow + nd) / 7) * 7;
+    let cal = '<div class="datepick-cal">';
+    WEEKDAYS.forEach((w, i) => { cal += '<div class="dp-h' + (i === 6 ? " sat" : i === 0 ? " sun" : "") + '">' + w + "</div>"; });
+    for (let i = 0; i < cellCount; i++) {
+      const ds = addDays(viewMonth + "-01", i - firstDow), d = parseYmd(ds);
+      if (monthOf(ds) !== viewMonth) { cal += '<div class="dp-cell dim"><span class="dnum">' + d.getDate() + "</span></div>"; continue; }
+      const off = isOffDay(ds), hol = S.holidays[ds], dow = d.getDay();
+      cal += '<button type="button" class="dp-cell' + (dow === 6 ? " sat" : dow === 0 ? " sun" : "") + (off ? " holiday" : "")
+        + (ds === todayStr() ? " today" : "") + (ds === selDate ? " selected" : "") + '" data-hosp-day="' + ds + '" aria-label="' + fmtDateJP(ds) + '">'
+        + '<span class="dnum">' + d.getDate() + "</span>"
+        + (hol ? '<span class="hol">' + esc(hol) + "</span>" : off ? '<span class="hol">休日</span>' : "")
+        + "</button>";
+    }
+    cal += "</div>";
+    $("#hospCal").innerHTML = cal;
+    $$("[data-hosp-day]").forEach(b => b.addEventListener("click", () => { selDate = b.dataset.hospDay; drawCal(); }));
+  };
+  drawCal();
+  $("#hospPrev").onclick = () => { viewMonth = monthAdd(viewMonth, -1); drawCal(); };
+  $("#hospNext").onclick = () => { viewMonth = monthAdd(viewMonth, 1); drawCal(); };
+  loadHospNameOptions();
+  const showFormError = msg => {
+    const e = $("#hospFormError");
+    if (e) { e.textContent = msg; e.classList.remove("hidden"); }
+  };
+  $("#hospSave").onclick = async () => {
+    const name = $("#hospName").value.trim();
+    const memo = $("#hospMemo").value;
+    if (!name) { showFormError("利用者名を入力してください。"); return; }
+    const dup = S.hospital.find(x => x.patientName === name && (isNew || x.id !== h.id));
+    if (dup) {
+      showFormError(name + " さんはすでに入院中リストに登録されています。入院開始日を直す場合は、一覧の「編集」から変更してください。");
+      return;
+    }
+    const changed = isNew || name !== h.patientName || selDate !== h.startDate;
+    if (!changed) {
+      // メモだけの変更では自動キャンセルはかけない
+      const btn = $("#hospSave"); btn.disabled = true; btn.textContent = "保存中…";
+      try {
+        await db.collection("hospitalizations").doc(h.id).update({
+          patientName: name, startDate: selDate, memo: memo,
+          updatedAt: new Date().toISOString(), updatedBy: S.user.uid
+        });
+        logChange("hospitalization.update", h.id, name + "（メモ変更）");
+        closeModal(); toast("保存しました");
+      } catch (e) {
+        showFormError(hospErrText(e));
+        btn.disabled = false; btn.textContent = "保存する";
+      }
+      return;
+    }
+    const btn = $("#hospSave"); btn.disabled = true; btn.textContent = "件数を確認中…";
+    try {
+      const targets = await fetchHospitalCancelTargets(name, selDate);
+      openHospitalConfirm({ h: h, isNew: isNew, name: name, startDate: selDate, memo: memo, targets: targets });
+    } catch (e) {
+      showFormError("訪問の確認に失敗しました：" + errText(e));
+      btn.disabled = false; btn.textContent = isNew ? "確認して登録" : "保存する";
+    }
+  };
+}
+function openHospitalConfirm(ctx) {
+  const n = ctx.targets.length;
+  const preview = ctx.targets.slice(0, 8)
+    .map(v => '<p class="meta">' + fmtDateJP(v.date) + "　" + esc(staffName(v.staffId)) + "　" + fmtMin(v.startMin || 0) + "–" + fmtMin(v.endMin || 0) + "</p>").join("")
+    + (n > 8 ? '<p class="meta">ほか ' + (n - 8) + " 件</p>" : "");
+  openModal("<h2>" + (ctx.isNew ? "登録の確認" : "変更の確認") + "</h2>"
+    + "<p>" + esc(ctx.name) + " さん（入院開始日：" + fmtDateJPFull(ctx.startDate) + "）を"
+    + (ctx.isNew ? "入院中リストに登録します。" : "この内容に変更します。") + "</p>"
+    + '<div class="msg-warn"><b>' + n + "件の訪問を入院キャンセルにします。</b><br />"
+    + '<span class="note">対象は、名前が完全一致する入院開始日以降の「予定」の訪問だけです。すでにキャンセル済みの訪問は変更しません。</span></div>'
+    + (preview ? '<div style="margin-top:.6rem;">' + preview + "</div>" : "")
+    + '<div id="hospConfirmError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="hospExec">'
+    + (ctx.isNew ? (n ? "登録してキャンセルする" : "登録する") : (n ? "保存してキャンセルする" : "保存する")) + "</button>"
+    + '<button type="button" class="btn" id="hospBack">戻る</button></div>');
+  $("#hospBack").onclick = () => openHospitalForm(ctx.h, { patientName: ctx.name, startDate: ctx.startDate, memo: ctx.memo });
+  $("#hospExec").onclick = async () => {
+    const btn = $("#hospExec"), back = $("#hospBack");
+    btn.disabled = true; back.disabled = true; btn.textContent = "保存中…";
+    try {
+      await executeHospitalSave(ctx);
+      logChange(ctx.isNew ? "hospitalization.create" : "hospitalization.update",
+        ctx.isNew ? ctx.name : ctx.h.id,
+        ctx.name + "／開始日" + ctx.startDate + "／入院キャンセル" + n + "件");
+      closeModal();
+      toast(ctx.isNew
+        ? ctx.name + " さんを登録し、" + n + "件を入院キャンセルにしました"
+        : "保存し、" + n + "件を入院キャンセルにしました");
+    } catch (e) {
+      const err = $("#hospConfirmError");
+      if (err) { err.textContent = hospErrText(e); err.classList.remove("hidden"); }
+      btn.disabled = false; back.disabled = false;
+      btn.textContent = ctx.isNew ? (n ? "登録してキャンセルする" : "登録する") : (n ? "保存してキャンセルする" : "保存する");
+    }
+  };
+}
+async function executeHospitalSave(ctx) {
+  const nowIso = new Date().toISOString();
+  const data = {
+    patientName: ctx.name, startDate: ctx.startDate, memo: ctx.memo,
+    updatedAt: nowIso, updatedBy: S.user.uid
+  };
+  if (ctx.isNew) { data.createdAt = nowIso; data.createdBy = S.user.uid; }
+  const hospRef = ctx.isNew
+    ? db.collection("hospitalizations").doc()
+    : db.collection("hospitalizations").doc(ctx.h.id);
+  // バッチ上限（500件）に収まるよう分割する。最初のバッチにリスト登録も含める
+  const chunks = [];
+  for (let i = 0; i < ctx.targets.length; i += 450) chunks.push(ctx.targets.slice(i, i + 450));
+  if (!chunks.length) chunks.push([]);
+  let doneVisits = 0;
+  for (let c = 0; c < chunks.length; c++) {
+    const batch = db.batch();
+    if (c === 0) {
+      if (ctx.isNew) batch.set(hospRef, data); else batch.update(hospRef, data);
+    }
+    chunks[c].forEach(v => {
+      batch.update(db.collection("visits").doc(v.id), {
+        status: "cancelled", cancelReason: "hospital", cancelledAt: nowIso, updatedAt: nowIso
+      });
+    });
+    try {
+      await batch.commit();
+      doneVisits += chunks[c].length;
+    } catch (e) {
+      if (c > 0) {
+        throw new Error("保存は途中まで完了しています（入院キャンセル済み " + doneVisits + "／" + ctx.targets.length
+          + "件）。入院中タブと1日ボードで状態を確認してから、もう一度試してください。原因：" + hospErrText(e));
+      }
+      throw e;
+    }
+  }
+}
+function openDischargeConfirm(h) {
+  openModal("<h2>退院の確認</h2>"
+    + "<p>" + esc(h.patientName) + " さん（入院開始日：" + (h.startDate ? fmtDateJPFull(h.startDate) : "未入力") + "）を入院中リストから外します。</p>"
+    + '<p class="note" style="margin-top:.5rem;">キャンセル済みの訪問は、そのままキャンセルのままになります（予定には戻りません）。退院後の訪問は、必要に応じて1日ボードで追加し直してください。</p>'
+    + '<div id="hospDischargeError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="hospDischargeExec">退院する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">やめる</button></div>');
+  $("#hospDischargeExec").onclick = async () => {
+    const btn = $("#hospDischargeExec");
+    btn.disabled = true; btn.textContent = "保存中…";
+    try {
+      await db.collection("hospitalizations").doc(h.id).delete();
+      logChange("hospitalization.discharge", h.id, h.patientName);
+      closeModal();
+      toast(h.patientName + " さんを入院中リストから外しました");
+    } catch (e) {
+      const err = $("#hospDischargeError");
+      if (err) { err.textContent = hospErrText(e); err.classList.remove("hidden"); }
+      btn.disabled = false; btn.textContent = "退院する";
+    }
   };
 }
 
