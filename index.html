@@ -366,7 +366,7 @@
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
             <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
-          <p class="note" style="margin-bottom:.6rem;">「入院中」タブを使うには、<code>hospitalizations</code> のルールを含む最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。</p>
+          <p class="note" style="margin-bottom:.6rem;">「入院中」タブと、居宅向け「状況共有」タブ・居宅用アカウント（権限 <code>kyotaku</code>）を使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。居宅用アカウントは管理タブ「アカウントを作る」で権限「居宅（閲覧のみ）」を選んで作成します（状況共有タブの閲覧だけができ、入力・編集はできません）。</p>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
         </div>
@@ -401,6 +401,7 @@
         <section class="tab" id="tab-cap"></section>
         <section class="tab" id="tab-special"></section>
         <section class="tab" id="tab-hospital"></section>
+        <section class="tab" id="tab-share"></section>
         <section class="tab" id="tab-tomorrow"></section>
         <section class="tab" id="tab-avail"></section>
         <section class="tab" id="tab-ops"></section>
@@ -440,28 +441,33 @@ const SECURITY_RULES = [
 "    function myUid() { return request.auth.uid; }",
 "    function myRole() { return get(/databases/$(database)/documents/users/$(myUid())).data.role; }",
 "    function isManager() { return isSignedIn() && myRole() == 'manager'; }",
-"    function isMine(staffId) { return isSignedIn() && get(/databases/$(database)/documents/users/$(myUid())).data.staffId == staffId; }",
-"    function creatingAs(staffId) { return isSignedIn() && request.resource.data.staffId == get(/databases/$(database)/documents/users/$(myUid())).data.staffId; }",
+"    function isKyotaku() { return isSignedIn() && myRole() == 'kyotaku'; }",
+"    function isInternal() { return isSignedIn() && (myRole() == 'manager' || myRole() == 'staff'); }",
+"    function isMine(staffId) { return isInternal() && get(/databases/$(database)/documents/users/$(myUid())).data.staffId == staffId; }",
+"    function creatingAs(staffId) { return isInternal() && request.resource.data.staffId == get(/databases/$(database)/documents/users/$(myUid())).data.staffId; }",
+"    // users はログイン時の役割確認のため、自分のドキュメントだけ読み取り可。居宅は他人の users を読めない",
 "    match /users/{uid} {",
 "      allow read: if isSignedIn() && (myUid() == uid || isManager());",
 "      allow create, update, delete: if isManager();",
 "    }",
-"    match /staff/{staffId} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    // 職員名簿・手当・オンコールなど内部データは居宅（kyotaku）には一切開放しない",
+"    match /staff/{staffId} { allow read: if isInternal(); allow write: if isManager(); }",
+"    // 居宅は状況共有の集計に使う visits / careRequests / specialInstructions / hospitalizations の読み取りのみ。書き込みは一切不可",
 "    match /visits/{visitId} {",
-"      allow read: if isSignedIn();",
+"      allow read: if isInternal() || isKyotaku();",
 "      allow create: if isManager() || creatingAs(request.resource.data.staffId);",
 "      allow update: if isManager() || isMine(resource.data.staffId);",
 "      allow delete: if isManager();",
 "    }",
-"    match /staffDayStatus/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /staffDayStatus/{id} { allow read: if isInternal(); allow write: if isManager(); }",
 "    match /dayConfirmations/{id} {",
-"      allow read: if isSignedIn();",
+"      allow read: if isInternal();",
 "      allow create: if isManager() || creatingAs(request.resource.data.staffId);",
 "      allow update, delete: if isManager() || isMine(resource.data.staffId);",
 "    }",
-"    match /oncallAssignments/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /oncallAssignments/{id} { allow read: if isInternal(); allow write: if isManager(); }",
 "    match /oncallRequests/{id} {",
-"      allow read: if isSignedIn();",
+"      allow read: if isInternal();",
 "      allow create: if isManager() || creatingAs(request.resource.data.staffId);",
 "      allow update, delete: if isManager() || isMine(resource.data.staffId);",
 "    }",
@@ -470,21 +476,21 @@ const SECURITY_RULES = [
 "      allow create: if isManager() || creatingAs(request.resource.data.staffId);",
 "      allow update, delete: if isManager() || isMine(resource.data.staffId);",
 "    }",
-"    match /careRequests/{requestId} { allow read: if isSignedIn(); allow write: if isManager(); }",
-"    match /careRequestChecklist/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /careRequests/{requestId} { allow read: if isInternal() || isKyotaku(); allow write: if isManager(); }",
+"    match /careRequestChecklist/{id} { allow read: if isInternal(); allow write: if isManager(); }",
 "    match /capPatients/{patientId} {",
-"      allow read: if isSignedIn();",
+"      allow read: if isInternal();",
 "      allow create, update: if isManager() || isMine(resource.data.assigneeStaffId);",
 "      allow delete: if isManager();",
 "    }",
-"    match /specialInstructions/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
-"    match /hospitalizations/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /specialInstructions/{id} { allow read: if isInternal() || isKyotaku(); allow write: if isManager(); }",
+"    match /hospitalizations/{id} { allow read: if isInternal() || isKyotaku(); allow write: if isManager(); }",
 "    match /todos/{todoId} { allow read, write: if isManager(); }",
-"    match /holidays/{date} { allow read: if isSignedIn(); allow write: if isManager(); }",
+"    match /holidays/{date} { allow read: if isInternal(); allow write: if isManager(); }",
 "    match /monthlyRecords/{id} { allow read, write: if isManager(); }",
 "    match /oncallAllowanceAmounts/{id} { allow read, write: if isManager(); }",
-"    match /dayMemos/{id} { allow read: if isSignedIn(); allow write: if isManager(); }",
-"    match /changeLog/{id} { allow read: if isManager(); allow create: if isSignedIn(); allow update, delete: if false; }",
+"    match /dayMemos/{id} { allow read: if isInternal(); allow write: if isManager(); }",
+"    match /changeLog/{id} { allow read: if isManager(); allow create: if isInternal(); allow update, delete: if false; }",
 "    match /{document=**} { allow read, write: if false; }",
 "  }",
 "}"
@@ -572,6 +578,7 @@ const S = {
   cap: [],
   special: [],
   hospital: [], hospitalError: "", hospitalLoaded: false, hospitalUnsub: null,
+  share: { special: [], care: [], visits: [], loaded: {}, errors: {} },
   specialMonth: monthOf(todayStr()),
   opsMonth: monthOf(todayStr()),
   ops: { visits: [], records: {}, settings: {} },
@@ -582,6 +589,8 @@ const S = {
   unsubs: []
 };
 function isManager() { return S.profile && S.profile.role === "manager"; }
+function isKyotaku() { return S.profile && S.profile.role === "kyotaku"; }
+function roleLabel(role) { return role === "manager" ? "管理者" : role === "kyotaku" ? "居宅（閲覧のみ）" : "スタッフ"; }
 function myStaffId() { return S.profile ? S.profile.staffId : null; }
 function staffById(id) { return S.staffMap[id] || null; }
 function staffName(id) { const s = staffById(id); return s ? s.name : "（未登録）"; }
@@ -686,6 +695,7 @@ function initFirebase() {
 function showLogin() {
   S.user = null; S.profile = null; clearUnsubs();
   S.hospital = []; S.hospitalError = ""; S.hospitalLoaded = false; S.hospitalUnsub = null;
+  S.share = { special: [], care: [], visits: [], loaded: {}, errors: {} };
   profileLoadPromise = null; profileLoadUid = null; appEnteredUid = null;
   setLoginStatus("");
   const btn = $("#loginBtn");
@@ -749,9 +759,11 @@ function enterApp() {
   $("#appView").classList.remove("hidden");
   const me = myStaffId() ? staffName(myStaffId()) : "";
   $("#headName").textContent = S.profile.displayName || me || S.user.email;
-  $("#headRole").textContent = isManager() ? "管理者" : "スタッフ";
+  $("#headRole").textContent = roleLabel(S.profile.role);
   $("#headToday").textContent = fmtDateJP(todayStr());
   buildTabs();
+  // 居宅（閲覧のみ）は職員名簿・祝日には触れられないため購読しない（ルールでも遮断）
+  if (!isKyotaku()) {
   // 職員名簿と祝日は常時購読
   sub(db.collection("staff").orderBy("sortOrder").onSnapshot(snap => {
     S.staff = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
@@ -762,9 +774,10 @@ function enterApp() {
     snap.docs.forEach(d => { S.holidays[d.id] = d.data().name || "祝日"; });
     renderActive();
   }, () => {}));
-  // 入院中リストは1日ボードのキャンセル率にも使うため常時購読する
+  }
+  // 入院中リストは1日ボードのキャンセル率と状況共有にも使うため常時購読する
   subscribeHospitalizations();
-  switchTab("board");
+  switchTab(isKyotaku() ? "share" : "board");
 }
 
 /* ============================================================
@@ -777,6 +790,7 @@ const TABS = [
   { id: "cap", label: "上限管理" },
   { id: "special", label: "特指示" },
   { id: "hospital", label: "入院中" },
+  { id: "share", label: "状況共有", share: true },
   { id: "tomorrow", label: "明日の確認" },
   { id: "avail", label: "空き枠", manager: true },
   { id: "ops", label: "月次運営", manager: true },
@@ -784,14 +798,20 @@ const TABS = [
   { id: "todo", label: "TODO", manager: true },
   { id: "admin", label: "管理", manager: true }
 ];
+function tabVisible(t) {
+  if (isKyotaku()) return t.id === "share"; // 居宅は状況共有だけ
+  if (t.share) return isManager(); // 状況共有は管理者と居宅だけ
+  return !t.manager || isManager();
+}
 function buildTabs() {
-  $("#tabbar").innerHTML = TABS.filter(t => !t.manager || isManager())
+  $("#tabbar").innerHTML = TABS.filter(tabVisible)
     .map(t => '<button type="button" class="tab-btn" data-tab="' + t.id + '">' + t.label + "</button>").join("");
   $$("#tabbar .tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 }
 const tabSubs = {}; // タブごとの購読解除関数
 function switchTab(tab) {
-  if (!isManager() && TABS.find(t => t.id === tab && t.manager)) tab = "board";
+  const target = TABS.find(t => t.id === tab);
+  if (!target || !tabVisible(target)) tab = isKyotaku() ? "share" : "board";
   S.tab = tab;
   Object.keys(tabSubs).forEach(k => { if (k !== tab) { tabSubs[k].forEach(u => { try { u(); } catch (e) {} }); delete tabSubs[k]; } });
   $$("#tabbar .tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
@@ -801,13 +821,13 @@ function switchTab(tab) {
 function tsub(tab, unsub) { (tabSubs[tab] = tabSubs[tab] || []).push(unsub); }
 function initTab(tab) {
   ({ board: initBoard, oncall: initOncall, care: initCare, cap: initCap, special: initSpecial,
-     hospital: initHospital,
+     hospital: initHospital, share: initShare,
      tomorrow: initTomorrow, avail: initAvail, ops: initOps, allowance: initAllowance,
      todo: initTodo, admin: initAdmin })[tab]();
 }
 function renderActive() {
   ({ board: renderBoard, oncall: renderOncall, care: renderCare, cap: renderCap, special: renderSpecial,
-     hospital: renderHospital,
+     hospital: renderHospital, share: renderShare,
      tomorrow: renderTomorrow, avail: renderAvail, ops: renderOps, allowance: renderAllowance,
      todo: renderTodo, admin: renderAdmin })[S.tab]();
 }
@@ -1567,7 +1587,7 @@ function renderCare() {
     const cl = S.care.checklists[r.id] || { items: {} };
     const replied = !!(cl.items && cl.items.reply);
     const typeLabel = r.type === "nursing" ? "看護" : r.type === "rehab" ? "リハビリ" : "看護＋リハビリ";
-    html += '<div class="item"><div><span class="ttl">' + esc(r.office || "事業所未入力") + "／" + esc(r.careManager || "") + '</span> '
+    html += '<div class="item"><div><span class="ttl">' + (r.patientName ? esc(r.patientName) + "（" + esc(r.office || "事業所未入力") + "／" + esc(r.careManager || "") + "）" : esc(r.office || "事業所未入力") + "／" + esc(r.careManager || "")) + '</span> '
       + '<span class="badge ' + (replied ? "ok" : "wait") + '">' + (replied ? "先方へ返答済み" : "返答待ち") + "</span> "
       + '<span class="badge">' + esc(r.status || "受付") + "</span></div>"
       + '<p class="meta">受付：' + esc(r.receivedDate || "") + "｜種別：" + typeLabel
@@ -1677,11 +1697,12 @@ async function saveCareDate(rid, k, ds) {
   } catch (e) { toast(errText(e)); }
 }
 function openCareForm(r) {
-  r = r || { receivedDate: todayStr(), office: "", careManager: "", type: "nursing", weeklyNursing: 1, weeklyRehab: 0, desiredWeekday: "", desiredAmPm: "", status: "受付", assigneeStaffId: "", contractDate: "", firstVisitDate: "", memo: "" };
+  r = r || { receivedDate: todayStr(), patientName: "", office: "", careManager: "", type: "nursing", weeklyNursing: 1, weeklyRehab: 0, desiredWeekday: "", desiredAmPm: "", status: "受付", assigneeStaffId: "", contractDate: "", firstVisitDate: "", memo: "" };
   const staffOpts = '<option value="">未定</option>' + visitStaff().map(s => '<option value="' + s.id + '"' + (r.assigneeStaffId === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>").join("");
   openModal("<h2>" + (r.id ? "新規を編集" : "新規を追加") + '</h2><div class="form-grid">'
     + '<div class="field"><label>受付日</label><input type="date" id="cfDate" value="' + esc(r.receivedDate) + '" /></div>'
     + '<div class="field"><label>状態</label><select id="cfStatus">' + ["受付", "対応中", "契約済", "見送り"].map(s => '<option' + (r.status === s ? " selected" : "") + ">" + s + "</option>").join("") + "</select></div>"
+    + '<div class="field"><label>利用者名（任意・状況共有に表示）</label><input id="cfPatient" value="' + esc(r.patientName || "") + '" placeholder="例：佐藤一郎" /></div>'
     + '<div class="field"><label>居宅介護支援事業所</label><input id="cfOffice" value="' + esc(r.office) + '" /></div>'
     + '<div class="field"><label>ケアマネ名</label><input id="cfCm" value="' + esc(r.careManager) + '" /></div>'
     + '<div class="field"><label>種別</label><select id="cfType">' + [["nursing", "看護"], ["rehab", "リハビリ"], ["both", "看護＋リハビリ"]].map(o => '<option value="' + o[0] + '"' + (r.type === o[0] ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select></div>"
@@ -1695,7 +1716,7 @@ function openCareForm(r) {
     + '<div class="field full"><label>メモ</label><textarea id="cfMemo">' + esc(r.memo || "") + "</textarea></div></div>"
     + '<div class="row-btns"><button type="button" class="btn primary" id="cfSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
   $("#cfSave").onclick = async () => {
-    const data = { receivedDate: $("#cfDate").value, office: $("#cfOffice").value.trim(), careManager: $("#cfCm").value.trim(), type: $("#cfType").value, weeklyNursing: +$("#cfWn").value || 0, weeklyRehab: +$("#cfWr").value || 0, desiredWeekday: $("#cfWeekday").value.trim(), desiredAmPm: $("#cfAmpm").value, status: $("#cfStatus").value, assigneeStaffId: $("#cfAssignee").value, contractDate: $("#cfContract").value, firstVisitDate: $("#cfFirst").value, memo: $("#cfMemo").value };
+    const data = { receivedDate: $("#cfDate").value, patientName: $("#cfPatient").value.trim(), office: $("#cfOffice").value.trim(), careManager: $("#cfCm").value.trim(), type: $("#cfType").value, weeklyNursing: +$("#cfWn").value || 0, weeklyRehab: +$("#cfWr").value || 0, desiredWeekday: $("#cfWeekday").value.trim(), desiredAmPm: $("#cfAmpm").value, status: $("#cfStatus").value, assigneeStaffId: $("#cfAssignee").value, contractDate: $("#cfContract").value, firstVisitDate: $("#cfFirst").value, memo: $("#cfMemo").value };
     try {
       const batch = db.batch();
       let rid = r.id;
@@ -1905,12 +1926,13 @@ function subscribeHospitalizations() {
       });
     S.hospitalError = "";
     S.hospitalLoaded = true;
-    if (S.tab === "hospital" || S.tab === "board") renderActive();
+    if (S.tab === "hospital" || S.tab === "board" || S.tab === "share") renderActive();
   }, e => {
     // ルール未更新でも他のタブは使えるように、ここではトーストを出さず入院中タブに表示する
     S.hospitalError = hospErrText(e);
     S.hospitalLoaded = false;
     if (S.tab === "hospital") renderHospital();
+    if (S.tab === "share") renderShare();
   });
   sub(S.hospitalUnsub);
 }
@@ -2182,6 +2204,153 @@ function openDischargeConfirm(h) {
       btn.disabled = false; btn.textContent = "退院する";
     }
   };
+}
+
+
+/* ============================================================
+   状況共有（管理者・居宅のみ／閲覧専用）
+   居宅のケアマネとの定例の状況確認を置き換えるための一覧。
+   変化があった人だけを、入院中・特指示・新規・キャンセル・
+   終了／休止の区分で自動集計して表示する。入力・編集は一切なし。
+   読むコレクションは hospitalizations / specialInstructions /
+   careRequests / visits の4つだけ（Security Rulesでも同じ範囲）。
+   ============================================================ */
+function initShare() {
+  if (tabSubs.share) { tabSubs.share.forEach(u => { try { u(); } catch (e) {} }); tabSubs.share = []; }
+  if (S.hospitalError) subscribeHospitalizations();
+  const today = todayStr();
+  const from = monthStart(monthOf(today)) < addDays(today, -13) ? monthStart(monthOf(today)) : addDays(today, -13);
+  const onErr = key => e => {
+    S.share.errors[key] = errText(e);
+    if (S.tab === "share") renderShare();
+  };
+  tsub("share", db.collection("specialInstructions").onSnapshot(snap => {
+    S.share.special = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    S.share.loaded.special = true; delete S.share.errors.special;
+    if (S.tab === "share") renderShare();
+  }, onErr("special")));
+  tsub("share", db.collection("careRequests").onSnapshot(snap => {
+    S.share.care = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    S.share.loaded.care = true; delete S.share.errors.care;
+    if (S.tab === "share") renderShare();
+  }, onErr("care")));
+  tsub("share", db.collection("visits").where("date", ">=", from).where("date", "<=", today).onSnapshot(snap => {
+    S.share.visits = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    S.share.loaded.visits = true; delete S.share.errors.visits;
+    if (S.tab === "share") renderShare();
+  }, onErr("visits")));
+  renderShare();
+}
+function shareSection(title, note, bodyHtml, count) {
+  return '<div class="card"><h2>' + esc(title) + ' <span class="badge' + (count ? " wait" : " ok") + '">' + count + '人</span></h2>'
+    + (note ? '<p class="note" style="margin-bottom:.7rem;">' + esc(note) + "</p>" : "")
+    + bodyHtml + "</div>";
+}
+function shareEmpty(text) { return '<p class="note">' + esc(text) + "</p>"; }
+function renderShare() {
+  const el = $("#tab-share"); if (!el || S.tab !== "share") return;
+  const today = todayStr(), m = monthOf(today);
+  const since14 = addDays(today, -13);
+  const errKeys = Object.keys(S.share.errors);
+  const loading = !S.share.loaded.special || !S.share.loaded.care || !S.share.loaded.visits || (!S.hospitalLoaded && !S.hospitalError);
+
+  // 入院中
+  const hosp = S.hospital.slice();
+  // 特指示中（今日が期間内）
+  const special = S.share.special.filter(si => si.startDate && si.endDate && si.startDate <= today && today <= si.endDate)
+    .sort((a, b) => a.endDate === b.endDate ? String(a.patientName || "").localeCompare(String(b.patientName || ""), "ja") : (a.endDate < b.endDate ? -1 : 1));
+  // 新規の進捗（見送りは除く。契約済は契約日・初回訪問日が直近2週間か今後のものだけ）
+  const care = S.share.care.filter(r => {
+    if (r.status === "見送り") return false;
+    if (r.status === "契約済") {
+      return (r.contractDate && r.contractDate >= since14) || (r.firstVisitDate && r.firstVisitDate >= since14);
+    }
+    return true; // 受付・対応中（状態未入力も含む）
+  }).sort((a, b) => String(b.receivedDate || "").localeCompare(String(a.receivedDate || "")));
+  // 直近2週間でキャンセル2回以上（入院・ご逝去は別区分で出すため除く）
+  const cancelMap = {};
+  S.share.visits.forEach(v => {
+    if (v.status !== "cancelled" || !v.patientName) return;
+    if (v.kind && v.kind !== "visit" && v.kind !== "emergency") return;
+    if (v.date < since14 || v.date > today) return;
+    if (v.cancelReason === "hospital" || v.cancelReason === "deceased") return;
+    const g = cancelMap[v.patientName] = cancelMap[v.patientName] || { name: v.patientName, count: 0, reasons: {}, last: "" };
+    g.count++;
+    const label = REASON_LABEL[v.cancelReason] || "理由未入力";
+    g.reasons[label] = (g.reasons[label] || 0) + 1;
+    if (v.date > g.last) g.last = v.date;
+  });
+  const cancels = Object.keys(cancelMap).map(k => cancelMap[k]).filter(g => g.count >= 2)
+    .sort((a, b) => b.count - a.count || String(b.last).localeCompare(String(a.last)));
+  // 今月終了・休止（既存データで分かる範囲：ご逝去のキャンセル記録）
+  const endedMap = {};
+  S.share.visits.forEach(v => {
+    if (v.status !== "cancelled" || v.cancelReason !== "deceased" || !v.patientName) return;
+    if (monthOf(v.date || "") !== m) return;
+    if (!endedMap[v.patientName] || v.date < endedMap[v.patientName]) endedMap[v.patientName] = v.date;
+  });
+  const ended = Object.keys(endedMap).map(name => ({ name: name, date: endedMap[name] }))
+    .sort((a, b) => a.date < b.date ? -1 : 1);
+
+  let html = '<div class="toolbar"><span class="date-title">状況共有</span>'
+    + '<span class="badge">閲覧専用</span><span class="spacer"></span>'
+    + '<span class="note">' + fmtDateJPFull(today) + " 現在</span></div>"
+    + '<p class="note" style="margin-bottom:.8rem;">変化があった人だけを自動で集計しています。入院・特指示・新規の進み具合と、キャンセルが続いている人、今月の終了が分かります。'
+    + (isKyotaku() ? "この画面は見るだけの画面です。気になる点はステーションへご連絡ください。" : "居宅用アカウントではこのタブだけが見えます。") + "</p>";
+  if (errKeys.length || S.hospitalError) {
+    html += '<div class="card"><div class="msg-error" style="margin-top:0;">一部の情報を読み込めませんでした。'
+      + esc(S.hospitalError || errKeys.map(k => S.share.errors[k]).join("／"))
+      + "　管理者は、ログイン画面「はじめての設定」の最新Security Rulesへの貼り替えが済んでいるか確認してください。</div></div>";
+  }
+  if (loading && !errKeys.length) html += '<div class="card"><p class="note">読み込み中…</p></div>';
+  html += '<div class="stat-row">'
+    + '<span class="stat">入院中 <b>' + hosp.length + "</b>人</span>"
+    + '<span class="stat">特指示中 <b>' + special.length + "</b>人</span>"
+    + '<span class="stat">新規の進捗 <b>' + care.length + "</b>件</span>"
+    + '<span class="stat">キャンセル継続 <b>' + cancels.length + "</b>人</span>"
+    + '<span class="stat">今月の終了 <b>' + ended.length + "</b>人</span></div>";
+
+  html += shareSection("入院中の人", "", hosp.length ? hosp.map(h => {
+    const days = h.startDate ? hospitalDays(h.startDate) : null;
+    return '<div class="item"><span class="ttl">' + esc(h.patientName) + "</span> "
+      + (days == null ? "" : days >= 1 ? '<span class="badge hol">入院' + days + "日目</span>" : '<span class="badge wait">開始前（あと' + (1 - days) + "日）</span>")
+      + '<p class="meta">入院開始日：' + (h.startDate ? fmtDateJPFull(h.startDate) : "未入力")
+      + (days != null && days >= 1 ? "／入院日数：" + days + "日" : "") + "</p></div>";
+  }).join("") : shareEmpty("入院中の人はいません。"), hosp.length);
+
+  html += shareSection("特指示中の人", "", special.length ? special.map(si => {
+    const st = specialStatus(si);
+    return '<div class="item"><span class="ttl">' + esc(si.patientName) + '</span> <span class="badge ' + st.cls + '">' + st.label + "</span>"
+      + '<p class="meta">期間：' + fmtDateJPFull(si.startDate) + " 〜 " + fmtDateJPFull(si.endDate) + "</p></div>";
+  }).join("") : shareEmpty("特指示中の人はいません。"), special.length);
+
+  html += shareSection("新規の進捗", "受付・対応中のものと、直近2週間で契約・初回訪問が動いたものを表示しています（見送りは除く）。",
+    care.length ? care.map(r => {
+      const name = r.patientName || ((r.office || "事業所未入力") + (r.careManager ? "／" + r.careManager : ""));
+      return '<div class="item"><span class="ttl">' + esc(name) + '</span> <span class="badge">' + esc(r.status || "受付") + "</span>"
+        + '<p class="meta">'
+        + (r.patientName ? esc(r.office || "") + (r.careManager ? "／" + esc(r.careManager) + "　" : "　") : "")
+        + "受付日：" + (r.receivedDate ? fmtDateJPFull(r.receivedDate) : "未入力")
+        + "／契約日：" + (r.contractDate ? fmtDateJPFull(r.contractDate) : "未定")
+        + "／初回訪問日：" + (r.firstVisitDate ? fmtDateJPFull(r.firstVisitDate) : "未定")
+        + "</p></div>";
+    }).join("") : shareEmpty("進捗中の新規はありません。"), care.length);
+
+  html += shareSection("キャンセルが続いている人", "直近2週間（" + fmtDateJP(since14) + "〜" + fmtDateJP(today) + "）に2回以上キャンセルがあった人です。入院・ご逝去によるキャンセルは除いています。",
+    cancels.length ? cancels.map(g => {
+      const reasons = Object.keys(g.reasons).sort((a, b) => g.reasons[b] - g.reasons[a])
+        .map(label => label + " " + g.reasons[label] + "回").join("、");
+      return '<div class="item"><span class="ttl">' + esc(g.name) + '</span> <span class="badge wait">2週間で' + g.count + "回</span>"
+        + '<p class="meta">理由：' + esc(reasons) + "／直近のキャンセル：" + fmtDateJPFull(g.last) + "</p></div>";
+    }).join("") : shareEmpty("直近2週間でキャンセルが2回以上続いている人はいません。"), cancels.length);
+
+  html += shareSection("今月終了・休止した人", "既存データで分かる範囲として、今月の「ご逝去」のキャンセル記録がある人を終了として表示しています。休止・契約終了の記録欄はまだ無いため、それ以外の終了・休止はここに出ません。",
+    ended.length ? ended.map(x =>
+      '<div class="item"><span class="ttl">' + esc(x.name) + '</span> <span class="badge hol">ご逝去（終了）</span>'
+      + '<p class="meta">' + fmtDateJPFull(x.date) + " の訪問がご逝去でキャンセルされています。</p></div>"
+    ).join("") : shareEmpty("今月、終了（ご逝去）の記録はありません。"), ended.length);
+
+  el.innerHTML = html;
 }
 
 /* ============================================================
@@ -2524,7 +2693,7 @@ function initAdmin() {
    作成しても管理者自身のログイン状態は変わらない。
    入力内容と結果メッセージは acctForm に保持し、users/staff の
    購読による再描画で消えないようにする（パスワードはメモリ内のみ）。 */
-const acctForm = { staffId: "", email: "", pass: "", role: "staff", showPass: false, busy: false, msg: "", msgKind: "" };
+const acctForm = { staffId: "", displayName: "", email: "", pass: "", role: "staff", showPass: false, busy: false, msg: "", msgKind: "" };
 function setAcctMsg(kind, text) {
   acctForm.msgKind = kind; acctForm.msg = text;
   const el = $("#acctMsg");
@@ -2552,14 +2721,17 @@ function acctCardHtml() {
   S.users.forEach(u => { if (u.staffId) linked[u.staffId] = true; });
   const dis = acctForm.busy ? " disabled" : "";
   return '<div class="card"><h2>アカウントを作る</h2>'
-    + '<p class="note" style="margin-bottom:.6rem;">Firebaseの管理画面に行かなくても、ここでスタッフのログインアカウントを作れます。IDは本物のメールアドレスでなくて大丈夫です（例：tanaka@peaceful.local）。作ったあとは、本人にIDと仮パスワードを伝えてください。パスワードを忘れたときはメールで再設定できないので、仮パスワードは確実に伝えてください。</p>'
+    + '<p class="note" style="margin-bottom:.6rem;">Firebaseの管理画面に行かなくても、ここでスタッフと居宅（ケアマネ）のログインアカウントを作れます。居宅（閲覧のみ）は「状況共有」タブだけが見えて、入力・編集は一切できません。IDは本物のメールアドレスでなくて大丈夫です（例：tanaka@peaceful.local）。作ったあとは、本人にIDと仮パスワードを伝えてください。パスワードを忘れたときはメールで再設定できないので、仮パスワードは確実に伝えてください。</p>'
     + '<div class="form-grid">'
-    + '<div class="field"><label for="acctStaff">職員</label><select id="acctStaff"' + dis + '><option value="">職員を選んでください</option>'
+    + (acctForm.role === "kyotaku"
+      ? '<div class="field"><label for="acctDisplayName">表示名（居宅の事業所名・氏名）</label><input id="acctDisplayName" autocomplete="off" placeholder="例：ひまわり居宅介護支援事業所 大野さん" value="' + esc(acctForm.displayName) + '"' + dis + " /></div>"
+      : '<div class="field"><label for="acctStaff">職員</label><select id="acctStaff"' + dis + '><option value="">職員を選んでください</option>'
     + S.staff.map(s => '<option value="' + s.id + '"' + (acctForm.staffId === s.id ? " selected" : "") + ">" + esc(s.name) + "（" + (PROF_LABEL[s.profession] || "") + (s.status === "childcare-leave" ? "・育休" : "") + (linked[s.id] ? "・アカウントあり" : "") + "）</option>").join("")
-    + "</select></div>"
+    + "</select></div>")
     + '<div class="field"><label for="acctRole">権限</label><select id="acctRole"' + dis + '>'
-    + '<option value="staff"' + (acctForm.role !== "manager" ? " selected" : "") + ">スタッフ</option>"
+    + '<option value="staff"' + (acctForm.role === "staff" ? " selected" : "") + ">スタッフ</option>"
     + '<option value="manager"' + (acctForm.role === "manager" ? " selected" : "") + ">管理者</option>"
+    + '<option value="kyotaku"' + (acctForm.role === "kyotaku" ? " selected" : "") + ">居宅（閲覧のみ）</option>"
     + "</select></div>"
     + '<div class="field"><label for="acctEmail">ID（メール形式）</label><input id="acctEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="例：tanaka@peaceful.local"' + dis + " /></div>"
     + '<div class="field"><label for="acctPass">仮パスワード（6文字以上）</label><div style="display:flex;gap:.5rem;"><input id="acctPass" type="' + (acctForm.showPass ? "text" : "password") + '" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="管理者が決める仮パスワード" style="flex:1;min-width:0;"' + dis + ' /><button type="button" class="btn small" id="acctShowPass">' + (acctForm.showPass ? "隠す" : "表示") + "</button></div></div>"
@@ -2573,11 +2745,13 @@ function acctCardHtml() {
 async function createAccount() {
   if (acctForm.busy) return;
   if (!isManager()) { setAcctMsg("error", "管理者だけがアカウントを作れます。"); return; }
-  const staff = staffById(acctForm.staffId);
+  const role = acctForm.role === "manager" || acctForm.role === "kyotaku" ? acctForm.role : "staff";
+  const staff = role === "kyotaku" ? null : staffById(acctForm.staffId);
+  const displayName = role === "kyotaku" ? acctForm.displayName.trim() : (staff ? staff.name : "");
   const email = acctForm.email.trim().toLowerCase();
   const pass = acctForm.pass;
-  const role = acctForm.role === "manager" ? "manager" : "staff";
-  if (!staff) { setAcctMsg("error", "職員を選んでください。"); const f = $("#acctStaff"); if (f) f.focus(); return; }
+  if (role === "kyotaku" && !displayName) { setAcctMsg("error", "表示名を入力してください（居宅の事業所名・氏名）。"); const f = $("#acctDisplayName"); if (f) f.focus(); return; }
+  if (role !== "kyotaku" && !staff) { setAcctMsg("error", "職員を選んでください。"); const f = $("#acctStaff"); if (f) f.focus(); return; }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setAcctMsg("error", "IDの形式が違います。tanaka@peaceful.local のように、@とドメインを含む形にしてください。"); const f = $("#acctEmail"); if (f) f.focus(); return; }
   if (pass.length < 6) { setAcctMsg("error", "仮パスワードは6文字以上にしてください。"); const f = $("#acctPass"); if (f) f.focus(); return; }
   const dup = S.users.find(u => String(u.email || "").toLowerCase() === email);
@@ -2594,12 +2768,12 @@ async function createAccount() {
     const cred = await secondaryAuth.createUserWithEmailAndPassword(email, pass);
     createdUser = cred.user;
     await db.collection("users").doc(createdUser.uid).set({
-      role: role, staffId: staff.id, displayName: staff.name, email: email, active: true
+      role: role, staffId: role === "kyotaku" ? "" : staff.id, displayName: displayName, email: email, active: true
     });
     registered = true;
     logChange("account.create", createdUser.uid, email + " / " + role);
-    acctForm.staffId = ""; acctForm.email = ""; acctForm.pass = ""; acctForm.role = "staff"; acctForm.showPass = false;
-    setAcctMsg("info", "作りました：" + email + "（" + staff.name + "さん／" + (role === "manager" ? "管理者" : "スタッフ") + "）本人にIDと仮パスワードを伝えてください。");
+    acctForm.staffId = ""; acctForm.displayName = ""; acctForm.email = ""; acctForm.pass = ""; acctForm.role = "staff"; acctForm.showPass = false;
+    setAcctMsg("info", "作りました：" + email + "（" + displayName + "さん／" + roleLabel(role) + "）本人にIDと仮パスワードを伝えてください。" + (role === "kyotaku" ? "ログインすると「状況共有」タブだけが見えます。" : ""));
   } catch (e) {
     if (createdUser && !registered) {
       // Authだけ作れて役割登録に失敗した場合は、作りかけを取り消して作り直せるようにする
@@ -2640,12 +2814,12 @@ function renderAdmin() {
   html += '</table></div><button type="button" class="btn primary small" id="staffAdd" style="margin-top:.7rem;">＋ 職員を追加</button></div>';
 
   html += '<div class="card"><h2>ログインアカウントと役割</h2>'
-    + '<p class="note" style="margin-bottom:.6rem;">アカウントは上の「アカウントを作る」で作成できます。ここでは役割（管理者／スタッフ）と職員名簿との連携の確認・変更ができます。</p>';
+    + '<p class="note" style="margin-bottom:.6rem;">アカウントは上の「アカウントを作る」で作成できます。ここでは役割（管理者／スタッフ／居宅（閲覧のみ））と職員名簿との連携の確認・変更ができます。居宅は職員名簿と連携しません。</p>';
   if (S.users.length === 0) html += '<p class="note">users ドキュメントはまだありません。</p>';
   S.users.forEach(u => {
-    html += '<div class="item"><span class="ttl">' + esc(u.displayName || u.email || u.uid) + '</span> <span class="badge">' + (u.role === "manager" ? "管理者" : "スタッフ") + "</span>"
+    html += '<div class="item"><span class="ttl">' + esc(u.displayName || u.email || u.uid) + '</span> <span class="badge">' + roleLabel(u.role) + "</span>"
       + (u.active === false ? ' <span class="badge hol">無効</span>' : "")
-      + '<p class="meta">' + esc(u.email || "") + "／連携：" + (u.staffId ? esc(staffName(u.staffId)) : "未連携") + '</p>'
+      + '<p class="meta">' + esc(u.email || "") + (u.role === "kyotaku" ? "／職員連携なし（外部・状況共有のみ閲覧）" : "／連携：" + (u.staffId ? esc(staffName(u.staffId)) : "未連携")) + '</p>'
       + '<div class="row-btns" style="margin-top:.4rem;"><button type="button" class="btn small" data-user-edit="' + u.uid + '">役割・連携を変更</button></div></div>';
   });
   html += "</div>";
@@ -2683,7 +2857,14 @@ function renderAdmin() {
   if (acctEmailEl) { acctEmailEl.value = acctForm.email; acctEmailEl.oninput = e => { acctForm.email = e.target.value; }; }
   if (acctPassEl) { acctPassEl.value = acctForm.pass; acctPassEl.oninput = e => { acctForm.pass = e.target.value; }; }
   const acctStaffEl = $("#acctStaff"); if (acctStaffEl) acctStaffEl.onchange = e => { acctForm.staffId = e.target.value; };
-  const acctRoleEl = $("#acctRole"); if (acctRoleEl) acctRoleEl.onchange = e => { acctForm.role = e.target.value; };
+  const acctNameEl = $("#acctDisplayName"); if (acctNameEl) acctNameEl.oninput = e => { acctForm.displayName = e.target.value; };
+  const acctRoleEl = $("#acctRole"); if (acctRoleEl) acctRoleEl.onchange = e => {
+    acctForm.role = e.target.value;
+    const em = $("#acctEmail"), pw = $("#acctPass");
+    if (em) acctForm.email = em.value;
+    if (pw) acctForm.pass = pw.value;
+    renderAdmin(); // 職員選択と表示名入力を切り替える
+  };
   const acctShowEl = $("#acctShowPass");
   if (acctShowEl) acctShowEl.onclick = () => {
     acctForm.showPass = !acctForm.showPass;
@@ -2763,14 +2944,16 @@ function openUserForm(u) {
   const staffOpts = '<option value="">未連携</option>' + S.staff.map(s => '<option value="' + s.id + '"' + (u.staffId === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>").join("");
   openModal("<h2>" + esc(u.displayName || u.email || "") + ' の役割・連携</h2><div class="form-grid">'
     + '<div class="field"><label>表示名</label><input id="ufName" value="' + esc(u.displayName || "") + '" /></div>'
-    + '<div class="field"><label>役割</label><select id="ufRole"><option value="staff"' + (u.role !== "manager" ? " selected" : "") + '>スタッフ</option><option value="manager"' + (u.role === "manager" ? " selected" : "") + ">管理者</option></select></div>"
-    + '<div class="field"><label>職員名簿との連携</label><select id="ufStaff">' + staffOpts + "</select></div>"
+    + '<div class="field"><label>役割</label><select id="ufRole"><option value="staff"' + (u.role === "staff" ? " selected" : "") + '>スタッフ</option><option value="manager"' + (u.role === "manager" ? " selected" : "") + '>管理者</option><option value="kyotaku"' + (u.role === "kyotaku" ? " selected" : "") + ">居宅（閲覧のみ）</option></select></div>"
+    + '<div class="field"><label>職員名簿との連携（居宅は連携なし）</label><select id="ufStaff">' + staffOpts + "</select></div>"
     + '<div class="field"><label>有効／無効</label><select id="ufActive"><option value="true"' + (u.active !== false ? " selected" : "") + '>有効</option><option value="false"' + (u.active === false ? " selected" : "") + ">無効</option></select></div></div>"
     + '<div class="row-btns"><button type="button" class="btn primary" id="ufSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
   $("#ufSave").onclick = async () => {
     try {
-      await db.collection("users").doc(u.uid).update({ displayName: $("#ufName").value.trim(), role: $("#ufRole").value, staffId: $("#ufStaff").value, active: $("#ufActive").value === "true" });
-      if (S.user && u.uid === S.user.uid) { S.profile.role = $("#ufRole").value; S.profile.staffId = $("#ufStaff").value; S.profile.displayName = $("#ufName").value.trim(); buildTabs(); }
+      const newRole = $("#ufRole").value;
+      const newStaffId = newRole === "kyotaku" ? "" : $("#ufStaff").value;
+      await db.collection("users").doc(u.uid).update({ displayName: $("#ufName").value.trim(), role: newRole, staffId: newStaffId, active: $("#ufActive").value === "true" });
+      if (S.user && u.uid === S.user.uid) { S.profile.role = newRole; S.profile.staffId = newStaffId; S.profile.displayName = $("#ufName").value.trim(); $("#headRole").textContent = roleLabel(newRole); buildTabs(); if (isKyotaku()) { clearUnsubs(); subscribeHospitalizations(); } switchTab(isKyotaku() ? "share" : "board"); }
       closeModal(); toast("保存しました");
     } catch (e) { toast(errText(e)); }
   };
