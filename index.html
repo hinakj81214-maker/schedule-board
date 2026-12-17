@@ -2753,7 +2753,7 @@ function renderAllowance() {
   const el = $("#tab-allowance"); if (!el || S.tab !== "allowance") return;
   const m = S.alMonth;
   let html = '<div class="toolbar"><span class="date-title">月末手当チェック</span><input type="month" id="alMonth" value="' + m + '" />'
-    + '<span class="spacer"></span><button type="button" class="btn small" id="alCsv">CSVをダウンロード</button></div>'
+    + '<span class="spacer"></span><button type="button" class="btn small primary" id="alPdf">本社送付用PDF</button><button type="button" class="btn small" id="alCsv">CSVをダウンロード</button></div>'
     + '<p class="note" style="margin-bottom:.8rem;">対象：オンコール手当・出動手当は看護師のみ。休日出勤手当は看護師・PT・OT（事務は対象外）。計算ルール：オンコール手当 平日3,000円／休日6,000円。休日出勤 60分2,000円（30分1,000円、30分未満切り捨て＝仮）。出動手当 30分3,000円（30分単位で切り上げ）。金額はタップで手動修正できます（修正値は別に保存され、自動計算より優先されます）。丸めルールは給与計算との照合が未確認のため、本社送付前に確認してください。</p>';
   let grand = 0;
   html += '<div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th><th class="num">オンコール<br />（平日/休日）</th><th class="num">オンコール手当</th><th class="num">休日出勤<br />（時間）</th><th class="num">休日出勤手当</th><th class="num">出動<br />（件数）</th><th class="num">出動手当</th><th class="num">合計</th></tr>';
@@ -2770,10 +2770,11 @@ function renderAllowance() {
       + '</td><td class="num"><b>' + yen(c.total) + "</b></td></tr>";
   });
   html += '<tr><td colspan="7" style="text-align:right;font-weight:700;">総合計</td><td class="num"><b>' + yen(grand) + "</b></td></tr></table></div>";
-  html += '<p class="note" style="margin-top:.6rem;">印刷するときはブラウザの印刷でこのタブだけが出ます（A4・1枚に収まるよう表形式にしています）。</p>';
+  html += '<p class="note" style="margin-top:.6rem;">本社へ送るときは「本社送付用PDF」をタップしてください。選んでいる月の手当明細（スタッフごとの休日出勤・オンコール・緊急出動の明細と合計）とオンコール担当者表が、1つのPDFファイルになってダウンロードできます。印刷するときはブラウザの印刷でこのタブだけが出ます。</p>';
   el.innerHTML = html;
   $("#alMonth").onchange = e => { if (e.target.value) { S.alMonth = e.target.value; initAllowance(); } };
   $("#alCsv").onclick = downloadAllowanceCsv;
+  $("#alPdf").onclick = downloadAllowancePdf;
   $$("[data-al-edit]", el).forEach(b => b.addEventListener("click", () => {
     const parts = b.dataset.alEdit.split("|"), sid = parts[0], kind = parts[1], auto = +parts[2];
     const kindLabel = kind === "oncall" ? "オンコール手当" : kind === "holiday" ? "休日出勤手当" : "出動手当";
@@ -2808,15 +2809,521 @@ function downloadAllowanceCsv() {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
+/* ===== 本社送付用PDF ここから ===== */
+/* ============================================================
+   本社送付用PDF（手当明細＋オンコール担当者表）
+   iPhone Safariでも日本語が文字化けしないよう、A4の各ページを
+   Canvasに描いて画像（JPEG）としてPDFに埋め込む方式。
+   金額は手当チェック画面と同じデータ・同じ計算（calcAllowance）を
+   使い、手動修正がある場合は修正後の金額を出してその旨を明記する。
+   利用者名は本社送付用には含めない。
+   レイアウトは描画命令（ops）の配列として組み立て、最後に
+   Canvasへ描く。座標の単位は pt（A4 = 595.28 × 841.89）。
+   ============================================================ */
+const PDF_PAGE_W = 595.28, PDF_PAGE_H = 841.89;
+const PDF_MARGIN = 42;
+const PDF_CONTENT_W = PDF_PAGE_W - PDF_MARGIN * 2;
+const PDF_CONTENT_TOP = 64;
+const PDF_FIRST_TOP = 126; // 1ページ目はタイトルの分だけ下げる
+const PDF_CONTENT_BOTTOM = PDF_PAGE_H - 48;
+const PDF_FONT_FAMILY = '"Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", sans-serif';
+function pdfFont(size, bold) { return (bold ? "700 " : "400 ") + size + "px " + PDF_FONT_FAMILY; }
+const PDF_C = {
+  ink: "#1b2a30", soft: "#4c5f68", accent: "#0e7c6b", line: "#c3d0d5",
+  headBg: "#e6f0ee", subBg: "#f2f6f7", danger: "#b3372a", holidayBg: "#fdf0ee",
+  sat: "#2f5fb3", sun: "#b3372a", white: "#ffffff"
+};
+
+function createPdfLayout(measure) {
+  const pages = [[]];
+  let y = PDF_FIRST_TOP;
+  const L = {
+    pages: pages,
+    measure: measure,
+    get y() { return y; },
+    set y(v) { y = v; },
+    newPage: () => { pages.push([]); y = PDF_CONTENT_TOP; },
+    ensure: h => { if (y + h > PDF_CONTENT_BOTTOM) { L.newPage(); return true; } return false; },
+    rect: (x, yy, w, h, fill, stroke) => pages[pages.length - 1].push({ t: "rect", x: x, y: yy, w: w, h: h, fill: fill || null, stroke: stroke || null }),
+    line: (x1, y1, x2, y2, color, width) => pages[pages.length - 1].push({ t: "line", x1: x1, y1: y1, x2: x2, y2: y2, color: color || PDF_C.line, width: width || 0.7 }),
+    text: (str, x, yy, size, opts) => {
+      opts = opts || {};
+      pages[pages.length - 1].push({ t: "text", str: String(str), x: x, y: yy, size: size, bold: !!opts.bold, color: opts.color || PDF_C.ink, align: opts.align || "left" });
+    },
+    wrap: (str, maxW, size, bold) => {
+      const font = pdfFont(size, bold);
+      const lines = [];
+      String(str == null ? "" : str).split("\n").forEach(part => {
+        if (!part) { lines.push(""); return; }
+        let cur = "";
+        for (const ch of part) {
+          if (cur && measure(cur + ch, font) > maxW && "、。）」・ー（「".indexOf(ch) < 0) {
+            // 「25日（月）」のような固まりが途中で切れないよう、近くの読点・空白で折る
+            const idx = Math.max(cur.lastIndexOf("、"), cur.lastIndexOf(" "));
+            if (idx > 0 && idx >= cur.length - 8) {
+              lines.push(cur.slice(0, idx + 1));
+              cur = cur.slice(idx + 1) + (ch === " " ? "" : ch);
+            } else {
+              lines.push(cur);
+              cur = ch === " " ? "" : ch;
+            }
+          } else cur += ch;
+        }
+        lines.push(cur);
+      });
+      return lines.length ? lines : [""];
+    }
+  };
+  return L;
+}
+function pdfPara(L, str, opts) {
+  opts = opts || {};
+  const size = opts.size || 9.5, lineH = opts.lineH || size * 1.45, indent = opts.indent || 0;
+  const x = opts.align === "right" ? PDF_MARGIN + PDF_CONTENT_W
+    : opts.align === "center" ? PDF_MARGIN + PDF_CONTENT_W / 2
+    : PDF_MARGIN + indent;
+  L.wrap(str, PDF_CONTENT_W - indent, size, opts.bold).forEach(ln => {
+    L.ensure(lineH);
+    L.text(ln, x, L.y + size * 0.92, size, { bold: opts.bold, color: opts.color || PDF_C.soft, align: opts.align || "left" });
+    L.y += lineH;
+  });
+  L.y += opts.spaceAfter || 0;
+}
+function pdfHeading(L, str) {
+  L.ensure(36);
+  L.rect(PDF_MARGIN, L.y + 1, 4, 16, PDF_C.accent, null);
+  L.text(str, PDF_MARGIN + 10, L.y + 15, 13.5, { bold: true });
+  L.y += 22;
+  L.line(PDF_MARGIN, L.y, PDF_MARGIN + PDF_CONTENT_W, L.y, PDF_C.line, 0.8);
+  L.y += 8;
+}
+function pdfSubHeading(L, str, keepWith) {
+  L.ensure(28 + (keepWith || 0));
+  L.text(str, PDF_MARGIN, L.y + 13, 11.5, { bold: true, color: PDF_C.accent });
+  L.y += 20;
+}
+/* 表：cols = [{w, align}]、rows = セル配列か {cells, bg}。
+   セルは文字列か {str, bold, color, align, bg}。ページをまたぐときは見出し行を繰り返す */
+function pdfTable(L, cols, header, rows) {
+  const padX = 6, padY = 4, lineH = 13.5;
+  const colX = []; let cx = PDF_MARGIN;
+  cols.forEach(c => { colX.push(cx); cx += c.w; });
+  const cellOf = cell => (cell && typeof cell === "object") ? cell : { str: cell == null ? "" : String(cell) };
+  const rowHeight = (cells, isHeader) => {
+    const size = isHeader ? 9.5 : 10;
+    let max = 1;
+    cells.forEach((cell, i) => {
+      const c = cellOf(cell);
+      max = Math.max(max, L.wrap(c.str, cols[i].w - padX * 2, size, isHeader || c.bold).length);
+    });
+    return max * lineH + padY * 2;
+  };
+  const drawRow = (cells, isHeader, rowBg) => {
+    const size = isHeader ? 9.5 : 10;
+    const h = rowHeight(cells, isHeader), top = L.y;
+    if (isHeader || rowBg) L.rect(PDF_MARGIN, top, PDF_CONTENT_W, h, isHeader ? PDF_C.headBg : rowBg, null);
+    cells.forEach((cell, i) => {
+      const c = cellOf(cell);
+      if (c.bg) L.rect(colX[i], top, cols[i].w, h, c.bg, null);
+      const align = c.align || cols[i].align || "left";
+      const tx = align === "right" ? colX[i] + cols[i].w - padX
+        : align === "center" ? colX[i] + cols[i].w / 2
+        : colX[i] + padX;
+      L.wrap(c.str, cols[i].w - padX * 2, size, isHeader || c.bold).forEach((ln, li) => {
+        L.text(ln, tx, top + padY + size * 0.92 + li * lineH, size, { bold: isHeader || c.bold, color: c.color || PDF_C.ink, align: align });
+      });
+      L.rect(colX[i], top, cols[i].w, h, null, PDF_C.line);
+    });
+    L.y += h;
+  };
+  L.ensure(rowHeight(header, true) + (rows.length ? rowHeight(rows[0].cells || rows[0], false) : 0));
+  drawRow(header, true, null);
+  rows.forEach((row, ri) => {
+    const cells = row.cells || row;
+    if (L.y + rowHeight(cells, false) > PDF_CONTENT_BOTTOM) { L.newPage(); drawRow(header, true, null); }
+    drawRow(cells, false, row.bg || (ri % 2 ? "#f7fafa" : null));
+  });
+}
+
+function buildAllowancePdfPages(measure) {
+  const m = S.alMonth;
+  const monthLabel = fmtMonthJP(m);
+  const L = createPdfLayout(measure);
+  const details = allowanceStaff().map(s => {
+    const c = calcAllowance(s.id);
+    const byDateTime = (a, b) => a.date === b.date ? (a.startMin || 0) - (b.startMin || 0) : (a.date < b.date ? -1 : 1);
+    // 休日出勤の明細は calcAllowance と同じ条件（土日祝・キャンセル以外・訪問／緊急訪問）
+    const holVisits = S.al.visits
+      .filter(v => v.staffId === s.id && v.status !== "cancelled" && (v.kind === "visit" || v.kind === "emergency") && isOffDay(v.date))
+      .slice().sort(byDateTime);
+    const ocDates = c.isNurse
+      ? Object.keys(S.al.assigns).filter(ds => S.al.assigns[ds] && S.al.assigns[ds].staffId === s.id).sort()
+      : [];
+    const night = c.isNurse ? S.al.night.filter(n => n.staffId === s.id).slice().sort(byDateTime) : [];
+    return {
+      s: s, c: c, holVisits: holVisits, ocDates: ocDates, night: night,
+      ov: {
+        oncall: S.al.overrides[s.id + "_oncall"],
+        holiday: S.al.overrides[s.id + "_holiday"],
+        dispatch: S.al.overrides[s.id + "_dispatch"]
+      }
+    };
+  });
+  const totals = { oncall: 0, holiday: 0, dispatch: 0, grand: 0 };
+  details.forEach(d => {
+    totals.oncall += d.c.applied.oncall;
+    totals.holiday += d.c.applied.holiday;
+    totals.dispatch += d.c.applied.dispatch;
+    totals.grand += d.c.total;
+  });
+  const ovApplies = (d, kind) => (kind === "holiday" || d.c.isNurse) && !!d.ov[kind];
+  const anyOverride = details.some(d => ovApplies(d, "oncall") || ovApplies(d, "holiday") || ovApplies(d, "dispatch"));
+  const ovMark = (d, kind) => ovApplies(d, kind) ? " ※" : "";
+  const ovNote = (d, kind, auto, applied) => {
+    if (!ovApplies(d, kind)) return;
+    const ov = d.ov[kind];
+    pdfPara(L, "手動修正：自動計算 " + yen(auto) + " → 修正後 " + yen(applied) + (ov.note ? "（メモ：" + ov.note + "）" : ""),
+      { size: 9, color: PDF_C.danger, indent: 8, spaceAfter: 2 });
+  };
+  const subLabel = (str, keepWith) => {
+    L.ensure(26 + (keepWith || 0));
+    L.y += 7;
+    L.rect(PDF_MARGIN + 2, L.y + 3, 7, 7, PDF_C.accent, null);
+    L.text(str, PDF_MARGIN + 14, L.y + 11.5, 10.5, { bold: true });
+    L.y += 17;
+  };
+
+  /* ---- 1．手当明細 ---- */
+  pdfHeading(L, "1．手当明細（" + monthLabel + "分）");
+  pdfPara(L, "計算ルール：オンコール手当 平日3,000円／休日6,000円（看護師のみ）。休日出勤手当 60分2,000円（30分1,000円、30分未満切り捨て）。出動手当 30分3,000円（30分単位で切り上げ、看護師のみ）。対象は看護師・PT・OTです（事務は対象外）。", { spaceAfter: 6 });
+  if (!details.length) {
+    pdfPara(L, "対象スタッフが登録されていません。", { spaceAfter: 6 });
+  } else {
+    const sumRows = details.map(d => [
+      d.s.name + "（" + (PROF_LABEL[d.s.profession] || d.s.profession) + "）",
+      d.c.isNurse ? yen(d.c.applied.oncall) + ovMark(d, "oncall") : "―",
+      yen(d.c.applied.holiday) + ovMark(d, "holiday"),
+      d.c.isNurse ? yen(d.c.applied.dispatch) + ovMark(d, "dispatch") : "―",
+      { str: yen(d.c.total), bold: true }
+    ]);
+    sumRows.push({ bg: PDF_C.headBg, cells: [
+      { str: "総合計（" + details.length + "名）", bold: true },
+      { str: yen(totals.oncall), bold: true },
+      { str: yen(totals.holiday), bold: true },
+      { str: yen(totals.dispatch), bold: true },
+      { str: yen(totals.grand), bold: true }
+    ] });
+    pdfTable(L,
+      [{ w: 171 }, { w: 85, align: "right" }, { w: 85, align: "right" }, { w: 85, align: "right" }, { w: 85, align: "right" }],
+      ["スタッフ", "オンコール手当", "休日出勤手当", "出動手当", "合計"], sumRows);
+    if (anyOverride) pdfPara(L, "※は手動修正した金額です。スタッフ別明細に自動計算の金額を併記しています。", { size: 8.5, spaceAfter: 2 });
+
+    L.y += 10;
+    pdfSubHeading(L, "スタッフ別明細", 60);
+    details.forEach(d => {
+      const hasDetail = d.holVisits.length || d.ocDates.length || d.night.length || d.c.total > 0;
+      // 名前の帯だけがページ下に残らないよう、明細の先頭まで入るか確かめる
+      L.ensure(hasDetail ? 104 : 58);
+      L.rect(PDF_MARGIN, L.y, PDF_CONTENT_W, 22, PDF_C.accent, null);
+      L.text(d.s.name + "（" + (PROF_LABEL[d.s.profession] || d.s.profession) + "）", PDF_MARGIN + 8, L.y + 15.5, 11, { bold: true, color: PDF_C.white });
+      L.text("合計 " + yen(d.c.total), PDF_MARGIN + PDF_CONTENT_W - 8, L.y + 15.5, 11, { bold: true, color: PDF_C.white, align: "right" });
+      L.y += 22;
+      if (!hasDetail) {
+        L.y += 5;
+        pdfPara(L, "対象となる手当はありません。", { indent: 8 });
+      } else {
+        // 休日出勤（土日祝の訪問）
+        subLabel("休日出勤（土日祝の訪問）", d.holVisits.length ? 46 : 16);
+        if (!d.holVisits.length) {
+          pdfPara(L, "休日出勤はありません。", { indent: 8 });
+          ovNote(d, "holiday", d.c.holiday, d.c.applied.holiday);
+        } else {
+          const rows = [];
+          let i = 0;
+          while (i < d.holVisits.length) {
+            const date = d.holVisits[i].date, dayVisits = [];
+            while (i < d.holVisits.length && d.holVisits[i].date === date) { dayVisits.push(d.holVisits[i]); i++; }
+            dayVisits.forEach(v => {
+              const notes = [];
+              if (S.holidays[v.date]) notes.push(S.holidays[v.date]);
+              if (v.kind === "emergency") notes.push("緊急訪問");
+              rows.push([fmtDateJP(v.date), fmtMin(v.startMin || 0) + "〜" + fmtMin(v.endMin || 0),
+                ((v.endMin || 0) - (v.startMin || 0)) + "分", notes.join("・")]);
+            });
+            if (dayVisits.length > 1) {
+              const dayMin = dayVisits.reduce((a, v) => a + ((v.endMin || 0) - (v.startMin || 0)), 0);
+              rows.push({ bg: PDF_C.subBg, cells: [{ str: "（日計）", align: "right", color: PDF_C.soft }, "", { str: dayMin + "分", bold: true }, ""] });
+            }
+          }
+          rows.push({ bg: PDF_C.headBg, cells: [
+            { str: "合計", bold: true }, "", { str: d.c.holMin + "分", bold: true },
+            { str: "休日出勤手当 " + yen(d.c.applied.holiday), bold: true, align: "right" }
+          ] });
+          pdfTable(L, [{ w: 130 }, { w: 110, align: "center" }, { w: 90, align: "right" }, { w: 181 }],
+            ["日付", "時間帯", "訪問時間", "備考"], rows);
+          if (d.c.holMin % 30) pdfPara(L, "合計" + d.c.holMin + "分のうち30分未満の" + (d.c.holMin % 30) + "分は切り捨てて計算しています。", { size: 8.5, indent: 8 });
+          ovNote(d, "holiday", d.c.holiday, d.c.applied.holiday);
+        }
+        // オンコール担当日（看護師のみ）
+        if (d.c.isNurse) {
+          subLabel("オンコール担当日", 30);
+          if (!d.ocDates.length) {
+            pdfPara(L, "オンコール担当日はありません。", { indent: 8 });
+            ovNote(d, "oncall", d.c.oncall, d.c.applied.oncall);
+          } else {
+            const wk = d.ocDates.filter(ds => !isOffDay(ds)), off = d.ocDates.filter(ds => isOffDay(ds));
+            const fmtDates = arr => arr.map(ds => { const dt = parseYmd(ds); return dt.getDate() + "日（" + WEEKDAYS[dt.getDay()] + "）"; }).join("、");
+            if (wk.length) pdfPara(L, "平日 " + wk.length + "日 × 3,000円 ＝ " + yen(wk.length * 3000) + "　：　" + fmtDates(wk), { size: 10, indent: 8, color: PDF_C.ink });
+            if (off.length) pdfPara(L, "休日 " + off.length + "日 × 6,000円 ＝ " + yen(off.length * 6000) + "　：　" + fmtDates(off), { size: 10, indent: 8, color: PDF_C.ink });
+            pdfPara(L, "オンコール手当小計　" + yen(d.c.applied.oncall), { size: 10, bold: true, align: "right", color: PDF_C.ink });
+            ovNote(d, "oncall", d.c.oncall, d.c.applied.oncall);
+          }
+          // 緊急出動（夜間訪問）
+          subLabel("緊急出動（夜間訪問）", d.night.length ? 46 : 16);
+          if (!d.night.length) {
+            pdfPara(L, "緊急出動はありません。", { indent: 8 });
+            ovNote(d, "dispatch", d.c.dispatch, d.c.applied.dispatch);
+          } else {
+            const rows = d.night.map(n => {
+              const dur = n.durationMin || 0;
+              return [fmtDateJP(n.date) + (n.startMin == null ? "" : " " + fmtMin(n.startMin) + "〜"),
+                dur + "分", yen(Math.ceil(dur / 30) * 3000)];
+            });
+            const totalDur = d.night.reduce((a, n) => a + (n.durationMin || 0), 0);
+            rows.push({ bg: PDF_C.headBg, cells: [
+              { str: "合計（" + d.night.length + "件）", bold: true },
+              { str: totalDur + "分", bold: true },
+              { str: yen(d.c.applied.dispatch), bold: true }
+            ] });
+            pdfTable(L, [{ w: 220 }, { w: 120, align: "right" }, { w: 171, align: "right" }],
+              ["日時", "出動時間", "出動手当"], rows);
+            ovNote(d, "dispatch", d.c.dispatch, d.c.applied.dispatch);
+          }
+        }
+      }
+      L.y += 12;
+    });
+
+    L.ensure(52);
+    L.y += 4;
+    L.rect(PDF_MARGIN, L.y, PDF_CONTENT_W, 44, PDF_C.headBg, PDF_C.accent);
+    L.text("全体の合計（" + details.length + "名分）", PDF_MARGIN + 10, L.y + 19, 12, { bold: true });
+    L.text(yen(totals.grand), PDF_MARGIN + PDF_CONTENT_W - 10, L.y + 19, 13, { bold: true, align: "right" });
+    L.text("オンコール手当 " + yen(totals.oncall) + "　／　休日出勤手当 " + yen(totals.holiday) + "　／　出動手当 " + yen(totals.dispatch),
+      PDF_MARGIN + 10, L.y + 36, 9.5, { color: PDF_C.soft });
+    L.y += 44;
+  }
+
+  /* ---- 2．オンコール担当者表（確定版・カレンダー形式） ---- */
+  L.newPage();
+  pdfHeading(L, "2．オンコール担当者表（" + monthLabel + "）");
+  const nd = daysInMonth(m);
+  const perPerson = {};
+  let unassigned = 0;
+  for (let day = 1; day <= nd; day++) {
+    const ds = m + "-" + pad2(day);
+    const assign = S.al.assigns[ds];
+    const sid = assign && assign.staffId ? assign.staffId : null;
+    if (sid) {
+      if (!perPerson[sid]) perPerson[sid] = { weekday: 0, off: 0 };
+      if (isOffDay(ds)) perPerson[sid].off++; else perPerson[sid].weekday++;
+    } else unassigned++;
+  }
+  pdfPara(L, "確定版の担当表です。色の付いた日は休日（土日祝）です。オンコール手当は平日3,000円・休日6,000円で、担当者別集計のとおりです。"
+    + (unassigned ? "未定の日が" + unassigned + "日あります。" : ""),
+    { spaceAfter: 6, color: unassigned ? PDF_C.danger : PDF_C.soft });
+  {
+    const firstDow = parseYmd(m + "-01").getDay();
+    const calRows = Math.ceil((firstDow + nd) / 7);
+    const cellW = PDF_CONTENT_W / 7, cellH = 62, headH = 18;
+    L.ensure(headH + calRows * cellH + 4);
+    WEEKDAYS.forEach((w, i) => {
+      const x = PDF_MARGIN + i * cellW;
+      L.rect(x, L.y, cellW, headH, PDF_C.headBg, PDF_C.line);
+      L.text(w, x + cellW / 2, L.y + 13, 9.5, { bold: true, align: "center", color: i === 0 ? PDF_C.sun : i === 6 ? PDF_C.sat : PDF_C.ink });
+    });
+    L.y += headH;
+    for (let r = 0; r < calRows; r++) {
+      const top = L.y;
+      for (let col = 0; col < 7; col++) {
+        const day = r * 7 + col - firstDow + 1;
+        const x = PDF_MARGIN + col * cellW;
+        if (day < 1 || day > nd) { L.rect(x, top, cellW, cellH, PDF_C.subBg, PDF_C.line); continue; }
+        const ds = m + "-" + pad2(day), off = isOffDay(ds), hol = S.holidays[ds];
+        const assign = S.al.assigns[ds];
+        const sid = assign && assign.staffId ? assign.staffId : null;
+        L.rect(x, top, cellW, cellH, off ? PDF_C.holidayBg : PDF_C.white, PDF_C.line);
+        L.text(String(day), x + 6, top + 16, 11, { bold: true, color: col === 0 ? PDF_C.sun : col === 6 ? PDF_C.sat : PDF_C.ink });
+        if (hol || off) L.text(hol || "休日", x + cellW - 5, top + 14, 7.5, { color: PDF_C.danger, align: "right" });
+        L.wrap(sid ? staffName(sid) : "未定", cellW - 8, 10.5, true).slice(0, 2).forEach((ln, li) => {
+          L.text(ln, x + cellW / 2, top + 40 + li * 14, 10.5, { bold: true, align: "center", color: sid ? PDF_C.ink : PDF_C.danger });
+        });
+      }
+      L.y += cellH;
+    }
+    L.y += 4;
+  }
+
+  L.y += 12;
+  pdfSubHeading(L, "担当者別集計", 50);
+  const nurseIds = details.filter(d => d.c.isNurse).map(d => d.s.id);
+  const extraIds = Object.keys(perPerson).filter(id => nurseIds.indexOf(id) < 0);
+  let sumW = 0, sumO = 0, sumAmt = 0;
+  const personRows = nurseIds.concat(extraIds).map(id => {
+    const p = perPerson[id] || { weekday: 0, off: 0 };
+    const amt = p.weekday * 3000 + p.off * 6000;
+    sumW += p.weekday; sumO += p.off; sumAmt += amt;
+    return [staffName(id), p.weekday + "日", p.off + "日", (p.weekday + p.off) + "日", yen(amt)];
+  });
+  personRows.push({ bg: PDF_C.headBg, cells: [
+    { str: "合計", bold: true }, { str: sumW + "日", bold: true }, { str: sumO + "日", bold: true },
+    { str: (sumW + sumO) + "日", bold: true }, { str: yen(sumAmt), bold: true }
+  ] });
+  pdfTable(L,
+    [{ w: 171 }, { w: 85, align: "right" }, { w: 85, align: "right" }, { w: 85, align: "right" }, { w: 85, align: "right" }],
+    ["担当者", "平日", "休日", "合計日数", "オンコール手当"], personRows);
+  if (extraIds.length) pdfPara(L, "手当明細の対象外の担当者が含まれるため、オンコール手当の合計は手当明細と一致しない場合があります。", { size: 8.5, spaceAfter: 2 });
+  if (details.some(d => ovApplies(d, "oncall"))) pdfPara(L, "オンコール手当を手動修正しているスタッフがいます。その場合は手当明細の金額が優先されます。", { size: 8.5, spaceAfter: 2 });
+
+  /* ---- ヘッダー・フッター（全ページ） ---- */
+  const totalPages = L.pages.length;
+  L.pages.forEach((ops, i) => {
+    const head = [
+      { t: "text", str: "訪問看護ステーション ピースフル", x: PDF_MARGIN, y: 40, size: 10, bold: true, color: PDF_C.ink, align: "left" },
+      { t: "text", str: "本社送付用／" + monthLabel + "分", x: PDF_MARGIN + PDF_CONTENT_W, y: 40, size: 9.5, bold: false, color: PDF_C.soft, align: "right" },
+      { t: "line", x1: PDF_MARGIN, y1: 48, x2: PDF_MARGIN + PDF_CONTENT_W, y2: 48, color: PDF_C.accent, width: 1.4 }
+    ];
+    if (i === 0) {
+      head.push({ t: "text", str: "本社送付用　手当明細・オンコール担当者表", x: PDF_MARGIN, y: 88, size: 17, bold: true, color: PDF_C.ink, align: "left" });
+      head.push({ t: "text", str: "対象年月：" + monthLabel + "　／　作成日：" + fmtDateJPFull(todayStr()), x: PDF_MARGIN, y: 110, size: 10, bold: false, color: PDF_C.soft, align: "left" });
+    }
+    ops.unshift.apply(ops, head);
+    ops.push({ t: "line", x1: PDF_MARGIN, y1: PDF_PAGE_H - 36, x2: PDF_MARGIN + PDF_CONTENT_W, y2: PDF_PAGE_H - 36, color: PDF_C.line, width: 0.7 });
+    ops.push({ t: "text", str: "訪問看護ステーション ピースフル　" + monthLabel + "分", x: PDF_MARGIN, y: PDF_PAGE_H - 22, size: 8.5, bold: false, color: PDF_C.soft, align: "left" });
+    ops.push({ t: "text", str: (i + 1) + " / " + totalPages + " ページ", x: PDF_MARGIN + PDF_CONTENT_W, y: PDF_PAGE_H - 22, size: 8.5, bold: false, color: PDF_C.soft, align: "right" });
+  });
+  return {
+    pages: L.pages,
+    title: "本社送付用 手当明細・オンコール担当者表（" + monthLabel + "）",
+    filename: "本社送付用_手当明細・オンコール担当者表_" + m + ".pdf"
+  };
+}
+
+/* 描画命令を Canvas に描いて JPEG バイト列にする */
+function renderPdfPageJpeg(ops) {
+  const scale = 2.5; // 約180dpi。文字が読める解像度で、iPhoneでも無理のない大きさ
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(PDF_PAGE_W * scale);
+  canvas.height = Math.round(PDF_PAGE_H * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(canvas.width / PDF_PAGE_W, 0, 0, canvas.height / PDF_PAGE_H, 0, 0);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, PDF_PAGE_W, PDF_PAGE_H);
+  ctx.textBaseline = "alphabetic";
+  ops.forEach(op => {
+    if (op.t === "rect") {
+      if (op.fill) { ctx.fillStyle = op.fill; ctx.fillRect(op.x, op.y, op.w, op.h); }
+      if (op.stroke) { ctx.strokeStyle = op.stroke; ctx.lineWidth = 0.7; ctx.strokeRect(op.x, op.y, op.w, op.h); }
+    } else if (op.t === "line") {
+      ctx.strokeStyle = op.color; ctx.lineWidth = op.width;
+      ctx.beginPath(); ctx.moveTo(op.x1, op.y1); ctx.lineTo(op.x2, op.y2); ctx.stroke();
+    } else if (op.t === "text") {
+      ctx.font = pdfFont(op.size, op.bold);
+      ctx.fillStyle = op.color;
+      ctx.textAlign = op.align;
+      ctx.fillText(op.str, op.x, op.y);
+    }
+  });
+  const url = canvas.toDataURL("image/jpeg", 0.92);
+  const bin = atob(url.split(",")[1]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { bytes: bytes, width: canvas.width, height: canvas.height };
+}
+/* JPEG画像を1ページずつ埋め込んだPDFを組み立てる */
+function assemblePdf(images, title) {
+  const chunks = [], offsets = {};
+  let length = 0;
+  const push = b => { chunks.push(b); length += b.length; };
+  const pushStr = s => {
+    const b = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xff;
+    push(b);
+  };
+  const obj = (num, fn) => { offsets[num] = length; pushStr(num + " 0 obj\n"); fn(); pushStr("\nendobj\n"); };
+  const pageObj = i => 4 + i * 3, contentObj = i => 5 + i * 3, imageObj = i => 6 + i * 3;
+  const count = 4 + images.length * 3;
+  pushStr("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n");
+  obj(1, () => pushStr("<< /Type /Catalog /Pages 2 0 R >>"));
+  obj(2, () => pushStr("<< /Type /Pages /Kids [" + images.map((_, i) => pageObj(i) + " 0 R").join(" ") + "] /Count " + images.length + " >>"));
+  const now = new Date();
+  const dateStr = "D:" + now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate())
+    + pad2(now.getHours()) + pad2(now.getMinutes()) + pad2(now.getSeconds());
+  let titleHex = "FEFF";
+  for (let i = 0; i < title.length; i++) titleHex += ("000" + title.charCodeAt(i).toString(16)).slice(-4).toUpperCase();
+  obj(3, () => pushStr("<< /Title <" + titleHex + "> /Producer (Peaceful Home schedule board) /CreationDate (" + dateStr + ") >>"));
+  images.forEach((img, i) => {
+    obj(pageObj(i), () => pushStr("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + PDF_PAGE_W + " " + PDF_PAGE_H
+      + "] /Resources << /XObject << /Im0 " + imageObj(i) + " 0 R >> >> /Contents " + contentObj(i) + " 0 R >>"));
+    const content = "q\n" + PDF_PAGE_W + " 0 0 " + PDF_PAGE_H + " 0 0 cm\n/Im0 Do\nQ\n";
+    obj(contentObj(i), () => pushStr("<< /Length " + content.length + " >>\nstream\n" + content + "endstream"));
+    obj(imageObj(i), () => {
+      pushStr("<< /Type /XObject /Subtype /Image /Width " + img.width + " /Height " + img.height
+        + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + img.bytes.length + " >>\nstream\n");
+      push(img.bytes);
+      pushStr("\nendstream");
+    });
+  });
+  const xrefPos = length;
+  let xref = "xref\n0 " + count + "\n0000000000 65535 f \n";
+  for (let n = 1; n < count; n++) xref += ("000000000" + offsets[n]).slice(-10) + " 00000 n \n";
+  pushStr(xref);
+  pushStr("trailer\n<< /Size " + count + " /Root 1 0 R /Info 3 0 R >>\nstartxref\n" + xrefPos + "\n%%EOF\n");
+  return new Blob(chunks, { type: "application/pdf" });
+}
+let alPdfBusy = false;
+function downloadAllowancePdf() {
+  if (alPdfBusy) return;
+  alPdfBusy = true;
+  const btn = $("#alPdf");
+  const label = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "PDFを作成中…"; }
+  // ボタンの表示を先に更新してから重い処理に入る
+  setTimeout(() => {
+    try {
+      const measurer = (() => {
+        const ctx = document.createElement("canvas").getContext("2d");
+        return (str, font) => { ctx.font = font; return ctx.measureText(str).width; };
+      })();
+      const built = buildAllowancePdfPages(measurer);
+      const blob = assemblePdf(built.pages.map(renderPdfPageJpeg), built.title);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = built.filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      toast("本社送付用PDFを作成しました（ダウンロードを確認してください）");
+    } catch (e) {
+      toast("PDFを作成できませんでした：" + errText(e));
+    } finally {
+      alPdfBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+    }
+  }, 30);
+}
+/* ===== 本社送付用PDF ここまで ===== */
+
 /* ============================================================
    勤怠（打刻・月次集計）
    保存先は attendance コレクション。ドキュメントIDは「日付_職員ID」で
    1日1件に固定する。スタッフは自分の打刻のみ読み書き、管理者は全員分
    （Security Rulesでも同じ範囲。居宅には開放しない）。
-   労働時間は、拘束時間（退勤−出勤）が6時間以下の日はそのまま、
-   6時間を超える日だけ休憩60分を引く。
-   残業は、その労働時間が所定労働時間（勤務形態の拘束時間が6時間以下なら
-   そのまま、6時間超なら60分を引いたもの）を超えた分。
+   労働時間は雇用契約書どおり（実働6時間超で45分以上、実働8時間超で
+   1時間以上の休憩）、拘束時間（退勤−出勤）から引く休憩を
+   拘束6時間以下は引かず、6時間超〜8時間45分以下は45分、
+   8時間45分超は60分とする。
+   残業は、その労働時間が所定労働時間（勤務形態の拘束時間にも
+   同じ休憩ルールを当てたもの）を超えた分。
    月次集計・月45時間超の警告・本社送付用CSVも同じ計算を使う。
    有給・半休は staffDayStatus、月末手当は calcAllowance を使う。
    有給の付与日数は職員名簿（staff.paidLeaveGrantDays / paidLeaveGrantDate）に
@@ -2831,11 +3338,22 @@ function attErrText(e) {
   }
   return errText(e);
 }
-const ATT_BREAK_MIN = 60; // 休憩（分）。拘束6時間超のときだけ引く
+/* 休憩（分）は雇用契約書どおり：実働6時間超で45分以上、実働8時間超で1時間以上。
+   拘束時間から引く休憩は、拘束6時間以下は引かず、
+   6時間超〜8時間45分以下は45分、8時間45分超は60分。 */
+const ATT_BREAK_MID_MIN = 45; // 拘束6時間超〜8時間45分以下で引く休憩
+const ATT_BREAK_LONG_MIN = 60; // 拘束8時間45分超で引く休憩
 const ATT_BREAK_THRESHOLD_MIN = 360; // 拘束6時間以下は休憩を引かない
+const ATT_BREAK_LONG_THRESHOLD_MIN = 525; // 拘束8時間45分（これを超えたら60分引く）
+function attBreakMin(spanMin) {
+  const span = Math.max(0, spanMin);
+  if (span > ATT_BREAK_LONG_THRESHOLD_MIN) return ATT_BREAK_LONG_MIN;
+  if (span > ATT_BREAK_THRESHOLD_MIN) return ATT_BREAK_MID_MIN;
+  return 0;
+}
 function attNetMin(spanMin) {
   const span = Math.max(0, spanMin);
-  return span > ATT_BREAK_THRESHOLD_MIN ? span - ATT_BREAK_MIN : span;
+  return span - attBreakMin(span);
 }
 function attWorkMin(r) {
   if (!r || r.clockInMin == null || r.clockOutMin == null) return null;
@@ -2953,7 +3471,7 @@ function renderAttendance() {
       + '<button type="button" class="btn small" id="attCsv">月次集計CSV（本社送付用）</button>' : "")
     + "</div>";
   if (S.att.error) html += '<div class="msg-warn" style="margin:0 0 .8rem;">' + esc(S.att.error) + "</div>";
-  html += '<p class="note no-print" style="margin:0 0 .8rem;">労働時間・残業時間は、休憩60分を引いて計算しています（拘束6時間以下の日は引きません）。</p>';
+  html += '<p class="note no-print" style="margin:0 0 .8rem;">休憩は契約書どおり、拘束6時間以下は引かず、8時間45分までは45分、それを超えたら60分引いて、労働時間・残業時間を計算しています。</p>';
   // --- 今日の打刻 ---
   html += '<div class="card no-print"><h2>今日の打刻（' + fmtDateJP(today) + "）</h2>";
   if (!myId) {
@@ -3022,7 +3540,7 @@ function renderAttendance() {
         + '<td class="num att-amt">' + (s.profession === "admin" ? "―" : Math.round(calcAllowance(s.id, S.att).total).toLocaleString("ja-JP")) + "</td></tr>";
     });
     html += "</table></div>"
-      + '<p class="note" style="margin-top:.6rem;">労働・残業の時間は「時:分」で表示しています（例：160:00は160時間）。労働時間・残業時間は、休憩60分を引いて計算しています（拘束6時間以下の日は引きません）。労働時間は、拘束時間（退勤−出勤）が6時間以下の日はそのまま、6時間を超える日は60分を引いたもので、残業時間は、その労働時間が所定労働時間（勤務形態の拘束時間が6時間以下ならそのまま、6時間超なら60分を引いたもの）を超えた分の合計です。月45時間を超えた人は赤く表示します（36協定の目安）。出勤・退勤のどちらかが未打刻の日は労働時間・残業時間に含みません。有給残は、付与日以降に取得した分（半休は0.5日）を付与日数から引いたものです。月末手当は手当チェックと同じ計算です（事務は対象外）。本社送付用には上の「月次集計CSV」をダウンロードしてください。印刷・PDFはブラウザの印刷を使うと、この月次集計の表だけが出ます。</p></div>';
+      + '<p class="note" style="margin-top:.6rem;">労働・残業の時間は「時:分」で表示しています（例：160:00は160時間）。休憩は契約書どおり、拘束6時間以下は引かず、8時間45分までは45分、それを超えたら60分引いて計算しています。労働時間は、拘束時間（退勤−出勤）からその休憩を引いたもので（例：9時〜18時は8時間、9時〜17時は7時間15分、9時〜15時は6時間、9時〜13時は4時間）、残業時間は、その労働時間が所定労働時間（勤務形態の拘束時間にも同じ休憩ルールを当てたもの）を超えた分の合計です。月45時間を超えた人は赤く表示します（36協定の目安）。出勤・退勤のどちらかが未打刻の日は労働時間・残業時間に含みません。有給残は、付与日以降に取得した分（半休は0.5日）を付与日数から引いたものです。月末手当は手当チェックと同じ計算です（事務は対象外）。本社送付用には上の「月次集計CSV」をダウンロードしてください。印刷・PDFはブラウザの印刷を使うと、この月次集計の表だけが出ます。</p></div>';
     // 全員の打刻一覧（修正用）
     const filterStaff = S.att.filterStaff;
     const list = S.att.month.filter(r => !filterStaff || r.staffId === filterStaff)
