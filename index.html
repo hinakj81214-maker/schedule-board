@@ -2761,8 +2761,10 @@ function downloadAllowanceCsv() {
    保存先は attendance コレクション。ドキュメントIDは「日付_職員ID」で
    1日1件に固定する。スタッフは自分の打刻のみ読み書き、管理者は全員分
    （Security Rulesでも同じ範囲。居宅には開放しない）。
-   労働時間は退勤−出勤（休憩は引かない）。残業は勤務形態の終了時刻を
-   超えた分。有給・半休は staffDayStatus、月末手当は calcAllowance を使う。
+   労働時間は退勤−出勤−60分（休憩60分を自動で引く。拘束60分未満は0分）。
+   残業は、休憩を引いた労働時間が所定労働時間（勤務形態の勤務時間−60分）を
+   超えた分。月次集計・月45時間超の警告・本社送付用CSVも同じ計算を使う。
+   有給・半休は staffDayStatus、月末手当は calcAllowance を使う。
    有給の付与日数は職員名簿（staff.paidLeaveGrantDays / paidLeaveGrantDate）に
    管理者が登録し、付与日以降の取得分（半休は0.5日）を引いて残りを出す。
    ============================================================ */
@@ -2775,13 +2777,16 @@ function attErrText(e) {
   }
   return errText(e);
 }
+const ATT_BREAK_MIN = 60; // 休憩（分）。労働時間・残業の両方から自動で引く
 function attWorkMin(r) {
   if (!r || r.clockInMin == null || r.clockOutMin == null) return null;
-  return Math.max(0, r.clockOutMin - r.clockInMin);
+  return Math.max(0, r.clockOutMin - r.clockInMin - ATT_BREAK_MIN);
 }
 function attOvertimeMin(r, s) {
-  if (!r || r.clockOutMin == null) return 0;
-  return Math.max(0, r.clockOutMin - workEndMin(s));
+  const work = attWorkMin(r);
+  if (work == null) return 0;
+  const scheduled = Math.max(0, workEndMin(s) - workStartMin(s) - ATT_BREAK_MIN);
+  return Math.max(0, work - scheduled);
 }
 function fmtHoursMin(min) {
   if (min == null) return "―";
@@ -2883,6 +2888,7 @@ function renderAttendance() {
       + '<button type="button" class="btn small" id="attCsv">月次集計CSV（本社送付用）</button>' : "")
     + "</div>";
   if (S.att.error) html += '<div class="msg-warn" style="margin:0 0 .8rem;">' + esc(S.att.error) + "</div>";
+  html += '<p class="note no-print" style="margin:0 0 .8rem;">労働時間・残業時間は、休憩60分を引いて計算しています（労働時間＝退勤−出勤−60分）。</p>';
   // --- 今日の打刻 ---
   html += '<div class="card no-print"><h2>今日の打刻（' + fmtDateJP(today) + "）</h2>";
   if (!myId) {
@@ -2950,7 +2956,7 @@ function renderAttendance() {
         + '<td class="num">' + (s.profession === "admin" ? "―" : yen(calcAllowance(s.id, S.att).total)) + "</td></tr>";
     });
     html += "</table></div>"
-      + '<p class="note" style="margin-top:.6rem;">残業時間は、勤務形態の終了時刻を超えた分の合計です。月45時間を超えた人は赤く表示します（36協定の目安）。労働時間は退勤−出勤で、休憩時間は引いていません。退勤が未打刻の日は労働時間に含みません。有給残は、付与日以降に取得した分（半休は0.5日）を付与日数から引いたものです。月末手当は手当チェックと同じ計算です（事務は対象外）。本社送付用には上の「月次集計CSV」をダウンロードしてください。印刷・PDFはブラウザの印刷を使うと、この月次集計の表だけが出ます。</p></div>';
+      + '<p class="note" style="margin-top:.6rem;">労働時間・残業時間は、休憩60分を引いて計算しています。労働時間は退勤−出勤−60分（拘束時間が60分未満の日は0分）で、残業時間は、その労働時間が所定労働時間（勤務形態の勤務時間−60分）を超えた分の合計です。月45時間を超えた人は赤く表示します（36協定の目安）。出勤・退勤のどちらかが未打刻の日は労働時間・残業時間に含みません。有給残は、付与日以降に取得した分（半休は0.5日）を付与日数から引いたものです。月末手当は手当チェックと同じ計算です（事務は対象外）。本社送付用には上の「月次集計CSV」をダウンロードしてください。印刷・PDFはブラウザの印刷を使うと、この月次集計の表だけが出ます。</p></div>';
     // 全員の打刻一覧（修正用）
     const filterStaff = S.att.filterStaff;
     const list = S.att.month.filter(r => !filterStaff || r.staffId === filterStaff)
