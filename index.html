@@ -344,6 +344,19 @@
       .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
       .seg button { border: none; background: var(--surface); padding: .4rem .8rem; font-weight: 600; min-height: 2.5rem; color: var(--ink-soft); }
       .seg button.active { background: var(--accent); color: var(--accent-ink); }
+      /* ---------- 研修記録 ---------- */
+      a.btn { text-decoration: none; }
+      .badge.ng { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+      .train-part { min-height: 2.9rem; padding: .4rem .8rem; font-size: .95rem; }
+      .train-part .prof { font-size: .7rem; opacity: .75; margin-left: .3rem; }
+      .train-part.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .train-check-row { padding: .65rem 0; border-bottom: 1px solid var(--line); }
+      .train-check-row:last-child { border-bottom: none; padding-bottom: 0; }
+      .train-check-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+      .train-check-head .ttl { font-weight: 700; }
+      .train-bar { height: .5rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: .4rem; }
+      .train-bar-fill { height: 100%; background: var(--accent); }
+      .train-absent { color: var(--warn); font-weight: 600; }
       @media print {
         .app-head, .tabbar, .no-print { display: none !important; }
         body { background: #fff; }
@@ -387,7 +400,7 @@
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
             <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
-          <p class="note" style="margin-bottom:.6rem;">「入院中」タブと、居宅向け「状況共有」タブ・居宅用アカウント（権限 <code>kyotaku</code>）を使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。居宅用アカウントは管理タブ「アカウントを作る」で権限「居宅（閲覧のみ）」を選んで作成します（状況共有タブの閲覧だけができ、入力・編集はできません）。「勤怠」タブ（打刻）も同じく、最新のルール全文への貼り替えが必要です。貼り替えるまでは打刻の保存・表示ができません（スタッフは自分の打刻だけ、管理者は全員分を読み書きできます）。</p>
+          <p class="note" style="margin-bottom:.6rem;">「入院中」タブと、居宅向け「状況共有」タブ・居宅用アカウント（権限 <code>kyotaku</code>）を使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。居宅用アカウントは管理タブ「アカウントを作る」で権限「居宅（閲覧のみ）」を選んで作成します（状況共有タブの閲覧だけができ、入力・編集はできません）。「勤怠」タブ（打刻）も同じく、最新のルール全文への貼り替えが必要です。貼り替えるまでは打刻の保存・表示ができません（スタッフは自分の打刻だけ、管理者は全員分を読み書きできます）。「研修記録」タブも同じく、最新のルール全文への貼り替えが必要です。貼り替えるまでは研修記録の保存・表示ができません（スタッフは閲覧のみ、管理者は入力・編集できます。居宅用アカウントでは見られません）。</p>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
         </div>
@@ -418,6 +431,7 @@
       <main id="mainArea">
         <section class="tab" id="tab-board"></section>
         <section class="tab" id="tab-attendance"></section>
+        <section class="tab" id="tab-training"></section>
         <section class="tab" id="tab-oncall"></section>
         <section class="tab" id="tab-care"></section>
         <section class="tab" id="tab-cap"></section>
@@ -513,6 +527,8 @@ const SECURITY_RULES = [
 "      allow create: if isManager() || creatingAs(request.resource.data.staffId);",
 "      allow update, delete: if isManager() || isMine(resource.data.staffId);",
 "    }",
+"    // 研修記録：スタッフは閲覧のみ、管理者は読み書き可。居宅には開放しない",
+"    match /trainings/{id} { allow read: if isInternal(); allow write: if isManager(); }",
 "    match /todos/{todoId} { allow read, write: if isManager(); }",
 "    match /holidays/{date} { allow read: if isInternal(); allow write: if isManager(); }",
 "    match /monthlyRecords/{id} { allow read, write: if isManager(); }",
@@ -614,6 +630,8 @@ const S = {
   al: { visits: [], assigns: {}, night: [], overrides: {} },
   attMonth: monthOf(todayStr()),
   att: { own: [], month: [], statuses: [], visits: [], assigns: {}, night: [], overrides: {}, error: "", filterStaff: "" },
+  trainingYear: new Date().getFullYear(),
+  training: { list: [], error: "", loaded: false },
   todos: [],
   users: [],
   unsubs: []
@@ -727,6 +745,8 @@ function showLogin() {
   S.hospital = []; S.hospitalError = ""; S.hospitalLoaded = false; S.hospitalUnsub = null;
   S.share = { special: [], care: [], visits: [], loaded: {}, errors: {} };
   S.att = { own: [], month: [], statuses: [], visits: [], assigns: {}, night: [], overrides: {}, error: "", filterStaff: "" };
+  S.training = { list: [], error: "", loaded: false };
+  S.trainingYear = new Date().getFullYear();
   profileLoadPromise = null; profileLoadUid = null; appEnteredUid = null;
   setLoginStatus("");
   const btn = $("#loginBtn");
@@ -817,6 +837,7 @@ function enterApp() {
 const TABS = [
   { id: "board", label: "1日ボード" },
   { id: "attendance", label: "勤怠" },
+  { id: "training", label: "研修記録" },
   { id: "oncall", label: "オンコール予定表" },
   { id: "care", label: "新規" },
   { id: "cap", label: "上限管理" },
@@ -852,13 +873,13 @@ function switchTab(tab) {
 }
 function tsub(tab, unsub) { (tabSubs[tab] = tabSubs[tab] || []).push(unsub); }
 function initTab(tab) {
-  ({ board: initBoard, attendance: initAttendance, oncall: initOncall, care: initCare, cap: initCap, special: initSpecial,
+  ({ board: initBoard, attendance: initAttendance, training: initTraining, oncall: initOncall, care: initCare, cap: initCap, special: initSpecial,
      hospital: initHospital, share: initShare,
      tomorrow: initTomorrow, avail: initAvail, ops: initOps, allowance: initAllowance,
      todo: initTodo, admin: initAdmin })[tab]();
 }
 function renderActive() {
-  ({ board: renderBoard, attendance: renderAttendance, oncall: renderOncall, care: renderCare, cap: renderCap, special: renderSpecial,
+  ({ board: renderBoard, attendance: renderAttendance, training: renderTraining, oncall: renderOncall, care: renderCare, cap: renderCap, special: renderSpecial,
      hospital: renderHospital, share: renderShare,
      tomorrow: renderTomorrow, avail: renderAvail, ops: renderOps, allowance: renderAllowance,
      todo: renderTodo, admin: renderAdmin })[S.tab]();
@@ -3101,6 +3122,355 @@ function downloadAttendanceCsv() {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   a.download = "勤怠月次集計_" + m + ".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ============================================================
+   研修記録（法定研修）
+   保存先は trainings コレクション。入力・編集・削除は管理者のみ、
+   スタッフは閲覧のみ、居宅には開放しない（Security Rulesでも同じ範囲）。
+   資料はファイル添付ではなく、Google Driveなどに置いた資料への
+   リンク（URL）を貼る形。参加者は職員名簿のIDで保存し、あわせて
+   氏名の控え（participantNames）も残す（名簿から外れた後も記録が読める）。
+   参加率の分母は全職員（育休中を除く。1日ボード・勤怠と同じ顔ぶれ）。
+   年間チェック表の参加率は、その年に1回以上参加した人の割合。
+   ============================================================ */
+const TRAINING_THEMES = [
+  { k: "abuse", label: "虐待防止" },
+  { k: "restraint", label: "身体拘束適正化" },
+  { k: "infection", label: "感染症対策" },
+  { k: "bcp", label: "BCP訓練" },
+  { k: "harassment", label: "ハラスメント防止" },
+  { k: "dementia", label: "認知症ケア" },
+  { k: "safety", label: "医療安全" },
+  { k: "privacy", label: "個人情報保護" },
+  { k: "other", label: "その他" }
+];
+function trainingThemeLabel(t) {
+  const hit = TRAINING_THEMES.find(x => x.k === (t && t.themeKey));
+  const base = hit ? hit.label : ((t && t.themeLabel) || "その他");
+  if (t && t.themeKey === "other" && t.themeOther) return "その他：" + t.themeOther;
+  return base;
+}
+function trainingErrText(e) {
+  if (e && e.code === "permission-denied") {
+    return "研修記録を保存・表示できませんでした。FirebaseのSecurity Rulesに trainings のルールがまだ追加されていない可能性があります。"
+      + "ログイン画面の「はじめての設定」にあるルール全文をコピーし、Firebaseコンソールの Firestore Database →「ルール」に貼り替えて「公開」してから、もう一度試してください。"
+      + "（入力・編集は管理者だけができます）";
+  }
+  return errText(e);
+}
+function trainingRoster() { return boardStaffRows(); } // 全職員（育休中を除く）
+function trainingParticipantIds(t) { return (t && Array.isArray(t.participantIds)) ? t.participantIds : []; }
+function trainingParticipantNames(t) {
+  if (t && Array.isArray(t.participantNames) && t.participantNames.length) return t.participantNames;
+  return trainingParticipantIds(t).map(id => staffName(id));
+}
+/* 1件分の参加人数・参加率・未参加者（今の名簿と突き合わせる） */
+function trainingStats(t) {
+  const roster = trainingRoster();
+  const ids = {};
+  trainingParticipantIds(t).forEach(id => { ids[id] = 1; });
+  const attended = roster.filter(s => ids[s.id]);
+  const absent = roster.filter(s => !ids[s.id]);
+  const total = roster.length;
+  const rate = total ? Math.round(attended.length / total * 100) : 0;
+  return { roster: roster, attended: attended, absent: absent, count: attended.length, total: total, rate: rate };
+}
+function trainingMaterialUrl(t) {
+  const u = String((t && t.materialUrl) || "").trim();
+  return /^https?:\/\//i.test(u) ? u : "";
+}
+function initTraining() {
+  if (tabSubs.training) { tabSubs.training.forEach(u => { try { u(); } catch (e) {} }); tabSubs.training = []; }
+  S.training.error = "";
+  tsub("training", db.collection("trainings").onSnapshot(snap => {
+    S.training.list = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+      .sort((a, b) => {
+        const da = a.date || "", dbd = b.date || "";
+        if (da !== dbd) return da < dbd ? 1 : -1; // 日付の新しい順
+        return String(b.createdAt || "") < String(a.createdAt || "") ? -1 : 1;
+      });
+    S.training.error = "";
+    S.training.loaded = true;
+    if (S.tab === "training") renderTraining();
+  }, e => {
+    // ルール未更新でも他のタブは使えるように、ここではトーストを出さず研修記録タブに表示する
+    S.training.error = trainingErrText(e);
+    S.training.loaded = false;
+    if (S.tab === "training") renderTraining();
+  }));
+  renderTraining();
+}
+function renderTraining() {
+  const el = $("#tab-training"); if (!el || S.tab !== "training") return;
+  const year = S.trainingYear, thisYear = new Date().getFullYear();
+  let html = '<div class="toolbar"><span class="date-title">研修記録</span><span class="spacer"></span>'
+    + '<button type="button" class="btn small" id="trCsv">研修記録CSV</button>'
+    + (isManager() ? '<button type="button" class="btn primary small" id="trAdd">＋ 記録を追加</button>' : "")
+    + "</div>"
+    + '<p class="note" style="margin-bottom:.8rem;">法定研修の実施記録です。資料はGoogle Driveなどに置いて、リンクを貼ってください（ファイル添付はありません）。参加率は全職員（育休中を除く）に対する割合です。'
+    + (isManager() ? "" : "入力・編集は管理者だけができます。") + "</p>";
+  if (S.training.error) {
+    html += '<div class="card"><div class="msg-error" style="margin-top:0;">' + esc(S.training.error) + "</div>"
+      + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="trRetry">もう一度読み込む</button></div></div>';
+    el.innerHTML = html;
+    const retry = $("#trRetry"); if (retry) retry.onclick = () => initTraining();
+    const csvBtn0 = $("#trCsv"); if (csvBtn0) csvBtn0.disabled = true;
+    return;
+  }
+  if (!S.training.loaded) {
+    html += '<div class="card"><p class="note">読み込み中…</p></div>';
+    el.innerHTML = html;
+    return;
+  }
+  // --- 年間チェック表 ---
+  const roster = trainingRoster();
+  html += '<div class="card"><div class="toolbar" style="margin-bottom:.2rem;">'
+    + '<h2 style="margin:0;">年間チェック表</h2><span class="spacer"></span>'
+    + '<button type="button" class="btn small" id="trYearPrev">← 前年</button>'
+    + '<span class="date-title" style="font-size:1rem;">' + year + "年</span>"
+    + '<button type="button" class="btn small" id="trYearNext"' + (year >= thisYear ? " disabled" : "") + ">翌年 →</button>"
+    + "</div>"
+    + '<p class="note">参加率は、' + year + "年に1回以上参加した人の割合です（全職員" + roster.length + "人・育休中を除く）。「その他」の研修はこの表の対象外です。</p>";
+  TRAINING_THEMES.filter(th => th.k !== "other").forEach(th => {
+    const recs = S.training.list.filter(t => t.themeKey === th.k && String(t.date || "").slice(0, 4) === String(year));
+    const done = recs.length > 0;
+    const lastDate = done ? recs.map(t => t.date).sort().slice(-1)[0] : "";
+    const ids = {};
+    recs.forEach(t => trainingParticipantIds(t).forEach(id => { ids[id] = 1; }));
+    const attended = roster.filter(s => ids[s.id]);
+    const absent = roster.filter(s => !ids[s.id]);
+    const rate = roster.length ? Math.round(attended.length / roster.length * 100) : 0;
+    html += '<div class="train-check-row"><div class="train-check-head"><span class="ttl">' + esc(th.label) + "</span>"
+      + (done ? '<span class="badge ok">実施済</span>' : '<span class="badge ng">未実施</span>')
+      + '<span class="note">' + (done
+          ? recs.length + "回実施／最終実施日 " + fmtDateJPFull(lastDate) + "／参加率 " + attended.length + "/" + roster.length + "人（" + rate + "%）"
+          : year + "年はまだ実施していません")
+      + "</span></div>"
+      + '<div class="train-bar"><div class="train-bar-fill" style="width:' + rate + '%;"></div></div>'
+      + (done
+          ? (absent.length
+              ? '<p class="meta train-absent" style="margin-top:.35rem;">未受講：' + esc(absent.map(s => s.name).join("、")) + "</p>"
+              : '<p class="meta" style="margin-top:.35rem;">全員受講済みです。</p>')
+          : "")
+      + "</div>";
+  });
+  html += "</div>";
+  // --- 記録一覧（新しい順） ---
+  html += '<div class="toolbar" style="margin-bottom:.5rem;"><span class="date-title" style="font-size:1.05rem;">記録一覧</span>'
+    + '<span class="note">新しい順・全' + S.training.list.length + "件</span></div>";
+  if (S.training.list.length === 0) {
+    html += '<div class="card"><p class="note">研修記録はまだありません。'
+      + (isManager() ? "「＋ 記録を追加」から、実施した研修を記録してください。" : "") + "</p></div>";
+  }
+  S.training.list.forEach(t => {
+    const st = trainingStats(t);
+    const url = trainingMaterialUrl(t);
+    html += '<div class="item"><span class="ttl">' + esc(trainingThemeLabel(t)) + "</span> "
+      + '<span class="badge ' + (st.rate >= 100 ? "ok" : "wait") + '">参加 ' + st.count + "/" + st.total + "人（" + st.rate + "%）</span>"
+      + '<p class="meta">' + (t.date ? fmtDateJPFull(t.date) : "日付未入力")
+      + (t.lecturer ? "／講師：" + esc(t.lecturer) : "") + "</p>"
+      + '<p class="meta" style="margin-top:.25rem;">参加者：'
+      + (trainingParticipantNames(t).length ? esc(trainingParticipantNames(t).join("、")) : "なし") + "</p>"
+      + (st.absent.length
+          ? '<p class="meta train-absent" style="margin-top:.25rem;">未参加：' + esc(st.absent.map(s => s.name).join("、")) + "</p>"
+          : '<p class="meta" style="margin-top:.25rem;">未参加者はいません（全員参加）。</p>')
+      + (t.memo ? '<p class="meta" style="white-space:pre-wrap;margin-top:.25rem;">' + esc(t.memo) + "</p>" : "")
+      + '<div class="row-btns" style="margin-top:.55rem;display:flex;gap:.5rem;flex-wrap:wrap;">'
+      + (url ? '<a class="btn small" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">資料を開く</a>' : "")
+      + (isManager()
+          ? '<button type="button" class="btn small" data-tr-edit="' + t.id + '">編集</button>'
+            + '<button type="button" class="btn small danger" data-tr-del="' + t.id + '">削除</button>'
+          : "")
+      + "</div></div>";
+  });
+  el.innerHTML = html;
+  const add = $("#trAdd"); if (add) add.onclick = () => openTrainingForm(null);
+  const csvBtn = $("#trCsv"); if (csvBtn) csvBtn.onclick = downloadTrainingCsv;
+  const prev = $("#trYearPrev"); if (prev) prev.onclick = () => { S.trainingYear = year - 1; renderTraining(); };
+  const next = $("#trYearNext"); if (next) next.onclick = () => { if (year < thisYear) { S.trainingYear = year + 1; renderTraining(); } };
+  $$("[data-tr-edit]", el).forEach(b => b.addEventListener("click", () =>
+    openTrainingForm(S.training.list.find(x => x.id === b.dataset.trEdit) || null)));
+  $$("[data-tr-del]", el).forEach(b => b.addEventListener("click", () => {
+    const t = S.training.list.find(x => x.id === b.dataset.trDel);
+    if (t) openTrainingDeleteConfirm(t);
+  }));
+}
+function openTrainingForm(rec) {
+  if (!isManager()) return;
+  const isNew = !rec || !rec.id;
+  const roster = trainingRoster();
+  let selDate = (rec && rec.date) || todayStr();
+  let viewMonth = monthOf(selDate);
+  let selTheme = (rec && rec.themeKey) || "";
+  const selParts = {};
+  trainingParticipantIds(rec).forEach(id => { selParts[id] = 1; });
+  openModal("<h2>" + (isNew ? "研修記録を追加" : "研修記録を編集") + "</h2>"
+    + '<div class="form-grid">'
+    + '<div class="field full"><label>日付：<span id="trSelDate">' + fmtDateJPFull(selDate) + "</span></label>"
+    + '<div class="toolbar" style="margin-bottom:.5rem;"><button type="button" class="btn small" id="trPrev">← 前月</button>'
+    + '<span class="date-title" id="trMonthTitle" style="font-size:1rem;"></span>'
+    + '<button type="button" class="btn small" id="trNext">翌月 →</button></div>'
+    + '<div id="trCal"></div></div>'
+    + '<div class="field full"><span class="field-label">テーマ（タップで選ぶ）</span>'
+    + '<div class="tap-choice-row" id="trThemes"></div>'
+    + '<div id="trOtherWrap" class="hidden" style="margin-top:.55rem;">'
+    + '<input id="trOther" value="' + esc(rec ? (rec.themeOther || "") : "") + '" placeholder="その他のテーマを入力（例：接遇マナー）" /></div></div>'
+    + '<div class="field full"><label>講師</label><input id="trLecturer" value="' + esc(rec ? (rec.lecturer || "") : "") + '" placeholder="例：管理者／外部講師の氏名・所属" /></div>'
+    + '<div class="field full"><span class="field-label">参加者（タップで複数選ぶ）　<span id="trPartCount"></span></span>'
+    + '<div class="tap-choice-row" style="margin-bottom:.5rem;">'
+    + '<button type="button" class="btn small" id="trPartAll">全員選択</button>'
+    + '<button type="button" class="btn small" id="trPartClear">選択をクリア</button></div>'
+    + '<div class="tap-choice-row" id="trParts"></div>'
+    + '<p class="note" style="margin-top:.35rem;">育休中の職員は表示されません（参加率の分母にも入りません）。</p></div>'
+    + '<div class="field full"><label>資料リンク（URL）</label>'
+    + '<input id="trUrl" type="url" inputmode="url" value="' + esc(rec ? (rec.materialUrl || "") : "") + '" placeholder="Google Driveなどの資料URLを貼る（任意）" /></div>'
+    + '<div class="field full"><label>内容メモ</label>'
+    + '<textarea id="trMemo" placeholder="研修の内容・気づきなど（任意）">' + esc(rec ? (rec.memo || "") : "") + "</textarea></div>"
+    + "</div>"
+    + '<div id="trFormError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="trSave">保存する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  const showFormError = msg => {
+    const e = $("#trFormError");
+    if (e) { e.textContent = msg; e.classList.remove("hidden"); }
+  };
+  const drawCal = () => {
+    $("#trMonthTitle").textContent = fmtMonthJP(viewMonth);
+    $("#trSelDate").textContent = fmtDateJPFull(selDate);
+    const nd = daysInMonth(viewMonth), firstDow = parseYmd(viewMonth + "-01").getDay();
+    const cellCount = Math.ceil((firstDow + nd) / 7) * 7;
+    let cal = '<div class="datepick-cal">';
+    WEEKDAYS.forEach((w, i) => { cal += '<div class="dp-h' + (i === 6 ? " sat" : i === 0 ? " sun" : "") + '">' + w + "</div>"; });
+    for (let i = 0; i < cellCount; i++) {
+      const ds = addDays(viewMonth + "-01", i - firstDow), d = parseYmd(ds);
+      if (monthOf(ds) !== viewMonth) { cal += '<div class="dp-cell dim"><span class="dnum">' + d.getDate() + "</span></div>"; continue; }
+      const off = isOffDay(ds), hol = S.holidays[ds], dow = d.getDay();
+      cal += '<button type="button" class="dp-cell' + (dow === 6 ? " sat" : dow === 0 ? " sun" : "") + (off ? " holiday" : "")
+        + (ds === todayStr() ? " today" : "") + (ds === selDate ? " selected" : "") + '" data-tr-day="' + ds + '" aria-label="' + fmtDateJP(ds) + '">'
+        + '<span class="dnum">' + d.getDate() + "</span>"
+        + (hol ? '<span class="hol">' + esc(hol) + "</span>" : off ? '<span class="hol">休日</span>' : "")
+        + "</button>";
+    }
+    cal += "</div>";
+    $("#trCal").innerHTML = cal;
+    $$("[data-tr-day]").forEach(b => b.addEventListener("click", () => { selDate = b.dataset.trDay; drawCal(); }));
+  };
+  const drawThemes = () => {
+    $("#trThemes").innerHTML = TRAINING_THEMES.map(th =>
+      '<button type="button" class="btn tap-choice' + (selTheme === th.k ? " active" : "") + '" data-tr-theme="' + th.k + '" aria-pressed="' + (selTheme === th.k) + '">' + esc(th.label) + "</button>").join("");
+    $$("[data-tr-theme]").forEach(b => b.addEventListener("click", () => { selTheme = b.dataset.trTheme; drawThemes(); }));
+    $("#trOtherWrap").classList.toggle("hidden", selTheme !== "other");
+  };
+  const drawParts = () => {
+    const n = roster.filter(s => selParts[s.id]).length;
+    $("#trPartCount").textContent = n + "人選択中（全" + roster.length + "人）";
+    $("#trParts").innerHTML = roster.length
+      ? roster.map(s =>
+          '<button type="button" class="btn train-part' + (selParts[s.id] ? " active" : "") + '" data-tr-part="' + s.id + '" aria-pressed="' + !!selParts[s.id] + '">'
+          + esc(s.name) + '<span class="prof">' + esc(PROF_LABEL[s.profession] || s.profession || "") + "</span></button>").join("")
+      : '<p class="note">職員名簿に職員がいません。先に管理タブで職員を登録してください。</p>';
+    $$("[data-tr-part]").forEach(b => b.addEventListener("click", () => {
+      const id = b.dataset.trPart;
+      if (selParts[id]) delete selParts[id]; else selParts[id] = 1;
+      drawParts();
+    }));
+  };
+  drawCal(); drawThemes(); drawParts();
+  $("#trPrev").onclick = () => { viewMonth = monthAdd(viewMonth, -1); drawCal(); };
+  $("#trNext").onclick = () => { viewMonth = monthAdd(viewMonth, 1); drawCal(); };
+  $("#trPartAll").onclick = () => { roster.forEach(s => { selParts[s.id] = 1; }); drawParts(); };
+  $("#trPartClear").onclick = () => { Object.keys(selParts).forEach(k => delete selParts[k]); drawParts(); };
+  $("#trSave").onclick = async () => {
+    if (!selTheme) { showFormError("テーマをタップで選んでください。"); return; }
+    const themeOther = selTheme === "other" ? $("#trOther").value.trim() : "";
+    if (selTheme === "other" && !themeOther) { showFormError("「その他」のテーマ名を入力してください。"); return; }
+    const participants = roster.filter(s => selParts[s.id]);
+    if (participants.length === 0) { showFormError("参加者をタップで選んでください。"); return; }
+    let url = $("#trUrl").value.trim();
+    if (url && /\s/.test(url)) { showFormError("資料リンクに空白が入っています。URLを確認してください。"); return; }
+    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    const theme = TRAINING_THEMES.find(th => th.k === selTheme);
+    const nowIso = new Date().toISOString();
+    const data = {
+      date: selDate,
+      themeKey: selTheme,
+      themeLabel: theme ? theme.label : "その他",
+      themeOther: themeOther,
+      lecturer: $("#trLecturer").value.trim(),
+      participantIds: participants.map(s => s.id),
+      participantNames: participants.map(s => s.name),
+      materialUrl: url,
+      memo: $("#trMemo").value.trim(),
+      updatedAt: nowIso,
+      updatedBy: S.user.uid
+    };
+    const btn = $("#trSave");
+    btn.disabled = true; btn.textContent = "保存中…";
+    try {
+      if (isNew) {
+        data.createdAt = nowIso;
+        data.createdBy = S.user.uid;
+        await db.collection("trainings").add(data);
+      } else {
+        await db.collection("trainings").doc(rec.id).update(data);
+      }
+      logChange(isNew ? "training.create" : "training.update",
+        isNew ? selDate : rec.id,
+        trainingThemeLabel(data) + "／" + selDate + "／参加" + participants.length + "人");
+      closeModal();
+      toast("研修記録を保存しました");
+    } catch (e) {
+      showFormError(trainingErrText(e));
+      btn.disabled = false; btn.textContent = "保存する";
+    }
+  };
+}
+function openTrainingDeleteConfirm(t) {
+  if (!isManager()) return;
+  openModal("<h2>研修記録の削除</h2>"
+    + "<p>" + (t.date ? fmtDateJPFull(t.date) : "日付未入力") + "　" + esc(trainingThemeLabel(t)) + " の記録を削除します。</p>"
+    + '<p class="note" style="margin-top:.5rem;">削除すると元に戻せません。運営指導で必要な記録でないか確認してください。</p>'
+    + '<div id="trDelError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn danger" id="trDelExec">削除する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">やめる</button></div>');
+  $("#trDelExec").onclick = async () => {
+    const btn = $("#trDelExec");
+    btn.disabled = true; btn.textContent = "削除中…";
+    try {
+      await db.collection("trainings").doc(t.id).delete();
+      logChange("training.delete", t.id, trainingThemeLabel(t) + "／" + (t.date || ""));
+      closeModal();
+      toast("研修記録を削除しました");
+    } catch (e) {
+      const err = $("#trDelError");
+      if (err) { err.textContent = trainingErrText(e); err.classList.remove("hidden"); }
+      btn.disabled = false; btn.textContent = "削除する";
+    }
+  };
+}
+/* 運営指導で出せる研修記録一覧CSV（日付の古い順＝台帳の並び） */
+function downloadTrainingCsv() {
+  const rows = S.training.list.slice().sort((a, b) => {
+    const da = a.date || "", dbd = b.date || "";
+    if (da !== dbd) return da < dbd ? -1 : 1;
+    return String(a.createdAt || "") < String(b.createdAt || "") ? -1 : 1;
+  });
+  const lines = [["日付", "テーマ", "講師", "参加人数", "全職員数", "参加率（%）", "参加者", "未参加者", "資料リンク", "内容メモ"]];
+  rows.forEach(t => {
+    const st = trainingStats(t);
+    lines.push([t.date || "", trainingThemeLabel(t), t.lecturer || "",
+      st.count, st.total, st.rate,
+      trainingParticipantNames(t).join("、"),
+      st.absent.map(s => s.name).join("、"),
+      trainingMaterialUrl(t), t.memo || ""]);
+  });
+  const csv = "\uFEFF" + lines.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "研修記録一覧_" + todayStr() + ".csv";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
