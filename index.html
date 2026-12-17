@@ -344,7 +344,7 @@
       /* 月次集計表：列幅を固定して詰め、スマホ幅（390px）でも横スクロールなしに収める。
          それより狭い幅では表の枠の中だけ横スクロールし、名前列は左に固定する。 */
       .att-sum-wrap { overflow-x: auto; overscroll-behavior-x: contain; max-width: 100%; -webkit-overflow-scrolling: touch; }
-      table.att-sum { border-collapse: collapse; width: 100%; min-width: 21.5rem; table-layout: fixed; font-size: .85rem; line-height: 1.3; }
+      table.att-sum { border-collapse: collapse; width: 100%; min-width: 21.8rem; table-layout: fixed; font-size: .85rem; line-height: 1.3; }
       table.att-sum th, table.att-sum td { border: 1px solid var(--line); padding: .32rem .3rem; vertical-align: middle; white-space: nowrap; }
       table.att-sum th { background: var(--surface-2); font-weight: 700; font-size: .78rem; line-height: 1.25; text-align: center; }
       table.att-sum th:first-child { text-align: left; }
@@ -369,7 +369,20 @@
         .att-staff-sub { font-size: .62rem; }
         .att-grant-sub { display: none; }
         table.att-sum td.att-amt { font-size: .72rem; }
+        table.att-sum td.num { font-size: .74rem; }
+        .att-sub-line { font-size: .62rem; }
       }
+      .tab-badge { display: inline-block; min-width: 1.25rem; padding: 0 .3rem; margin-left: .35rem; border-radius: 999px; background: var(--danger); color: var(--surface); font-size: .72rem; font-weight: 800; line-height: 1.5; text-align: center; vertical-align: .08em; }
+      .att-sub-line { display: block; font-size: .68rem; color: var(--ink-soft); white-space: nowrap; }
+      .att-sub-line.att-over { color: var(--danger); }
+      .app-new-btns { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .4rem; }
+      .app-row { display: flex; gap: .7rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+      .app-main { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+      .app-actions { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; }
+      .app-duration { display: flex; align-items: center; gap: .4rem; }
+      .app-duration input { width: 5.5rem; }
+      .alert-row { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+      .miss-dates { overflow-wrap: anywhere; }
       .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
       .seg button { border: none; background: var(--surface); padding: .4rem .8rem; font-weight: 600; min-height: 2.5rem; color: var(--ink-soft); }
       .seg button.active { background: var(--accent); color: var(--accent-ink); }
@@ -431,7 +444,7 @@
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
             <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
-          <p class="note" style="margin-bottom:.6rem;">「入院中」タブと、居宅向け「状況共有」タブ・居宅用アカウント（権限 <code>kyotaku</code>）を使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。居宅用アカウントは管理タブ「アカウントを作る」で権限「居宅（閲覧のみ）」を選んで作成します（状況共有タブの閲覧だけができ、入力・編集はできません）。「勤怠」タブ（打刻）も同じく、最新のルール全文への貼り替えが必要です。貼り替えるまでは打刻の保存・表示ができません（スタッフは自分の打刻だけ、管理者は全員分を読み書きできます）。「研修記録」タブも同じく、最新のルール全文への貼り替えが必要です。貼り替えるまでは研修記録の保存・表示ができません（スタッフは閲覧のみ、管理者は入力・編集できます。居宅用アカウントでは見られません）。</p>
+          <p class="note" style="margin-bottom:.6rem;">「入院中」タブと、居宅向け「状況共有」タブ・居宅用アカウント（権限 <code>kyotaku</code>）を使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。居宅用アカウントは管理タブ「アカウントを作る」で権限「居宅（閲覧のみ）」を選んで作成します（状況共有タブの閲覧だけができ、入力・編集はできません）。「勤怠」タブ（打刻）も同じく、最新のルール全文への貼り替えが必要です。貼り替えるまでは打刻の保存・表示ができません（スタッフは自分の打刻だけ、管理者は全員分を読み書きできます）。「研修記録」タブも同じく、最新のルール全文への貼り替えが必要です。貼り替えるまでは研修記録の保存・表示ができません（スタッフは閲覧のみ、管理者は入力・編集できます。居宅用アカウントでは見られません）。「勤怠」タブの申請・承認（残業・休暇・打刻修正）も同じく、最新のルール全文への貼り替えが必要です。貼り替えるまでは申請の保存・表示ができません（スタッフは自分の申請だけ作成・閲覧でき、管理者は全件を読み書きできます。居宅用アカウントでは使えません）。</p>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
         </div>
@@ -558,6 +571,12 @@ const SECURITY_RULES = [
 "      allow create: if isManager() || creatingAs(request.resource.data.staffId);",
 "      allow update, delete: if isManager() || isMine(resource.data.staffId);",
 "    }",
+"    // 申請・承認（残業・休暇・打刻修正）：スタッフは自分の申請の作成（承認待ちのみ）と閲覧のみ、管理者は全件読み書き。居宅には開放しない",
+"    match /applications/{id} {",
+"      allow read: if isManager() || isMine(resource.data.staffId);",
+"      allow create: if isManager() || (creatingAs(request.resource.data.staffId) && request.resource.data.status == 'pending');",
+"      allow update, delete: if isManager();",
+"    }",
 "    // 研修記録：スタッフは閲覧のみ、管理者は読み書き可。居宅には開放しない",
 "    match /trainings/{id} { allow read: if isInternal(); allow write: if isManager(); }",
 "    match /todos/{todoId} { allow read, write: if isManager(); }",
@@ -660,7 +679,8 @@ const S = {
   alMonth: monthOf(todayStr()),
   al: { visits: [], assigns: {}, night: [], overrides: {} },
   attMonth: monthOf(todayStr()),
-  att: { own: [], month: [], statuses: [], visits: [], assigns: {}, night: [], overrides: {}, error: "", filterStaff: "" },
+  att: { own: [], month: [], statuses: [], visits: [], assigns: {}, night: [], overrides: {}, error: "", filterStaff: "", applications: [], appError: "", yearRecs: [], rejectConfirmId: "" },
+  pendingAppCount: 0,
   trainingYear: new Date().getFullYear(),
   training: { list: [], error: "", loaded: false },
   todos: [],
@@ -775,7 +795,8 @@ function showLogin() {
   S.user = null; S.profile = null; clearUnsubs();
   S.hospital = []; S.hospitalError = ""; S.hospitalLoaded = false; S.hospitalUnsub = null;
   S.share = { special: [], care: [], visits: [], loaded: {}, errors: {} };
-  S.att = { own: [], month: [], statuses: [], visits: [], assigns: {}, night: [], overrides: {}, error: "", filterStaff: "" };
+  S.att = { own: [], month: [], statuses: [], visits: [], assigns: {}, night: [], overrides: {}, error: "", filterStaff: "", applications: [], appError: "", yearRecs: [], rejectConfirmId: "" };
+  S.pendingAppCount = 0;
   S.training = { list: [], error: "", loaded: false };
   S.trainingYear = new Date().getFullYear();
   profileLoadPromise = null; profileLoadUid = null; appEnteredUid = null;
@@ -856,6 +877,13 @@ function enterApp() {
     snap.docs.forEach(d => { S.holidays[d.id] = d.data().name || "祝日"; });
     renderActive();
   }, () => {}));
+  // 管理者は承認待ち件数をタブのバッジで常時見られるようにする（ルール未貼り替え時は黙って0件扱い）
+  if (isManager()) {
+    sub(db.collection("applications").where("status", "==", "pending").onSnapshot(snap => {
+      S.pendingAppCount = snap.size;
+      buildTabs();
+    }, () => {}));
+  }
   }
   // 入院中リストは1日ボードのキャンセル率と状況共有にも使うため常時購読する
   subscribeHospitalizations();
@@ -888,9 +916,13 @@ function tabVisible(t) {
   return !t.manager || isManager();
 }
 function buildTabs() {
-  $("#tabbar").innerHTML = TABS.filter(tabVisible)
-    .map(t => '<button type="button" class="tab-btn" data-tab="' + t.id + '">' + t.label + "</button>").join("");
+  const bar = $("#tabbar"), keepScroll = bar ? bar.scrollLeft : 0;
+  bar.innerHTML = TABS.filter(tabVisible)
+    .map(t => '<button type="button" class="tab-btn' + (S.tab === t.id ? " active" : "") + '" data-tab="' + t.id + '">' + t.label
+      + (t.id === "attendance" && isManager() && S.pendingAppCount > 0 ? '<span class="tab-badge">' + S.pendingAppCount + "</span>" : "")
+      + "</button>").join("");
   $$("#tabbar .tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+  bar.scrollLeft = keepScroll;
 }
 const tabSubs = {}; // タブごとの購読解除関数
 function switchTab(tab) {
@@ -3326,6 +3358,12 @@ function downloadAllowancePdf() {
    同じ休憩ルールを当てたもの）を超えた分。
    月次集計・月45時間超の警告・本社送付用CSVも同じ計算を使う。
    有給・半休は staffDayStatus、月末手当は calcAllowance を使う。
+   申請・承認は applications コレクション（スタッフは自分の申請だけ
+   作成・閲覧、管理者は全件読み書き、居宅には開放しない）。承認で
+   休暇は staffDayStatus、打刻修正は attendance に反映し、残業は
+   承認済み残業として月次集計に表示する。
+   法定時間外は1ヶ月単位の変形労働時間制で判定する（総枠＝
+   40時間×暦日数÷7、月45時間超・年360時間超で警告）。
    有給の付与日数は職員名簿（staff.paidLeaveGrantDays / paidLeaveGrantDate）に
    管理者が登録し、付与日以降の取得分（半休は0.5日）を引いて残りを出す。
    ============================================================ */
@@ -3433,6 +3471,25 @@ function initAttendance() {
       if (S.tab === "attendance") renderAttendance();
     }, () => {}));
   }
+  // 申請・承認（管理者は全件、スタッフは自分の申請だけ）
+  const appQ = isManager() ? db.collection("applications")
+    : (myId ? db.collection("applications").where("staffId", "==", myId) : null);
+  if (appQ) {
+    tsub("attendance", appQ.onSnapshot(snap => {
+      S.att.appError = "";
+      S.att.applications = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      if (S.tab === "attendance") renderAttendance();
+    }, e => { S.att.appError = appErrText(e); if (S.tab === "attendance") renderAttendance(); }));
+  }
+  // 法定時間外の年累計用に、表示月の年の打刻を全員分取る（管理者のみ）
+  if (isManager()) {
+    const y = m.slice(0, 4);
+    S.att.yearRecs = [];
+    tsub("attendance", db.collection("attendance").where("date", ">=", y + "-01-01").where("date", "<=", y + "-12-31").onSnapshot(snap => {
+      S.att.yearRecs = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      if (S.tab === "attendance") renderAttendance();
+    }, () => {}));
+  }
   if (isManager()) {
     const q = col => db.collection(col).where("date", ">=", monthStart(m)).where("date", "<=", monthEnd(m));
     tsub("attendance", q("attendance").onSnapshot(snap => {
@@ -3451,6 +3508,202 @@ function initAttendance() {
   }
   renderAttendance();
 }
+/* ---------- 変形労働時間制（1ヶ月単位）の法定時間外 ----------
+   その月の法定労働時間の総枠は 40時間×暦日数÷7。実労働時間が
+   総枠を超えた分を法定時間外とする。月45時間超・年360時間超で警告。 */
+function legalCapMin(m) { return 2400 * daysInMonth(m) / 7; }
+function legalOverMin(workMin, m) { return Math.max(0, workMin - legalCapMin(m)); }
+/* 表示月の年の1月〜表示月までの法定時間外の累計（records は打刻一覧） */
+function legalYearOverMin(staffId, m, records) {
+  const year = m.slice(0, 4), byMonth = {};
+  (records || []).forEach(r => {
+    if (r.staffId !== staffId) return;
+    const mm = monthOf(r.date);
+    if (mm.slice(0, 4) !== year || mm > m) return;
+    const w = attWorkMin(r);
+    if (w != null) byMonth[mm] = (byMonth[mm] || 0) + w;
+  });
+  let total = 0;
+  Object.keys(byMonth).forEach(mm => { total += legalOverMin(byMonth[mm], mm); });
+  return total;
+}
+/* 承認済み残業申請の合計（その月分） */
+function approvedOvertimeMin(staffId, m) {
+  return S.att.applications
+    .filter(a => a.staffId === staffId && a.status === "approved" && a.type === "overtime" && monthOf(a.date) === m)
+    .reduce((t, a) => t + (+a.overtimeMin || 0), 0);
+}
+function fmtDateFullJP(s) {
+  const d = parseYmd(s);
+  return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日（" + WEEKDAYS[d.getDay()] + "）";
+}
+
+/* ---------- 申請・承認（残業／休暇／打刻修正） ----------
+   保存先は applications コレクション。スタッフは自分の申請だけ
+   作成（承認待ちのみ）・閲覧でき、管理者は全件読み書きできる。
+   居宅には開放しない（Security Rulesでも同じ範囲）。
+   承認時の反映：休暇は staffDayStatus、打刻修正は attendance、
+   残業は承認済み残業として月次集計に表示する。 */
+const APP_TYPE_LABEL = { overtime: "残業申請", leave: "休暇申請", "punch-fix": "打刻修正申請" };
+const APP_STATUS = {
+  pending: { label: "承認待ち", cls: "wait" },
+  approved: { label: "承認", cls: "ok" },
+  rejected: { label: "却下", cls: "ng" }
+};
+const LEAVE_LABEL = { paid: "有給", "half-am": "午前半休", "half-pm": "午後半休" };
+let appBusy = false;
+function appErrText(e) {
+  if (e && e.code === "permission-denied") {
+    return "申請データを読み書きできませんでした。FirebaseのSecurity Rulesに applications のルールがまだ追加されていない可能性があります。"
+      + "ログイン画面の「はじめての設定」にあるルール全文をコピーし、Firebaseコンソールの Firestore Database →「ルール」に貼り替えて「公開」してから、もう一度試してください。";
+  }
+  return errText(e);
+}
+function appDetailText(a) {
+  if (a.type === "overtime") return fmtDateFullJP(a.date) + "　残業 " + fmtHoursMin(+a.overtimeMin || 0);
+  if (a.type === "leave") return fmtDateFullJP(a.date) + "　" + (LEAVE_LABEL[a.leaveType] || a.leaveType);
+  return fmtDateFullJP(a.date) + "　出勤 " + (a.clockInMin != null ? fmtMin(a.clockInMin) : "未打刻")
+    + "／退勤 " + (a.clockOutMin != null ? fmtMin(a.clockOutMin) : "未打刻");
+}
+function appRowHtml(a, showStaff, withActions) {
+  const st = APP_STATUS[a.status] || APP_STATUS.pending;
+  let html = '<div class="app-row"><div class="app-main">'
+    + '<span class="badge">' + esc(APP_TYPE_LABEL[a.type] || a.type) + "</span> "
+    + (showStaff ? "<b>" + esc(a.staffName || staffName(a.staffId)) + "</b>　" : "")
+    + esc(appDetailText(a))
+    + ' <span class="badge ' + st.cls + '">' + st.label + "</span>"
+    + (a.reason ? '<div class="note">理由：' + esc(a.reason) + "</div>" : "")
+    + '<div class="note">申請日：' + esc(String(a.createdAt || "").slice(0, 10))
+    + (a.decidedAt ? "／判定日：" + esc(String(a.decidedAt).slice(0, 10)) : "") + "</div></div>";
+  if (withActions) {
+    if (S.att.rejectConfirmId === a.id) {
+      html += '<div class="app-actions"><span class="note">却下しますか？</span>'
+        + '<button type="button" class="btn small danger" data-app-reject-yes="' + a.id + '"' + (appBusy ? " disabled" : "") + ">はい、却下する</button>"
+        + '<button type="button" class="btn small" data-app-reject-no="1">やめる</button></div>';
+    } else {
+      html += '<div class="app-actions">'
+        + '<button type="button" class="btn small primary" data-app-approve="' + a.id + '"' + (appBusy ? " disabled" : "") + ">承認</button>"
+        + '<button type="button" class="btn small danger" data-app-reject="' + a.id + '"' + (appBusy ? " disabled" : "") + ">却下</button></div>";
+    }
+  }
+  return html + "</div>";
+}
+function applicationsCardHtml() {
+  const myId = myStaffId();
+  const pending = S.att.applications.filter(a => a.status === "pending")
+    .sort((a, b) => String(a.createdAt) < String(b.createdAt) ? -1 : 1);
+  let html = '<div class="card no-print"><h2>申請・承認'
+    + (isManager() && pending.length ? ' <span class="badge wait">承認待ち ' + pending.length + "件</span>" : "") + "</h2>";
+  if (S.att.appError) html += '<div class="msg-warn" style="margin:0 0 .8rem;">' + esc(S.att.appError) + "</div>";
+  if (myId) {
+    const dis = S.att.appError ? " disabled" : "";
+    html += '<div class="app-new-btns">'
+      + '<button type="button" class="btn" data-app-new="overtime"' + dis + ">残業申請</button>"
+      + '<button type="button" class="btn" data-app-new="leave"' + dis + ">休暇申請</button>"
+      + '<button type="button" class="btn" data-app-new="punch-fix"' + dis + ">打刻修正申請</button></div>";
+  } else {
+    html += '<p class="note">このアカウントは職員名簿と連携されていないため、申請できません。'
+      + (isManager() ? "管理タブで自分のアカウントと職員名簿を連携してください。" : "管理者に連携を依頼してください。") + "</p>";
+  }
+  if (isManager()) {
+    html += "<h3>承認待ち一覧</h3>";
+    if (!pending.length) html += '<p class="note">承認待ちの申請はありません。</p>';
+    else pending.forEach(a => { html += appRowHtml(a, true, true); });
+    html += '<p class="note" style="margin-top:.5rem;">承認すると、休暇申請はその日の勤務状況（有給・半休）に、打刻修正申請は打刻記録に反映されます。残業申請は承認済み残業として月次集計に表示されます。</p>';
+  }
+  if (myId) {
+    const mine = S.att.applications.filter(a => a.staffId === myId)
+      .sort((a, b) => String(a.createdAt) > String(b.createdAt) ? -1 : 1);
+    html += "<h3>自分の申請</h3>";
+    if (!mine.length) html += '<p class="note">まだ申請はありません。</p>';
+    else {
+      mine.slice(0, 20).forEach(a => { html += appRowHtml(a, false, false); });
+      if (mine.length > 20) html += '<p class="note">ほか ' + (mine.length - 20) + "件（新しい順に20件まで表示しています）</p>";
+    }
+  }
+  return html + "</div>";
+}
+
+/* ---------- 有給取得義務アラート（管理者のみ） ----------
+   付与10日以上の人は、付与日から1年以内に5日取得が必要。
+   取得済みは今日までの分（半休0.5日）で数え、期限までの予定は別表示。 */
+function paidLeaveAlertHtml() {
+  const today = todayStr(), rows = [], noDate = [];
+  boardStaffRows().forEach(s => {
+    if (s.paidLeaveGrantDays == null || s.paidLeaveGrantDays === "" || +s.paidLeaveGrantDays < 10) return;
+    if (!s.paidLeaveGrantDate) { noDate.push(s.name); return; }
+    if (s.paidLeaveGrantDate > today) return;
+    const grantDate = s.paidLeaveGrantDate;
+    const d = parseYmd(grantDate);
+    d.setFullYear(d.getFullYear() + 1); d.setDate(d.getDate() - 1);
+    const deadline = ymd(d);
+    const taken = leaveCounts(s.id, grantDate, today < deadline ? today : deadline).days;
+    const remain = Math.max(0, 5 - taken);
+    if (remain <= 0) return;
+    const scheduled = deadline > today ? leaveCounts(s.id, addDays(today, 1), deadline).days : 0;
+    const daysLeft = Math.round((parseYmd(deadline) - parseYmd(today)) / 86400000);
+    rows.push({ s: s, grant: +s.paidLeaveGrantDays, grantDate: grantDate, deadline: deadline,
+      taken: taken, remain: remain, scheduled: scheduled, daysLeft: daysLeft });
+  });
+  rows.sort((a, b) => a.deadline < b.deadline ? -1 : 1);
+  let html = '<div class="card no-print"><h2>有給取得義務アラート（年5日）'
+    + (rows.length ? ' <span class="badge ' + (rows.some(r => r.daysLeft < 0) ? "ng" : "wait") + '">' + rows.length + "人</span>" : "") + "</h2>";
+  if (!rows.length) html += '<p class="note">対象者はいません（付与10日以上の人は全員、付与日から1年以内に5日以上取得済みです）。</p>';
+  rows.forEach(r => {
+    const badge = r.daysLeft < 0 ? '<span class="badge ng">期限超過</span>'
+      : r.daysLeft <= 90 ? '<span class="badge wait">期限まであと' + r.daysLeft + "日</span>"
+      : '<span class="badge">期限まであと' + r.daysLeft + "日</span>";
+    html += '<div class="alert-row"><b>' + esc(r.s.name) + "</b> " + badge
+      + '<div>あと <b' + (r.daysLeft <= 90 ? ' class="att-over"' : "") + ">" + fmtDays(r.remain) + "</b> 必要（取得済み " + fmtDays(r.taken)
+      + (r.scheduled ? "／予定 " + fmtDays(r.scheduled) + " を含めるとあと " + fmtDays(Math.max(0, r.remain - r.scheduled)) : "") + "）</div>"
+      + '<div class="note">期限：' + fmtDateFullJP(r.deadline) + "（付与日 " + fmtDateFullJP(r.grantDate) + "・付与 " + fmtDays(r.grant) + "）</div></div>";
+  });
+  if (noDate.length) {
+    html += '<p class="note" style="margin-top:.5rem;">付与10日以上ですが付与日が未登録のため判定できない人：' + esc(noDate.join("、"))
+      + "（月次集計の有給残の「変更」から付与日を登録してください）</p>";
+  }
+  html += '<p class="note" style="margin-top:.5rem;">付与10日以上の人は、付与日から1年以内に5日（半休は0.5日）取得が必要です。取得済みは今日までの分で数え、期限までの予定は別に表示しています。新しい付与に更新すると、新しい期間で判定します。</p></div>';
+  return html;
+}
+
+/* ---------- 打刻漏れチェック（管理者のみ） ----------
+   出勤のみ／退勤のみ／勤務日なのに打刻なしを、人と日付の一覧で出す。
+   「打刻なし」は土日・祝日・固定休み・有給の日を除く平日で判定する。 */
+function punchMissingHtml() {
+  const m = S.attMonth, today = todayStr();
+  let html = '<div class="card no-print"><h2>打刻漏れチェック（' + fmtMonthJP(m) + "）";
+  if (monthStart(m) > today) return html + '</h2><p class="note">まだ始まっていない月です。</p></div>';
+  const last = monthEnd(m) < today ? monthEnd(m) : today;
+  const recMap = {}, statusMap = {};
+  S.att.month.forEach(r => { recMap[r.date + "_" + r.staffId] = r; });
+  S.att.statuses.forEach(st => { statusMap[st.date + "_" + st.staffId] = st.leaveType; });
+  let total = 0;
+  const groups = [];
+  boardStaffRows().forEach(s => {
+    const items = [];
+    for (let d = monthStart(m); d <= last; d = addDays(d, 1)) {
+      const r = recMap[d + "_" + s.id];
+      const workday = !isOffDay(d) && !isFixedOffDay(s, d) && statusMap[d + "_" + s.id] !== "paid";
+      if (r && r.clockInMin != null && r.clockOutMin == null) {
+        if (d < today) items.push(fmtDateJP(d) + " 退勤未打刻");
+      } else if (r && r.clockInMin == null && r.clockOutMin != null) {
+        items.push(fmtDateJP(d) + " 出勤未打刻");
+      } else if ((!r || (r.clockInMin == null && r.clockOutMin == null)) && workday && d < today) {
+        items.push(fmtDateJP(d) + " 打刻なし");
+      }
+    }
+    if (items.length) { total += items.length; groups.push({ s: s, items: items }); }
+  });
+  html += (total ? ' <span class="badge wait">' + total + "件</span>" : "") + "</h2>";
+  if (!total) html += '<p class="note">打刻漏れはありません。</p>';
+  groups.forEach(g => {
+    html += '<div class="alert-row"><b>' + esc(g.s.name) + "</b>（" + g.items.length + '件）'
+      + '<div class="miss-dates">' + esc(g.items.join("、")) + "</div></div>";
+  });
+  html += '<p class="note" style="margin-top:.5rem;">「打刻なし」は土日・祝日・固定休み・有給の日を除く平日で判定しています（半休の日は勤務日として含みます）。今日の出勤のみ・打刻なしは勤務中の可能性があるため除き、退勤のみは含みます。修正は下の「全員の打刻」か、本人の打刻修正申請の承認でできます。</p></div>';
+  return html;
+}
+
 function attRecordNote(r) {
   const notes = [];
   if (r.clockInMin == null) notes.push('<span class="att-incomplete">出勤未打刻</span>');
@@ -3492,6 +3745,8 @@ function renderAttendance() {
       + '<p class="note" style="margin-top:.6rem;">直行直帰のため、スマホからどこでも押せます。押し忘れ・押し間違いは管理者が修正できます。</p>';
   }
   html += "</div>";
+  // --- 申請・承認 ---
+  html += applicationsCardHtml();
   // --- 自分の今月（選択中の月） ---
   if (myId) {
     const me = staffById(myId);
@@ -3499,12 +3754,18 @@ function renderAttendance() {
     const sum = attSummary(ownMonth, me);
     const leave = leaveCounts(myId, monthStart(m), monthEnd(m));
     const bal = paidLeaveBalance(me);
+    const ownLegalMin = legalOverMin(sum.workMin, m);
+    const ownYearLegalMin = legalYearOverMin(myId, m, S.att.own);
+    const ownApprovedMin = approvedOvertimeMin(myId, m);
     html += '<div class="card no-print"><h2>自分の' + fmtMonthJP(m) + '</h2><div class="stat-row">'
       + '<span class="stat">出勤日数 <b>' + sum.workDays + "</b>日</span>"
       + '<span class="stat">労働時間 <b>' + fmtHoursMin(sum.workMin) + "</b></span>"
       + '<span class="stat">残業 <b' + (sum.overtimeMin > 2700 ? ' class="att-over"' : "") + ">" + fmtHoursMin(sum.overtimeMin) + "</b></span>"
       + '<span class="stat">有給取得 <b>' + leave.paid + "</b>日・半休 <b>" + leave.half + "</b>回</span>"
       + '<span class="stat">有給残 <b>' + (bal ? fmtDays(bal.remain) : "未登録") + "</b>" + (bal ? "（付与" + fmtDays(bal.grant) + "）" : "") + "</span>"
+      + '<span class="stat">法定時間外 <b' + (ownLegalMin > 2700 ? ' class="att-over"' : "") + ">" + fmtHoursMin(Math.round(ownLegalMin)) + "</b></span>"
+      + '<span class="stat">' + m.slice(0, 4) + '年の累計法定時間外 <b' + (ownYearLegalMin > 21600 ? ' class="att-over"' : "") + ">" + fmtHoursMin(Math.round(ownYearLegalMin)) + "</b></span>"
+      + '<span class="stat">承認済み残業 <b>' + fmtHoursMin(ownApprovedMin) + "</b></span>"
       + "</div>";
     if (!isManager()) {
       if (ownMonth.length === 0) html += '<p class="note">この月の打刻はまだありません。</p>';
@@ -3523,24 +3784,31 @@ function renderAttendance() {
   // --- 管理者：月次集計＋全員の打刻 ---
   if (isManager()) {
     html += '<div class="card att-sum-card"><h2>勤怠 月次集計（' + fmtMonthJP(m) + '）</h2>'
-      + '<div class="att-sum-wrap"><table class="att-sum"><colgroup><col style="width:21%"><col style="width:9.5%"><col style="width:14%"><col style="width:14.5%"><col style="width:12%"><col style="width:14%"><col style="width:15%"></colgroup>'
-      + '<tr><th>スタッフ</th><th>出勤<br>日数</th><th>労働<br>時間</th><th>残業<br>時間</th><th>有給<br>半休</th><th>有給残</th><th>月末<br>手当（円）</th></tr>';
+      + '<div class="att-sum-wrap"><table class="att-sum"><colgroup><col style="width:19%"><col style="width:8%"><col style="width:12.5%"><col style="width:13.5%"><col style="width:13.5%"><col style="width:10%"><col style="width:11%"><col style="width:12.5%"></colgroup>'
+      + '<tr><th>スタッフ</th><th>出勤<br>日数</th><th>労働<br>時間</th><th>残業<br>時間</th><th>法定<br>時間外</th><th>有給<br>半休</th><th>有給残</th><th>月末<br>手当（円）</th></tr>';
     boardStaffRows().forEach(s => {
       const sum = attSummary(attMonthRecords(s.id), s);
       const leave = leaveCounts(s.id, monthStart(m), monthEnd(m));
       const bal = paidLeaveBalance(s);
-      const over = sum.overtimeMin > 2700; // 月45時間超（36協定の目安）
+      const legalMin = legalOverMin(sum.workMin, m);
+      const yearLegalMin = legalYearOverMin(s.id, m, S.att.yearRecs);
+      const approvedMin = approvedOvertimeMin(s.id, m);
+      const over = sum.overtimeMin > 2700 || legalMin > 2700 || yearLegalMin > 21600; // 月45時間超・年360時間超（36協定の目安）
       html += '<tr' + (over ? ' class="att-over-row"' : "") + '><td><span class="att-staff-name">' + esc(s.name) + "</span>"
         + '<span class="att-staff-sub">' + esc(PROF_LABEL[s.profession] || s.profession) + "・" + esc(EMP_SHORT[empType(s)] || empLabel(s)) + "</span></td>"
         + '<td class="ctr">' + sum.workDays + '</td><td class="num">' + fmtHoursShort(sum.workMin) + "</td>"
-        + '<td class="num">' + (over ? '<span class="att-over">' + fmtHoursShort(sum.overtimeMin) + '<span class="att-over-mark">超</span></span>' : fmtHoursShort(sum.overtimeMin)) + "</td>"
+        + '<td class="num">' + (sum.overtimeMin > 2700 ? '<span class="att-over">' + fmtHoursShort(sum.overtimeMin) + '<span class="att-over-mark">超</span></span>' : fmtHoursShort(sum.overtimeMin))
+        + '<span class="att-sub-line">承 ' + fmtHoursShort(approvedMin) + "</span></td>"
+        + '<td class="num">' + (legalMin > 2700 ? '<span class="att-over">' + fmtHoursShort(Math.round(legalMin)) + '<span class="att-over-mark">超</span></span>' : fmtHoursShort(Math.round(legalMin)))
+        + '<span class="att-sub-line' + (yearLegalMin > 21600 ? " att-over" : "") + '">年 ' + fmtHoursShort(Math.round(yearLegalMin)) + "</span></td>"
         + '<td class="ctr"><span class="att-stack">' + leave.paid + '日</span><span class="att-stack">' + leave.half + "回</span></td>"
         + '<td class="ctr"><span class="att-remain">' + (bal ? fmtDays(bal.remain) + ' <span class="att-grant-sub">（付与' + fmtDays(bal.grant) + "）</span>" : "未登録") + "</span>"
         + '<button type="button" class="btn small no-print att-grant-btn" data-att-grant="' + s.id + '">' + (bal ? "変更" : "付与") + "</button></td>"
         + '<td class="num att-amt">' + (s.profession === "admin" ? "―" : Math.round(calcAllowance(s.id, S.att).total).toLocaleString("ja-JP")) + "</td></tr>";
     });
     html += "</table></div>"
-      + '<p class="note" style="margin-top:.6rem;">労働・残業の時間は「時:分」で表示しています（例：160:00は160時間）。休憩は契約書どおり、拘束6時間以下は引かず、8時間45分までは45分、それを超えたら60分引いて計算しています。労働時間は、拘束時間（退勤−出勤）からその休憩を引いたもので（例：9時〜18時は8時間、9時〜17時は7時間15分、9時〜15時は6時間、9時〜13時は4時間）、残業時間は、その労働時間が所定労働時間（勤務形態の拘束時間にも同じ休憩ルールを当てたもの）を超えた分の合計です。月45時間を超えた人は赤く表示します（36協定の目安）。出勤・退勤のどちらかが未打刻の日は労働時間・残業時間に含みません。有給残は、付与日以降に取得した分（半休は0.5日）を付与日数から引いたものです。月末手当は手当チェックと同じ計算です（事務は対象外）。本社送付用には上の「月次集計CSV」をダウンロードしてください。印刷・PDFはブラウザの印刷を使うと、この月次集計の表だけが出ます。</p></div>';
+      + '<p class="note" style="margin-top:.6rem;">労働・残業の時間は「時:分」で表示しています（例：160:00は160時間）。休憩は契約書どおり、拘束6時間以下は引かず、8時間45分までは45分、それを超えたら60分引いて計算しています。労働時間は、拘束時間（退勤−出勤）からその休憩を引いたもので（例：9時〜18時は8時間、9時〜17時は7時間15分、9時〜15時は6時間、9時〜13時は4時間）、残業時間は、その労働時間が所定労働時間（勤務形態の拘束時間にも同じ休憩ルールを当てたもの）を超えた分の合計です。残業時間が月45時間を超えた人は赤く表示します（36協定の目安）。残業時間の下の「承」は承認済み残業申請の合計です。法定時間外は1ヶ月単位の変形労働時間制の判定で、その月の法定労働時間の総枠（40時間×暦日数÷7、今月は' + fmtHoursShort(Math.round(legalCapMin(m))) + '）を実労働時間が超えた分です。法定時間外が月45時間を超えた人と、下の「年」（1月〜表示月の累計）が360時間を超えた人は赤く表示します。出勤・退勤のどちらかが未打刻の日は労働時間・残業時間に含みません。有給残は、付与日以降に取得した分（半休は0.5日）を付与日数から引いたものです。月末手当は手当チェックと同じ計算です（事務は対象外）。本社送付用には上の「月次集計CSV」をダウンロードしてください。印刷・PDFはブラウザの印刷を使うと、この月次集計の表だけが出ます。</p></div>'
+      + paidLeaveAlertHtml() + punchMissingHtml();
     // 全員の打刻一覧（修正用）
     const filterStaff = S.att.filterStaff;
     const list = S.att.month.filter(r => !filterStaff || r.staffId === filterStaff)
@@ -3574,6 +3842,110 @@ function renderAttendance() {
     openAttendanceForm(S.att.month.find(r => r.id === b.dataset.attEdit) || null)));
   $$("[data-att-grant]", el).forEach(b => b.addEventListener("click", () =>
     openPaidLeaveGrantForm(staffById(b.dataset.attGrant))));
+  $$("[data-app-new]", el).forEach(b => b.addEventListener("click", () => openApplicationForm(b.dataset.appNew)));
+  $$("[data-app-approve]", el).forEach(b => b.addEventListener("click", () => decideApplication(b.dataset.appApprove, true)));
+  $$("[data-app-reject]", el).forEach(b => b.addEventListener("click", () => { S.att.rejectConfirmId = b.dataset.appReject; renderAttendance(); }));
+  $$("[data-app-reject-yes]", el).forEach(b => b.addEventListener("click", () => decideApplication(b.dataset.appRejectYes, false)));
+  $$("[data-app-reject-no]", el).forEach(b => b.addEventListener("click", () => { S.att.rejectConfirmId = ""; renderAttendance(); }));
+}
+/* 申請フォーム（残業／休暇／打刻修正） */
+function openApplicationForm(type) {
+  const myId = myStaffId();
+  if (!myId || !APP_TYPE_LABEL[type]) return;
+  const today = todayStr();
+  const ownToday = S.att.own.find(r => r.date === today) || {};
+  let fields = '<div class="field"><label>日付</label><input type="date" id="apDate" value="' + today + '" /></div>';
+  if (type === "overtime") {
+    fields += '<div class="field"><label>残業時間</label><div class="app-duration">'
+      + '<input type="number" id="apOtH" min="0" max="24" step="1" value="1" aria-label="残業時間（時間）" /><span>時間</span>'
+      + '<input type="number" id="apOtM" min="0" max="59" step="5" value="0" aria-label="残業時間（分）" /><span>分</span></div></div>';
+  }
+  if (type === "leave") {
+    fields += '<div class="field"><label>種類</label><select id="apLeaveType">'
+      + '<option value="paid">有給</option><option value="half-am">午前半休</option><option value="half-pm">午後半休</option></select></div>';
+  }
+  if (type === "punch-fix") {
+    fields += '<div class="field"><label>正しい出勤時刻（空欄＝未打刻）</label><input type="time" id="apIn" value="' + fmtTimeInput(ownToday.clockInMin) + '" step="60" /></div>'
+      + '<div class="field"><label>正しい退勤時刻（空欄＝未打刻）</label><input type="time" id="apOut" value="' + fmtTimeInput(ownToday.clockOutMin) + '" step="60" /></div>';
+  }
+  fields += '<div class="field full"><label>理由' + (type === "leave" ? "（任意）" : "") + '</label>'
+    + '<input id="apReason" placeholder="' + (type === "overtime" ? "例：緊急訪問のため" : type === "punch-fix" ? "例：退勤の押し忘れ" : "例：私用のため") + '" /></div>';
+  openModal("<h2>" + APP_TYPE_LABEL[type] + '</h2><div class="form-grid">' + fields + "</div>"
+    + '<p class="note" style="margin-top:.7rem;">申請すると管理者の承認待ちになります。承認されるまでは勤怠に反映されません。</p>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="apSave">申請する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  if (type === "punch-fix") {
+    $("#apDate").onchange = e => {
+      const rec = S.att.own.find(r => r.date === e.target.value) || {};
+      $("#apIn").value = fmtTimeInput(rec.clockInMin);
+      $("#apOut").value = fmtTimeInput(rec.clockOutMin);
+    };
+  }
+  $("#apSave").onclick = async () => {
+    const date = $("#apDate").value, reason = $("#apReason").value.trim();
+    if (!date) { toast("日付を選んでください"); return; }
+    if (type !== "leave" && !reason) { toast("理由を入れてください"); return; }
+    const data = { staffId: myId, staffName: staffName(myId), type: type, date: date,
+      status: "pending", reason: reason, createdAt: new Date().toISOString(), createdBy: S.user.uid };
+    if (type === "overtime") {
+      const mins = (+$("#apOtH").value || 0) * 60 + (+$("#apOtM").value || 0);
+      if (mins <= 0 || mins > 1440) { toast("残業時間を入れてください"); return; }
+      data.overtimeMin = mins;
+    }
+    if (type === "leave") data.leaveType = $("#apLeaveType").value;
+    if (type === "punch-fix") {
+      const inVal = $("#apIn").value, outVal = $("#apOut").value;
+      if (!inVal && !outVal) { toast("出勤・退勤のどちらかの時刻を入れてください"); return; }
+      const inMin = inVal ? minOf(inVal) : null, outMin = outVal ? minOf(outVal) : null;
+      if (inMin != null && outMin != null && outMin <= inMin) { toast("退勤時刻は出勤時刻より後にしてください"); return; }
+      data.clockInMin = inMin; data.clockOutMin = outMin;
+    }
+    if (S.att.applications.some(a => a.staffId === myId && a.type === type && a.date === date && a.status === "pending")) {
+      toast("同じ日付の" + APP_TYPE_LABEL[type] + "が承認待ちです"); return;
+    }
+    const btn = $("#apSave"); btn.disabled = true;
+    try {
+      await db.collection("applications").add(data);
+      logChange("application.create", date, staffName(myId) + " " + APP_TYPE_LABEL[type]);
+      closeModal(); toast("申請しました（承認待ち）");
+    } catch (e) { toast(appErrText(e)); btn.disabled = false; }
+  };
+}
+/* 管理者による承認／却下。承認時は休暇・打刻修正を実データへ反映する */
+async function decideApplication(id, approve) {
+  if (!isManager() || appBusy) return;
+  appBusy = true; renderAttendance();
+  try {
+    const ref = db.collection("applications").doc(id);
+    const snap = await ref.get();
+    if (!snap.exists || snap.data().status !== "pending") { toast("この申請はすでに処理済みです"); return; }
+    const cur = snap.data();
+    const now = new Date().toISOString();
+    const batch = db.batch();
+    batch.update(ref, { status: approve ? "approved" : "rejected", decidedAt: now,
+      decidedBy: S.user.uid, decidedByName: staffName(myStaffId()) || (S.profile.displayName || "") });
+    if (approve && cur.type === "leave") {
+      batch.set(db.collection("staffDayStatus").doc(cur.date + "_" + cur.staffId),
+        { date: cur.date, staffId: cur.staffId, leaveType: cur.leaveType,
+          updatedBy: S.user.uid, source: "application", applicationId: id });
+    }
+    if (approve && cur.type === "punch-fix") {
+      batch.set(db.collection("attendance").doc(attDocId(cur.date, cur.staffId)),
+        { staffId: cur.staffId, date: cur.date,
+          clockInMin: cur.clockInMin != null ? cur.clockInMin : null,
+          clockOutMin: cur.clockOutMin != null ? cur.clockOutMin : null,
+          memo: "打刻修正申請の承認" + (cur.reason ? "：" + cur.reason : ""),
+          source: "manual", updatedBy: S.user.uid, updatedAt: now }, { merge: true });
+    }
+    await batch.commit();
+    logChange(approve ? "application.approve" : "application.reject", cur.date,
+      staffName(cur.staffId) + " " + (APP_TYPE_LABEL[cur.type] || cur.type));
+    toast(approve ? "承認しました" : "却下しました");
+  } catch (e) { toast(appErrText(e)); }
+  finally {
+    appBusy = false; S.att.rejectConfirmId = "";
+    if (S.tab === "attendance") renderAttendance();
+  }
 }
 async function clockAttendance(kind) {
   const myId = myStaffId();
