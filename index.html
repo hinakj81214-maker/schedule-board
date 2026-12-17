@@ -322,6 +322,25 @@
       .cancel-reason-btn.current { background: var(--danger-soft); box-shadow: inset 0 0 0 1.5px var(--danger); }
       .cancel-reason-btn:disabled { opacity: .45; cursor: default; }
       #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); z-index: 99; background: var(--ink); color: var(--bg); border-radius: 999px; padding: .55rem 1.1rem; font-size: .88rem; box-shadow: var(--shadow); max-width: 92vw; text-align: center; }
+      /* ---------- 新規：指示書依頼用のタップ選択 ---------- */
+      .field .field-label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .3rem; }
+      .tap-group { margin-top: .55rem; }
+      .tap-group-label { display: block; font-size: .82rem; font-weight: 700; color: var(--ink-soft); margin-bottom: .35rem; }
+      .tap-choice-row { display: flex; gap: .45rem; flex-wrap: wrap; }
+      .tap-choice { min-height: 2.9rem; padding: .45rem 1rem; font-size: 1rem; }
+      .tap-choice.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .instruction-box { margin-top: .8rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: .7rem .8rem; }
+      .instruction-text { font-weight: 700; overflow-wrap: anywhere; }
+      /* ---------- 勤怠（打刻） ---------- */
+      .clock-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-top: .7rem; }
+      .clock-btn { min-height: 4.6rem; font-size: 1.3rem; font-weight: 800; border-radius: 12px; }
+      .clock-btn.out { border: 2px solid var(--accent); color: var(--accent); }
+      .clock-times { display: flex; gap: 1.4rem; flex-wrap: wrap; margin-top: .4rem; }
+      .clock-times .ct-label { font-size: .8rem; color: var(--ink-soft); font-weight: 700; display: block; }
+      .clock-times .ct-val { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+      .att-over-row td { background: var(--danger-soft); }
+      .att-over { color: var(--danger); font-weight: 800; }
+      .att-incomplete { color: var(--warn); font-weight: 700; }
       .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
       .seg button { border: none; background: var(--surface); padding: .4rem .8rem; font-weight: 600; min-height: 2.5rem; color: var(--ink-soft); }
       .seg button.active { background: var(--accent); color: var(--accent-ink); }
@@ -332,6 +351,8 @@
         section.tab { display: none !important; }
         section.tab.active { display: block !important; }
         .card { box-shadow: none; border: none; }
+        .req-table-wrap { overflow: visible; }
+        table.grid { font-size: .78rem; }
       }
     </style>
   </head>
@@ -366,7 +387,7 @@
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
             <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
-          <p class="note" style="margin-bottom:.6rem;">「入院中」タブと、居宅向け「状況共有」タブ・居宅用アカウント（権限 <code>kyotaku</code>）を使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。居宅用アカウントは管理タブ「アカウントを作る」で権限「居宅（閲覧のみ）」を選んで作成します（状況共有タブの閲覧だけができ、入力・編集はできません）。</p>
+          <p class="note" style="margin-bottom:.6rem;">「入院中」タブと、居宅向け「状況共有」タブ・居宅用アカウント（権限 <code>kyotaku</code>）を使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。居宅用アカウントは管理タブ「アカウントを作る」で権限「居宅（閲覧のみ）」を選んで作成します（状況共有タブの閲覧だけができ、入力・編集はできません）。「勤怠」タブ（打刻）も同じく、最新のルール全文への貼り替えが必要です。貼り替えるまでは打刻の保存・表示ができません（スタッフは自分の打刻だけ、管理者は全員分を読み書きできます）。</p>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
         </div>
@@ -396,6 +417,7 @@
       <nav class="tabbar" id="tabbar"></nav>
       <main id="mainArea">
         <section class="tab" id="tab-board"></section>
+        <section class="tab" id="tab-attendance"></section>
         <section class="tab" id="tab-oncall"></section>
         <section class="tab" id="tab-care"></section>
         <section class="tab" id="tab-cap"></section>
@@ -485,6 +507,12 @@ const SECURITY_RULES = [
 "    }",
 "    match /specialInstructions/{id} { allow read: if isInternal() || isKyotaku(); allow write: if isManager(); }",
 "    match /hospitalizations/{id} { allow read: if isInternal() || isKyotaku(); allow write: if isManager(); }",
+"    // 勤怠（打刻）：スタッフは自分の打刻のみ読み書き、管理者は全員分。居宅には開放しない",
+"    match /attendance/{id} {",
+"      allow read: if isManager() || isMine(resource.data.staffId);",
+"      allow create: if isManager() || creatingAs(request.resource.data.staffId);",
+"      allow update, delete: if isManager() || isMine(resource.data.staffId);",
+"    }",
 "    match /todos/{todoId} { allow read, write: if isManager(); }",
 "    match /holidays/{date} { allow read: if isInternal(); allow write: if isManager(); }",
 "    match /monthlyRecords/{id} { allow read, write: if isManager(); }",
@@ -584,6 +612,8 @@ const S = {
   ops: { visits: [], records: {}, settings: {} },
   alMonth: monthOf(todayStr()),
   al: { visits: [], assigns: {}, night: [], overrides: {} },
+  attMonth: monthOf(todayStr()),
+  att: { own: [], month: [], statuses: [], visits: [], assigns: {}, night: [], overrides: {}, error: "", filterStaff: "" },
   todos: [],
   users: [],
   unsubs: []
@@ -696,6 +726,7 @@ function showLogin() {
   S.user = null; S.profile = null; clearUnsubs();
   S.hospital = []; S.hospitalError = ""; S.hospitalLoaded = false; S.hospitalUnsub = null;
   S.share = { special: [], care: [], visits: [], loaded: {}, errors: {} };
+  S.att = { own: [], month: [], statuses: [], visits: [], assigns: {}, night: [], overrides: {}, error: "", filterStaff: "" };
   profileLoadPromise = null; profileLoadUid = null; appEnteredUid = null;
   setLoginStatus("");
   const btn = $("#loginBtn");
@@ -785,6 +816,7 @@ function enterApp() {
    ============================================================ */
 const TABS = [
   { id: "board", label: "1日ボード" },
+  { id: "attendance", label: "勤怠" },
   { id: "oncall", label: "オンコール予定表" },
   { id: "care", label: "新規" },
   { id: "cap", label: "上限管理" },
@@ -820,13 +852,13 @@ function switchTab(tab) {
 }
 function tsub(tab, unsub) { (tabSubs[tab] = tabSubs[tab] || []).push(unsub); }
 function initTab(tab) {
-  ({ board: initBoard, oncall: initOncall, care: initCare, cap: initCap, special: initSpecial,
+  ({ board: initBoard, attendance: initAttendance, oncall: initOncall, care: initCare, cap: initCap, special: initSpecial,
      hospital: initHospital, share: initShare,
      tomorrow: initTomorrow, avail: initAvail, ops: initOps, allowance: initAllowance,
      todo: initTodo, admin: initAdmin })[tab]();
 }
 function renderActive() {
-  ({ board: renderBoard, oncall: renderOncall, care: renderCare, cap: renderCap, special: renderSpecial,
+  ({ board: renderBoard, attendance: renderAttendance, oncall: renderOncall, care: renderCare, cap: renderCap, special: renderSpecial,
      hospital: renderHospital, share: renderShare,
      tomorrow: renderTomorrow, avail: renderAvail, ops: renderOps, allowance: renderAllowance,
      todo: renderTodo, admin: renderAdmin })[S.tab]();
@@ -1578,6 +1610,33 @@ function initCare() {
   }, () => {}));
   renderCare();
 }
+/* 指示書の依頼用項目（1回の訪問時間・週の回数・屋外歩行）。
+   未入力（既存データ含む）は表示しない。値は visitDurationMin: 40|60、
+   weeklyVisitCount: 1〜7、outdoorWalk: true|false。未入力は null / 項目なし。 */
+function careInstructionParts(r) {
+  const parts = [];
+  if (r && (+r.visitDurationMin === 40 || +r.visitDurationMin === 60)) parts.push(+r.visitDurationMin + "分");
+  if (r && +r.weeklyVisitCount >= 1 && +r.weeklyVisitCount <= 7) parts.push("週" + (+r.weeklyVisitCount) + "回");
+  if (r && typeof r.outdoorWalk === "boolean") parts.push("屋外歩行" + (r.outdoorWalk ? "あり" : "なし"));
+  return parts;
+}
+function careInstructionSummary(r) { return careInstructionParts(r).join("・"); }
+function careInstructionText(r) {
+  const typeLabel = r.type === "nursing" ? "看護" : r.type === "rehab" ? "リハビリ" : "看護・リハビリ";
+  const head = (r.patientName ? r.patientName + "様 " : "") + "訪問" + typeLabel;
+  return [head].concat(careInstructionParts(r)).join(" ");
+}
+async function copyTextToClipboard(text) {
+  try { await navigator.clipboard.writeText(text); toast("コピーしました"); return; }
+  catch (e) { /* 下のフォールバックへ */ }
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+  ta.remove();
+  toast(ok ? "コピーしました" : "コピーできませんでした。文章を長押し／選択してコピーしてください");
+}
 function renderCare() {
   const el = $("#tab-care"); if (!el || S.tab !== "care") return;
   let html = '<div class="toolbar"><span class="date-title">新規</span><span class="spacer"></span>'
@@ -1594,6 +1653,7 @@ function renderCare() {
       + "｜週回数：看護 " + (r.weeklyNursing || 0) + "回・リハビリ " + (r.weeklyRehab || 0) + "回"
       + (r.desiredWeekday ? "｜希望：" + esc(r.desiredWeekday) + " " + esc(r.desiredAmPm || "") : "")
       + (r.assigneeStaffId ? "｜担当：" + esc(staffName(r.assigneeStaffId)) : "")
+      + (careInstructionSummary(r) ? "｜指示書：" + esc(careInstructionSummary(r)) : "")
       + (r.contractDate ? "｜契約日：" + esc(r.contractDate) : "")
       + (r.firstVisitDate ? "｜初回訪問：" + esc(r.firstVisitDate) : "")
       + (r.memo ? "<br />" + esc(r.memo) : "") + "</p>";
@@ -1609,7 +1669,9 @@ function renderCare() {
         }
         return '<li><label><input type="checkbox" data-check="' + r.id + "|" + it.k + '"' + (done ? " checked" : "") + " /> " + it.label + "</label></li>";
       }).join("") + "</ul>"
-        + '<div class="row-btns" style="margin-top:.5rem;"><button type="button" class="btn small" data-cr-edit="' + r.id + '">編集</button>'
+        + '<div class="row-btns" style="margin-top:.5rem;">'
+        + (careInstructionParts(r).length ? '<button type="button" class="btn small" data-cr-copy="' + r.id + '">指示書依頼文をコピー</button>' : "")
+        + '<button type="button" class="btn small" data-cr-edit="' + r.id + '">編集</button>'
         + '<button type="button" class="btn small danger" data-cr-del="' + r.id + '">削除</button></div>';
     } else {
       const done = CHECKLIST_ITEMS.filter(it => careItemDone(r, cl, it.k)).length;
@@ -1629,6 +1691,10 @@ function renderCare() {
   $$("[data-care-date]", el).forEach(b => b.addEventListener("click", () => {
     const parts = b.dataset.careDate.split("|");
     openCareDatePicker(parts[0], parts[1]);
+  }));
+  $$("[data-cr-copy]", el).forEach(b => b.addEventListener("click", () => {
+    const r = S.care.list.find(x => x.id === b.dataset.crCopy);
+    if (r) copyTextToClipboard(careInstructionText(r));
   }));
   $$("[data-cr-edit]", el).forEach(b => b.addEventListener("click", () => openCareForm(S.care.list.find(r => r.id === b.dataset.crEdit))));
   $$("[data-cr-del]", el).forEach(b => b.addEventListener("click", async () => {
@@ -1699,6 +1765,14 @@ async function saveCareDate(rid, k, ds) {
 function openCareForm(r) {
   r = r || { receivedDate: todayStr(), patientName: "", office: "", careManager: "", type: "nursing", weeklyNursing: 1, weeklyRehab: 0, desiredWeekday: "", desiredAmPm: "", status: "受付", assigneeStaffId: "", contractDate: "", firstVisitDate: "", memo: "" };
   const staffOpts = '<option value="">未定</option>' + visitStaff().map(s => '<option value="' + s.id + '"' + (r.assigneeStaffId === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>").join("");
+  // 指示書の依頼用（タップ選択）。未入力は null。選択中のボタンをもう一度タップすると未入力に戻る
+  const sel = {
+    duration: (+r.visitDurationMin === 40 || +r.visitDurationMin === 60) ? +r.visitDurationMin : null,
+    weekly: (+r.weeklyVisitCount >= 1 && +r.weeklyVisitCount <= 7) ? +r.weeklyVisitCount : null,
+    outdoor: typeof r.outdoorWalk === "boolean" ? (r.outdoorWalk ? "yes" : "no") : null
+  };
+  const choiceBtn = (group, val, label) => '<button type="button" class="btn tap-choice' + (sel[group] === val ? " active" : "")
+    + '" data-care-choice="' + group + "|" + val + '" aria-pressed="' + (sel[group] === val ? "true" : "false") + '">' + label + "</button>";
   openModal("<h2>" + (r.id ? "新規を編集" : "新規を追加") + '</h2><div class="form-grid">'
     + '<div class="field"><label>受付日</label><input type="date" id="cfDate" value="' + esc(r.receivedDate) + '" /></div>'
     + '<div class="field"><label>状態</label><select id="cfStatus">' + ["受付", "対応中", "契約済", "見送り"].map(s => '<option' + (r.status === s ? " selected" : "") + ">" + s + "</option>").join("") + "</select></div>"
@@ -1707,6 +1781,18 @@ function openCareForm(r) {
     + '<div class="field"><label>ケアマネ名</label><input id="cfCm" value="' + esc(r.careManager) + '" /></div>'
     + '<div class="field"><label>種別</label><select id="cfType">' + [["nursing", "看護"], ["rehab", "リハビリ"], ["both", "看護＋リハビリ"]].map(o => '<option value="' + o[0] + '"' + (r.type === o[0] ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select></div>"
     + '<div class="field"><label>担当スタッフ</label><select id="cfAssignee">' + staffOpts + "</select></div>"
+    + '<div class="field full"><span class="field-label">指示書の依頼用（タップで選ぶ・任意）</span>'
+    + '<div class="tap-group"><span class="tap-group-label">1回の訪問時間</span><div class="tap-choice-row">'
+    + choiceBtn("duration", 40, "40分") + choiceBtn("duration", 60, "60分") + "</div></div>"
+    + '<div class="tap-group"><span class="tap-group-label">週の回数</span><div class="tap-choice-row">'
+    + [1, 2, 3, 4, 5, 6, 7].map(n => choiceBtn("weekly", n, "週" + n + "回")).join("") + "</div></div>"
+    + '<div class="tap-group"><span class="tap-group-label">屋外歩行</span><div class="tap-choice-row">'
+    + choiceBtn("outdoor", "yes", "あり") + choiceBtn("outdoor", "no", "なし") + "</div></div>"
+    + '<p class="note" style="margin-top:.45rem;">選択中のボタンをもう一度タップすると未入力に戻ります。下の週回数（看護／リハビリ）の欄とは別に保存されます。</p>'
+    + '<div class="instruction-box"><span class="tap-group-label">指示書依頼文（自動作成）</span>'
+    + '<p class="instruction-text" id="cfInstructionText"></p>'
+    + '<p class="note" id="cfInstructionHint" style="margin-top:.3rem;"></p>'
+    + '<div class="row-btns" style="margin-top:.55rem;"><button type="button" class="btn small" id="cfInstructionCopy">この文章をコピー</button></div></div></div>'
     + '<div class="field"><label>週回数（看護）</label><input type="number" id="cfWn" min="0" value="' + (r.weeklyNursing || 0) + '" /></div>'
     + '<div class="field"><label>週回数（リハビリ）</label><input type="number" id="cfWr" min="0" value="' + (r.weeklyRehab || 0) + '" /></div>'
     + '<div class="field"><label>希望曜日</label><input id="cfWeekday" value="' + esc(r.desiredWeekday || "") + '" placeholder="例：月・木" /></div>'
@@ -1715,8 +1801,34 @@ function openCareForm(r) {
     + '<div class="field"><label>初回訪問日</label><input type="date" id="cfFirst" value="' + esc(r.firstVisitDate || "") + '" /></div>'
     + '<div class="field full"><label>メモ</label><textarea id="cfMemo">' + esc(r.memo || "") + "</textarea></div></div>"
     + '<div class="row-btns"><button type="button" class="btn primary" id="cfSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  const currentInstruction = () => ({
+    patientName: $("#cfPatient").value.trim(), type: $("#cfType").value,
+    visitDurationMin: sel.duration, weeklyVisitCount: sel.weekly,
+    outdoorWalk: sel.outdoor === null ? null : sel.outdoor === "yes"
+  });
+  const updateInstruction = () => {
+    const cur = currentInstruction(), parts = careInstructionParts(cur);
+    $("#cfInstructionText").textContent = parts.length ? careInstructionText(cur) : "訪問時間・週の回数・屋外歩行をタップすると、依頼文がここにできます。";
+    $("#cfInstructionHint").textContent = parts.length && !cur.patientName ? "利用者名を入れると、文章の先頭に入ります。" : "";
+    $("#cfInstructionCopy").disabled = parts.length === 0;
+  };
+  $$("[data-care-choice]").forEach(b => b.addEventListener("click", () => {
+    const pair = b.dataset.careChoice.split("|"), group = pair[0];
+    const val = group === "outdoor" ? pair[1] : +pair[1];
+    sel[group] = sel[group] === val ? null : val;
+    $$('[data-care-choice^="' + group + '|"]').forEach(x => {
+      const on = sel[group] !== null && String(sel[group]) === x.dataset.careChoice.split("|")[1];
+      x.classList.toggle("active", on);
+      x.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    updateInstruction();
+  }));
+  $("#cfPatient").addEventListener("input", updateInstruction);
+  $("#cfType").addEventListener("change", updateInstruction);
+  $("#cfInstructionCopy").onclick = () => copyTextToClipboard(careInstructionText(currentInstruction()));
+  updateInstruction();
   $("#cfSave").onclick = async () => {
-    const data = { receivedDate: $("#cfDate").value, patientName: $("#cfPatient").value.trim(), office: $("#cfOffice").value.trim(), careManager: $("#cfCm").value.trim(), type: $("#cfType").value, weeklyNursing: +$("#cfWn").value || 0, weeklyRehab: +$("#cfWr").value || 0, desiredWeekday: $("#cfWeekday").value.trim(), desiredAmPm: $("#cfAmpm").value, status: $("#cfStatus").value, assigneeStaffId: $("#cfAssignee").value, contractDate: $("#cfContract").value, firstVisitDate: $("#cfFirst").value, memo: $("#cfMemo").value };
+    const data = { receivedDate: $("#cfDate").value, patientName: $("#cfPatient").value.trim(), office: $("#cfOffice").value.trim(), careManager: $("#cfCm").value.trim(), type: $("#cfType").value, weeklyNursing: +$("#cfWn").value || 0, weeklyRehab: +$("#cfWr").value || 0, visitDurationMin: sel.duration, weeklyVisitCount: sel.weekly, outdoorWalk: sel.outdoor === null ? null : sel.outdoor === "yes", desiredWeekday: $("#cfWeekday").value.trim(), desiredAmPm: $("#cfAmpm").value, status: $("#cfStatus").value, assigneeStaffId: $("#cfAssignee").value, contractDate: $("#cfContract").value, firstVisitDate: $("#cfFirst").value, memo: $("#cfMemo").value };
     try {
       const batch = db.batch();
       let rid = r.id;
@@ -2557,25 +2669,26 @@ function initAllowance() {
 function allowanceStaff() {
   return S.staff.filter(s => (s.profession === "NS" || s.profession === "PT" || s.profession === "OT") && s.status !== "childcare-leave");
 }
-function calcAllowance(staffId) {
+function calcAllowance(staffId, data) {
+  const al = data || S.al; // 勤怠タブの月次集計からも同じ計算を使う（data は al と同じ形）
   // 対象の決めごと：オンコール手当・出動手当は看護師のみ。休日出勤手当は看護師・PT・OT。事務はどちらも対象外
   const prof = (staffById(staffId) || {}).profession;
   const isNurse = prof === "NS";
   const holidayEligible = isNurse || prof === "PT" || prof === "OT";
   // オンコール手当：平日3,000円・休日6,000円（看護師のみ）
   let ocDays = 0, ocOff = 0;
-  if (isNurse) Object.keys(S.al.assigns).forEach(ds => { if (S.al.assigns[ds].staffId === staffId) { if (isOffDay(ds)) ocOff++; else ocDays++; } });
+  if (isNurse) Object.keys(al.assigns).forEach(ds => { if (al.assigns[ds].staffId === staffId) { if (isOffDay(ds)) ocOff++; else ocDays++; } });
   let oncall = ocDays * 3000 + ocOff * 6000;
   // 休日出勤：土日祝の訪問（予定）時間。60分2,000円＝30分1,000円、30分未満は切り捨て（仮ルール）。看護師・PT・OTが対象
   let holMin = 0;
-  if (holidayEligible) S.al.visits.filter(v => v.staffId === staffId && v.status !== "cancelled" && (v.kind === "visit" || v.kind === "emergency") && isOffDay(v.date))
+  if (holidayEligible) al.visits.filter(v => v.staffId === staffId && v.status !== "cancelled" && (v.kind === "visit" || v.kind === "emergency") && isOffDay(v.date))
     .forEach(v => holMin += v.endMin - v.startMin);
   let holiday = Math.floor(holMin / 30) * 1000;
   // オンコール出動：夜間訪問の記録。30分単位・切り上げ、1単位3,000円（60分6,000円）（看護師のみ）
   let units = 0, dispatchCount = 0;
-  if (isNurse) S.al.night.filter(n => n.staffId === staffId).forEach(n => { units += Math.ceil((n.durationMin || 0) / 30); dispatchCount++; });
+  if (isNurse) al.night.filter(n => n.staffId === staffId).forEach(n => { units += Math.ceil((n.durationMin || 0) / 30); dispatchCount++; });
   let dispatch = units * 3000;
-  const ov = S.al.overrides;
+  const ov = al.overrides;
   // 対象外の職種には、手動修正値が残っていても反映しない
   const applied = {
     oncall: isNurse && ov[staffId + "_oncall"] ? ov[staffId + "_oncall"].amount : oncall,
@@ -2639,6 +2752,349 @@ function downloadAllowanceCsv() {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   a.download = "手当チェック_" + S.alMonth + ".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ============================================================
+   勤怠（打刻・月次集計）
+   保存先は attendance コレクション。ドキュメントIDは「日付_職員ID」で
+   1日1件に固定する。スタッフは自分の打刻のみ読み書き、管理者は全員分
+   （Security Rulesでも同じ範囲。居宅には開放しない）。
+   労働時間は退勤−出勤（休憩は引かない）。残業は勤務形態の終了時刻を
+   超えた分。有給・半休は staffDayStatus、月末手当は calcAllowance を使う。
+   有給の付与日数は職員名簿（staff.paidLeaveGrantDays / paidLeaveGrantDate）に
+   管理者が登録し、付与日以降の取得分（半休は0.5日）を引いて残りを出す。
+   ============================================================ */
+let attBusy = false;
+function attDocId(date, staffId) { return date + "_" + staffId; }
+function attErrText(e) {
+  if (e && e.code === "permission-denied") {
+    return "勤怠データを読み書きできませんでした。FirebaseのSecurity Rulesに attendance のルールがまだ追加されていない可能性があります。"
+      + "ログイン画面の「はじめての設定」にあるルール全文をコピーし、Firebaseコンソールの Firestore Database →「ルール」に貼り替えて「公開」してから、もう一度試してください。";
+  }
+  return errText(e);
+}
+function attWorkMin(r) {
+  if (!r || r.clockInMin == null || r.clockOutMin == null) return null;
+  return Math.max(0, r.clockOutMin - r.clockInMin);
+}
+function attOvertimeMin(r, s) {
+  if (!r || r.clockOutMin == null) return 0;
+  return Math.max(0, r.clockOutMin - workEndMin(s));
+}
+function fmtHoursMin(min) {
+  if (min == null) return "―";
+  return Math.floor(min / 60) + "時間" + pad2(min % 60) + "分";
+}
+function fmtDays(n) { return String(Math.round(n * 10) / 10).replace(/\.0$/, "") + "日"; }
+function fmtTimeInput(min) { return min == null ? "" : pad2(Math.floor(min / 60)) + ":" + pad2(min % 60); }
+/* 有給・半休の取得数（staffDayStatus から。from/to は任意） */
+function leaveCounts(staffId, from, to) {
+  let paid = 0, half = 0;
+  S.att.statuses.forEach(st => {
+    if (st.staffId !== staffId) return;
+    if (from && st.date < from) return;
+    if (to && st.date > to) return;
+    if (st.leaveType === "paid") paid++;
+    else if (st.leaveType === "half-am" || st.leaveType === "half-pm") half++;
+  });
+  return { paid: paid, half: half, days: paid + half * 0.5 };
+}
+function paidLeaveBalance(s) {
+  if (!s || s.paidLeaveGrantDays == null || s.paidLeaveGrantDays === "") return null;
+  const grant = +s.paidLeaveGrantDays;
+  const taken = leaveCounts(s.id, s.paidLeaveGrantDate || "", "").days;
+  return { grant: grant, taken: taken, remain: grant - taken };
+}
+function attMonthRecords(staffId) {
+  return S.att.month.filter(r => r.staffId === staffId);
+}
+function attSummary(records, s) {
+  let workDays = 0, workMin = 0, overtimeMin = 0;
+  records.forEach(r => {
+    if (r.clockInMin != null) workDays++;
+    const w = attWorkMin(r); if (w != null) workMin += w;
+    overtimeMin += attOvertimeMin(r, s);
+  });
+  return { workDays: workDays, workMin: workMin, overtimeMin: overtimeMin };
+}
+function initAttendance() {
+  if (tabSubs.attendance) { tabSubs.attendance.forEach(u => { try { u(); } catch (e) {} }); tabSubs.attendance = []; }
+  S.att.error = "";
+  const m = S.attMonth, myId = myStaffId();
+  const onAttErr = e => { S.att.error = attErrText(e); if (S.tab === "attendance") renderAttendance(); };
+  const onAttOk = () => { if (S.att.error) S.att.error = ""; };
+  // 自分の打刻（今日の打刻と、スタッフの月一覧に使う。全期間分を取って月は画面側で絞る）
+  if (myId) {
+    tsub("attendance", db.collection("attendance").where("staffId", "==", myId).onSnapshot(snap => {
+      onAttOk();
+      S.att.own = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      if (S.tab === "attendance") renderAttendance();
+    }, onAttErr));
+  }
+  // 有給・半休（管理者は全員分、スタッフは自分の分だけ）
+  if (isManager()) {
+    tsub("attendance", db.collection("staffDayStatus").onSnapshot(snap => {
+      S.att.statuses = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      if (S.tab === "attendance") renderAttendance();
+    }, () => {}));
+  } else if (myId) {
+    tsub("attendance", db.collection("staffDayStatus").where("staffId", "==", myId).onSnapshot(snap => {
+      S.att.statuses = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      if (S.tab === "attendance") renderAttendance();
+    }, () => {}));
+  }
+  if (isManager()) {
+    const q = col => db.collection(col).where("date", ">=", monthStart(m)).where("date", "<=", monthEnd(m));
+    tsub("attendance", q("attendance").onSnapshot(snap => {
+      onAttOk();
+      S.att.month = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      if (S.tab === "attendance") renderAttendance();
+    }, onAttErr));
+    // 月末手当の合計（手当チェックと同じデータ・同じ計算）
+    tsub("attendance", q("visits").onSnapshot(snap => { S.att.visits = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); if (S.tab === "attendance") renderAttendance(); }, () => {}));
+    tsub("attendance", q("oncallAssignments").onSnapshot(snap => { S.att.assigns = {}; snap.docs.forEach(d => S.att.assigns[d.data().date] = d.data()); if (S.tab === "attendance") renderAttendance(); }, () => {}));
+    tsub("attendance", q("nightVisits").onSnapshot(snap => { S.att.night = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); if (S.tab === "attendance") renderAttendance(); }, () => {}));
+    tsub("attendance", db.collection("oncallAllowanceAmounts").where("month", "==", m).onSnapshot(snap => {
+      S.att.overrides = {}; snap.docs.forEach(d => { const r = d.data(); S.att.overrides[r.staffId + "_" + r.kind] = Object.assign({ id: d.id }, r); });
+      if (S.tab === "attendance") renderAttendance();
+    }, () => {}));
+  }
+  renderAttendance();
+}
+function attRecordNote(r) {
+  const notes = [];
+  if (r.clockInMin == null) notes.push('<span class="att-incomplete">出勤未打刻</span>');
+  else if (r.clockOutMin == null && r.date < todayStr()) notes.push('<span class="att-incomplete">退勤未打刻</span>');
+  if (r.source === "manual") notes.push("手動修正");
+  if (r.memo) notes.push(esc(r.memo));
+  return notes.join("｜");
+}
+function renderAttendance() {
+  const el = $("#tab-attendance"); if (!el || S.tab !== "attendance") return;
+  const m = S.attMonth, myId = myStaffId(), today = todayStr();
+  const ownToday = myId ? (S.att.own.find(r => r.date === today) || null) : null;
+  const clockedIn = !!(ownToday && ownToday.clockInMin != null);
+  const clockedOut = !!(ownToday && ownToday.clockOutMin != null);
+  let html = '<div class="toolbar no-print"><span class="date-title">勤怠</span>'
+    + '<input type="month" id="attMonth" value="' + m + '" aria-label="表示する月" /><span class="spacer"></span>'
+    + (isManager() ? '<button type="button" class="btn small" id="attAdd">＋ 打刻を追加</button>'
+      + '<button type="button" class="btn small" id="attCsv">月次集計CSV（本社送付用）</button>' : "")
+    + "</div>";
+  if (S.att.error) html += '<div class="msg-warn" style="margin:0 0 .8rem;">' + esc(S.att.error) + "</div>";
+  // --- 今日の打刻 ---
+  html += '<div class="card no-print"><h2>今日の打刻（' + fmtDateJP(today) + "）</h2>";
+  if (!myId) {
+    html += '<p class="note">このアカウントは職員名簿と連携されていないため、打刻できません。'
+      + (isManager() ? "管理タブで自分のアカウントと職員名簿を連携してください。" : "管理者に連携を依頼してください。") + "</p>";
+  } else {
+    const statusLabel = clockedOut ? "退勤済み" : clockedIn ? "勤務中" : "未出勤";
+    html += '<p class="note">' + esc(staffName(myId)) + ' さん　<span class="badge ' + (clockedIn && !clockedOut ? "ok" : "") + '">' + statusLabel + "</span></p>"
+      + '<div class="clock-times">'
+      + '<span><span class="ct-label">出勤</span><span class="ct-val">' + (clockedIn ? fmtMin(ownToday.clockInMin) : "―:――") + "</span></span>"
+      + '<span><span class="ct-label">退勤</span><span class="ct-val">' + (clockedOut ? fmtMin(ownToday.clockOutMin) : "―:――") + "</span></span>"
+      + (clockedIn && clockedOut ? '<span><span class="ct-label">労働時間</span><span class="ct-val">' + fmtHoursMin(attWorkMin(ownToday)) + "</span></span>" : "")
+      + "</div>"
+      + '<div class="clock-grid">'
+      + '<button type="button" class="btn primary clock-btn" id="attClockIn"' + (clockedIn || attBusy || S.att.error ? " disabled" : "") + ">出勤</button>"
+      + '<button type="button" class="btn clock-btn out" id="attClockOut"' + (!clockedIn || clockedOut || attBusy || S.att.error ? " disabled" : "") + ">退勤</button>"
+      + "</div>"
+      + '<p class="note" style="margin-top:.6rem;">直行直帰のため、スマホからどこでも押せます。押し忘れ・押し間違いは管理者が修正できます。</p>';
+  }
+  html += "</div>";
+  // --- 自分の今月（選択中の月） ---
+  if (myId) {
+    const me = staffById(myId);
+    const ownMonth = S.att.own.filter(r => monthOf(r.date) === m).sort((a, b) => a.date < b.date ? -1 : 1);
+    const sum = attSummary(ownMonth, me);
+    const leave = leaveCounts(myId, monthStart(m), monthEnd(m));
+    const bal = paidLeaveBalance(me);
+    html += '<div class="card no-print"><h2>自分の' + fmtMonthJP(m) + '</h2><div class="stat-row">'
+      + '<span class="stat">出勤日数 <b>' + sum.workDays + "</b>日</span>"
+      + '<span class="stat">労働時間 <b>' + fmtHoursMin(sum.workMin) + "</b></span>"
+      + '<span class="stat">残業 <b' + (sum.overtimeMin > 2700 ? ' class="att-over"' : "") + ">" + fmtHoursMin(sum.overtimeMin) + "</b></span>"
+      + '<span class="stat">有給取得 <b>' + leave.paid + "</b>日・半休 <b>" + leave.half + "</b>回</span>"
+      + '<span class="stat">有給残 <b>' + (bal ? fmtDays(bal.remain) : "未登録") + "</b>" + (bal ? "（付与" + fmtDays(bal.grant) + "）" : "") + "</span>"
+      + "</div>";
+    if (!isManager()) {
+      if (ownMonth.length === 0) html += '<p class="note">この月の打刻はまだありません。</p>';
+      else {
+        html += '<div class="req-table-wrap"><table class="grid"><tr><th>日付</th><th>出勤</th><th>退勤</th><th class="num">労働時間</th><th>備考</th></tr>';
+        ownMonth.forEach(r => {
+          html += "<tr><td>" + fmtDateJP(r.date) + "</td><td>" + (r.clockInMin != null ? fmtMin(r.clockInMin) : "―")
+            + "</td><td>" + (r.clockOutMin != null ? fmtMin(r.clockOutMin) : "―")
+            + '</td><td class="num">' + fmtHoursMin(attWorkMin(r)) + "</td><td>" + attRecordNote(r) + "</td></tr>";
+        });
+        html += "</table></div>";
+      }
+    }
+    html += "</div>";
+  }
+  // --- 管理者：月次集計＋全員の打刻 ---
+  if (isManager()) {
+    html += '<div class="card"><h2>勤怠 月次集計（' + fmtMonthJP(m) + '）</h2>'
+      + '<div class="req-table-wrap"><table class="grid"><tr><th>スタッフ</th><th class="num">出勤日数</th><th class="num">労働時間合計</th><th class="num">残業時間</th><th>有給・半休</th><th>有給残</th><th class="num">月末手当合計</th></tr>';
+    boardStaffRows().forEach(s => {
+      const sum = attSummary(attMonthRecords(s.id), s);
+      const leave = leaveCounts(s.id, monthStart(m), monthEnd(m));
+      const bal = paidLeaveBalance(s);
+      const over = sum.overtimeMin > 2700; // 月45時間超（36協定の目安）
+      html += '<tr' + (over ? ' class="att-over-row"' : "") + "><td>" + esc(s.name)
+        + ' <span class="note">(' + esc(PROF_LABEL[s.profession] || s.profession) + "／" + esc(empLabel(s)) + ")</span></td>"
+        + '<td class="num">' + sum.workDays + '日</td><td class="num">' + fmtHoursMin(sum.workMin) + "</td>"
+        + '<td class="num">' + (over ? '<span class="att-over">' + fmtHoursMin(sum.overtimeMin) + "（45時間超）</span>" : fmtHoursMin(sum.overtimeMin)) + "</td>"
+        + "<td>有給 " + leave.paid + "日／半休 " + leave.half + "回</td>"
+        + "<td>" + (bal ? fmtDays(bal.remain) + ' <span class="note">（付与' + fmtDays(bal.grant) + "）</span>" : "未登録")
+        + ' <button type="button" class="btn small no-print" data-att-grant="' + s.id + '">' + (bal ? "変更" : "付与を登録") + "</button></td>"
+        + '<td class="num">' + (s.profession === "admin" ? "―" : yen(calcAllowance(s.id, S.att).total)) + "</td></tr>";
+    });
+    html += "</table></div>"
+      + '<p class="note" style="margin-top:.6rem;">残業時間は、勤務形態の終了時刻を超えた分の合計です。月45時間を超えた人は赤く表示します（36協定の目安）。労働時間は退勤−出勤で、休憩時間は引いていません。退勤が未打刻の日は労働時間に含みません。有給残は、付与日以降に取得した分（半休は0.5日）を付与日数から引いたものです。月末手当は手当チェックと同じ計算です（事務は対象外）。本社送付用には上の「月次集計CSV」をダウンロードしてください。印刷・PDFはブラウザの印刷を使うと、この月次集計の表だけが出ます。</p></div>';
+    // 全員の打刻一覧（修正用）
+    const filterStaff = S.att.filterStaff;
+    const list = S.att.month.filter(r => !filterStaff || r.staffId === filterStaff)
+      .sort((a, b) => a.date === b.date ? String(staffName(a.staffId)).localeCompare(String(staffName(b.staffId)), "ja") : (a.date < b.date ? 1 : -1));
+    html += '<div class="card no-print"><h2>全員の打刻（' + fmtMonthJP(m) + '）</h2>'
+      + '<div class="toolbar"><select id="attFilterStaff" aria-label="スタッフで絞り込む"><option value="">全員</option>'
+      + boardStaffRows().map(s => '<option value="' + s.id + '"' + (filterStaff === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>").join("")
+      + '</select><span class="note">' + list.length + "件</span></div>";
+    if (list.length === 0) html += '<p class="note">この月の打刻はまだありません。</p>';
+    else {
+      html += '<div class="req-table-wrap"><table class="grid"><tr><th>日付</th><th>スタッフ</th><th>出勤</th><th>退勤</th><th class="num">労働時間</th><th>備考</th><th></th></tr>';
+      list.forEach(r => {
+        html += "<tr><td>" + fmtDateJP(r.date) + "</td><td>" + esc(staffName(r.staffId)) + "</td><td>"
+          + (r.clockInMin != null ? fmtMin(r.clockInMin) : "―") + "</td><td>" + (r.clockOutMin != null ? fmtMin(r.clockOutMin) : "―")
+          + '</td><td class="num">' + fmtHoursMin(attWorkMin(r)) + "</td><td>" + attRecordNote(r) + "</td>"
+          + '<td><button type="button" class="btn small" data-att-edit="' + r.id + '">修正</button></td></tr>';
+      });
+      html += "</table></div>";
+    }
+    html += "</div>";
+  }
+  el.innerHTML = html;
+  $("#attMonth").onchange = e => { if (e.target.value) { S.attMonth = e.target.value; initAttendance(); } };
+  const inBtn = $("#attClockIn"); if (inBtn) inBtn.onclick = () => clockAttendance("in");
+  const outBtn = $("#attClockOut"); if (outBtn) outBtn.onclick = () => clockAttendance("out");
+  const csvBtn = $("#attCsv"); if (csvBtn) csvBtn.onclick = downloadAttendanceCsv;
+  const addBtn = $("#attAdd"); if (addBtn) addBtn.onclick = () => openAttendanceForm(null);
+  const filter = $("#attFilterStaff");
+  if (filter) filter.onchange = e => { S.att.filterStaff = e.target.value; renderAttendance(); };
+  $$("[data-att-edit]", el).forEach(b => b.addEventListener("click", () =>
+    openAttendanceForm(S.att.month.find(r => r.id === b.dataset.attEdit) || null)));
+  $$("[data-att-grant]", el).forEach(b => b.addEventListener("click", () =>
+    openPaidLeaveGrantForm(staffById(b.dataset.attGrant))));
+}
+async function clockAttendance(kind) {
+  const myId = myStaffId();
+  if (!myId || attBusy) return;
+  const today = todayStr(), now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const cur = S.att.own.find(r => r.date === today) || null;
+  attBusy = true; renderAttendance();
+  try {
+    const ref = db.collection("attendance").doc(attDocId(today, myId));
+    if (kind === "in") {
+      if (cur && cur.clockInMin != null) { toast("今日はすでに出勤打刻済みです"); return; }
+      await ref.set({ staffId: myId, date: today, clockInMin: nowMin, clockInAt: now.toISOString(),
+        clockOutMin: cur && cur.clockOutMin != null ? cur.clockOutMin : null,
+        updatedAt: now.toISOString() }, { merge: true });
+      toast("出勤を打刻しました（" + fmtMin(nowMin) + "）");
+    } else {
+      if (!cur || cur.clockInMin == null) { toast("先に出勤を打刻してください"); return; }
+      if (cur.clockOutMin != null) { toast("今日はすでに退勤打刻済みです"); return; }
+      await ref.update({ clockOutMin: nowMin, clockOutAt: now.toISOString(), updatedAt: now.toISOString() });
+      toast("退勤を打刻しました（" + fmtMin(nowMin) + "）");
+    }
+    logChange("attendance." + kind, today, staffName(myId) + " " + fmtMin(nowMin));
+  } catch (e) { toast(attErrText(e)); }
+  finally { attBusy = false; if (S.tab === "attendance") renderAttendance(); }
+}
+/* 管理者による打刻の追加・修正（押し忘れ対応） */
+function openAttendanceForm(rec) {
+  if (!isManager()) return;
+  const isNew = !rec;
+  rec = rec || { staffId: S.att.filterStaff || (boardStaffRows()[0] || {}).id || "",
+    date: S.attMonth === monthOf(todayStr()) ? todayStr() : monthStart(S.attMonth),
+    clockInMin: null, clockOutMin: null, memo: "" };
+  const staffOpts = boardStaffRows().map(s => '<option value="' + s.id + '"' + (rec.staffId === s.id ? " selected" : "") + ">" + esc(s.name) + "（" + esc(PROF_LABEL[s.profession] || s.profession) + "）</option>").join("");
+  openModal("<h2>" + (isNew ? "打刻を追加" : "打刻を修正") + '</h2><div class="form-grid">'
+    + '<div class="field"><label>スタッフ</label><select id="atStaff">' + staffOpts + "</select></div>"
+    + '<div class="field"><label>日付</label><input type="date" id="atDate" value="' + esc(rec.date) + '" /></div>'
+    + '<div class="field"><label>出勤時刻（空欄＝未打刻）</label><input type="time" id="atIn" value="' + fmtTimeInput(rec.clockInMin) + '" step="60" /></div>'
+    + '<div class="field"><label>退勤時刻（空欄＝未打刻）</label><input type="time" id="atOut" value="' + fmtTimeInput(rec.clockOutMin) + '" step="60" /></div>'
+    + '<div class="field full"><label>メモ（修正理由など）</label><input id="atMemo" value="' + esc(rec.memo || "") + '" /></div></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="atSave">保存</button>'
+    + (isNew ? "" : '<button type="button" class="btn danger" id="atDel">この打刻を削除</button>')
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  $("#atSave").onclick = async () => {
+    const staffId = $("#atStaff").value, date = $("#atDate").value;
+    const inVal = $("#atIn").value, outVal = $("#atOut").value;
+    if (!staffId || !date) { toast("スタッフと日付を選んでください"); return; }
+    if (!inVal && !outVal) { toast("出勤・退勤のどちらかの時刻を入れてください"); return; }
+    const inMin = inVal ? minOf(inVal) : null, outMin = outVal ? minOf(outVal) : null;
+    if (inMin != null && outMin != null && outMin <= inMin) { toast("退勤時刻は出勤時刻より後にしてください"); return; }
+    const data = { staffId: staffId, date: date, clockInMin: inMin, clockOutMin: outMin,
+      memo: $("#atMemo").value.trim(), source: "manual", updatedBy: S.user.uid, updatedAt: new Date().toISOString() };
+    try {
+      const batch = db.batch();
+      batch.set(db.collection("attendance").doc(attDocId(date, staffId)), data, { merge: true });
+      if (!isNew && rec.id !== attDocId(date, staffId)) batch.delete(db.collection("attendance").doc(rec.id));
+      await batch.commit();
+      logChange("attendance.edit", date, staffName(staffId) + " " + (inMin != null ? fmtMin(inMin) : "―") + "〜" + (outMin != null ? fmtMin(outMin) : "―"));
+      closeModal(); toast("保存しました");
+    } catch (e) { toast(attErrText(e)); }
+  };
+  const del = $("#atDel");
+  if (del) del.onclick = async () => {
+    try {
+      await db.collection("attendance").doc(rec.id).delete();
+      logChange("attendance.delete", rec.date, staffName(rec.staffId));
+      closeModal(); toast("削除しました");
+    } catch (e) { toast(attErrText(e)); }
+  };
+}
+/* 有給の付与日数の登録（管理者のみ。職員名簿に保存する） */
+function openPaidLeaveGrantForm(s) {
+  if (!isManager() || !s) return;
+  const bal = paidLeaveBalance(s);
+  openModal("<h2>" + esc(s.name) + ' さんの有給付与</h2>'
+    + '<p class="note">付与日から今日までに取得した分（有給1日・半休0.5日）を引いて、残りを表示します。'
+    + (bal ? "現在の残りは" + fmtDays(bal.remain) + "（付与" + fmtDays(bal.grant) + "・取得" + fmtDays(bal.taken) + "）です。" : "") + "</p>"
+    + '<div class="form-grid" style="margin-top:.7rem;">'
+    + '<div class="field"><label>付与日数（空欄＝未登録に戻す）</label><input type="number" id="pgDays" min="0" step="0.5" value="' + (s.paidLeaveGrantDays == null ? "" : s.paidLeaveGrantDays) + '" /></div>'
+    + '<div class="field"><label>付与日</label><input type="date" id="pgDate" value="' + esc(s.paidLeaveGrantDate || "") + '" /></div></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="pgSave">保存</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  $("#pgSave").onclick = async () => {
+    const v = $("#pgDays").value;
+    const data = v === ""
+      ? { paidLeaveGrantDays: null, paidLeaveGrantDate: "" }
+      : { paidLeaveGrantDays: Math.max(0, +v || 0), paidLeaveGrantDate: $("#pgDate").value || "" };
+    try {
+      await db.collection("staff").doc(s.id).update(data);
+      logChange("paidLeaveGrant", s.id, s.name + " " + (v === "" ? "未登録" : fmtDays(data.paidLeaveGrantDays) + "（" + (data.paidLeaveGrantDate || "付与日なし") + "）"));
+      closeModal(); toast("保存しました");
+    } catch (e) { toast(errText(e)); }
+  };
+}
+
+function downloadAttendanceCsv() {
+  const m = S.attMonth;
+  const lines = [["スタッフ", "職種", "勤務形態", "出勤日数", "労働時間（分）", "労働時間", "残業時間（分）", "残業時間", "有給（日）", "半休（回）", "有給残（日）", "有給付与日数", "月末手当合計（円）"]];
+  boardStaffRows().forEach(s => {
+    const sum = attSummary(attMonthRecords(s.id), s);
+    const leave = leaveCounts(s.id, monthStart(m), monthEnd(m));
+    const bal = paidLeaveBalance(s);
+    lines.push([s.name, PROF_LABEL[s.profession] || s.profession, empLabel(s), sum.workDays,
+      sum.workMin, fmtHoursMin(sum.workMin), sum.overtimeMin, fmtHoursMin(sum.overtimeMin),
+      leave.paid, leave.half, bal ? Math.round(bal.remain * 10) / 10 : "", bal ? bal.grant : "",
+      s.profession === "admin" ? "" : calcAllowance(s.id, S.att).total]);
+  });
+  const csv = "\uFEFF" + lines.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "勤怠月次集計_" + m + ".csv";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
