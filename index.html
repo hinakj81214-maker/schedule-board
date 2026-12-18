@@ -488,6 +488,17 @@
       .order-label { flex: 1; font-weight: 700; min-width: 0; }
       .order-btns { display: flex; gap: .4rem; }
       .order-btn { min-width: 3rem; min-height: 3rem; font-size: 1.1rem; padding: .3rem .6rem; }
+      /* ---------- 紹介元 ---------- */
+      .ref-nums { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .45rem; }
+      .ref-num { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: .3rem .6rem; font-size: .85rem; }
+      .ref-num b { font-size: 1rem; }
+      .ref-cms { margin-top: .6rem; border-top: 1px solid var(--line); padding-top: .45rem; }
+      .ref-cm-row { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; padding: .3rem 0; border-bottom: 1px dashed var(--line); }
+      .ref-cm-row:last-child { border-bottom: none; }
+      .ref-cm-name { font-weight: 700; min-width: 6rem; }
+      .ref-cm-meta { color: var(--ink-soft); font-size: .88rem; }
+      .item.sales-stale { background: var(--warn-soft); border-color: var(--warn); }
+      .section-title { font-size: 1.15rem; font-weight: 800; margin: 1.1rem 0 .5rem; }
       @media print {
         .app-head, .tabbar, .no-print { display: none !important; }
         body { background: #fff; }
@@ -534,7 +545,7 @@
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
             <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
-          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算と介護保険期限はスタッフ閲覧のみ、管理者が登録・編集できます。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます。研修記録はスタッフ閲覧のみ、管理者が入力・編集できます）。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。</p>
+          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「指示書期限」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限・指示書期限はスタッフ閲覧のみ、管理者が登録・編集できます。紹介元は管理者だけが見て読み書きでき、スタッフは使えません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます。研修記録はスタッフ閲覧のみ、管理者が入力・編集できます）。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。</p>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
         </div>
@@ -568,11 +579,13 @@
         <section class="tab" id="tab-training"></section>
         <section class="tab" id="tab-oncall"></section>
         <section class="tab" id="tab-care"></section>
+        <section class="tab" id="tab-referral"></section>
         <section class="tab" id="tab-cap"></section>
         <section class="tab" id="tab-special"></section>
         <section class="tab" id="tab-hospital"></section>
         <section class="tab" id="tab-addons"></section>
         <section class="tab" id="tab-carecert"></section>
+        <section class="tab" id="tab-instruction"></section>
         <section class="tab" id="tab-tomorrow"></section>
         <section class="tab" id="tab-avail"></section>
         <section class="tab" id="tab-ops"></section>
@@ -660,6 +673,10 @@ const SECURITY_RULES = [
 "    match /addons/{id} { allow read: if isInternal(); allow write: if isManager(); }",
 "    // 介護保険期限（要介護認定の有効期限）：スタッフは閲覧のみ、管理者は読み書き可",
 "    match /careCertifications/{id} { allow read: if isInternal(); allow write: if isManager(); }",
+"    // 指示書期限（訪問看護指示書の有効期限）：スタッフは閲覧のみ、管理者は読み書き可",
+"    match /instructionSheets/{id} { allow read: if isInternal(); allow write: if isManager(); }",
+"    // 紹介元（営業先リスト）：管理者だけ読み書き可。スタッフ・居宅は不可",
+"    match /referralSources/{id} { allow read, write: if isManager(); }",
 "    // 勤怠（打刻）：スタッフは自分の打刻のみ読み書き、管理者は全員分",
 "    match /attendance/{id} {",
 "      allow read: if isManager() || isMine(resource.data.staffId);",
@@ -769,6 +786,8 @@ const S = {
   hospital: [], hospitalError: "", hospitalLoaded: false, hospitalUnsub: null,
   addons: { list: [], error: "", loaded: false },
   careCert: { list: [], error: "", loaded: false }, careCertUnsub: null,
+  instruction: { list: [], error: "", loaded: false }, instructionUnsub: null,
+  referral: { careList: [], sources: [], month: monthOf(todayStr()), careError: "", salesError: "", careLoaded: false, salesLoaded: false },
   specialMonth: monthOf(todayStr()),
   opsMonth: monthOf(todayStr()),
   ops: { visits: [], records: {}, settings: {} },
@@ -1058,6 +1077,8 @@ function enterApp() {
   subscribeHospitalizations();
   // 介護保険期限はタブの件数バッジのため常時購読する
   subscribeCareCertifications();
+  // 指示書期限もタブの件数バッジのため常時購読する
+  subscribeInstructionSheets();
   switchTab("board");
 }
 
@@ -1070,11 +1091,13 @@ const TABS = [
   { id: "training", label: "研修記録" },
   { id: "oncall", label: "オンコール予定表" },
   { id: "care", label: "新規" },
+  { id: "referral", label: "紹介元", manager: true },
   { id: "cap", label: "上限管理" },
   { id: "special", label: "特指示" },
   { id: "hospital", label: "入院中" },
   { id: "addons", label: "加算" },
   { id: "carecert", label: "介護保険期限" },
+  { id: "instruction", label: "指示書期限" },
   { id: "tomorrow", label: "明日の確認" },
   { id: "avail", label: "空き枠", manager: true },
   { id: "ops", label: "月次運営", manager: true },
@@ -1102,10 +1125,12 @@ function buildTabs() {
   const bar = $("#tabbar"), keepScroll = bar ? bar.scrollLeft : 0;
   if (!bar) return;
   const certCount = careCertBadgeCount();
+  const instCount = instructionBadgeCount();
   bar.innerHTML = orderedTabs()
     .map(t => '<button type="button" class="tab-btn' + (S.tab === t.id ? " active" : "") + '" data-tab="' + t.id + '">' + t.label
       + (t.id === "attendance" && isManager() && S.pendingAppCount > 0 ? '<span class="tab-badge">' + S.pendingAppCount + "</span>" : "")
       + (t.id === "carecert" && certCount > 0 ? '<span class="tab-badge">' + certCount + "</span>" : "")
+      + (t.id === "instruction" && instCount > 0 ? '<span class="tab-badge">' + instCount + "</span>" : "")
       + "</button>").join("");
   $$("#tabbar .tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
   bar.scrollLeft = keepScroll;
@@ -1123,13 +1148,13 @@ function switchTab(tab) {
 function tsub(tab, unsub) { (tabSubs[tab] = tabSubs[tab] || []).push(unsub); }
 function initTab(tab) {
   ({ board: initBoard, attendance: initAttendance, training: initTraining, oncall: initOncall, care: initCare, cap: initCap, special: initSpecial,
-     hospital: initHospital, addons: initAddons, carecert: initCareCert,
+     hospital: initHospital, addons: initAddons, carecert: initCareCert, instruction: initInstruction, referral: initReferral,
      tomorrow: initTomorrow, avail: initAvail, ops: initOps, allowance: initAllowance,
      todo: initTodo, admin: initAdmin, settings: initSettings })[tab]();
 }
 function renderActive() {
   ({ board: renderBoard, attendance: renderAttendance, training: renderTraining, oncall: renderOncall, care: renderCare, cap: renderCap, special: renderSpecial,
-     hospital: renderHospital, addons: renderAddons, carecert: renderCareCert,
+     hospital: renderHospital, addons: renderAddons, carecert: renderCareCert, instruction: renderInstruction, referral: renderReferral,
      tomorrow: renderTomorrow, avail: renderAvail, ops: renderOps, allowance: renderAllowance,
      todo: renderTodo, admin: renderAdmin, settings: renderSettings })[S.tab]();
 }
@@ -3035,6 +3060,506 @@ function openCareCertDeleteConfirm(rec) {
     } catch (e) {
       const err = $("#certDelError");
       if (err) { err.textContent = careCertErrText(e); err.classList.remove("hidden"); }
+      btn.disabled = false; btn.textContent = "削除する";
+    }
+  };
+}
+
+/* ============================================================
+   指示書期限（訪問看護指示書の有効期限）
+   保存先は instructionSheets コレクション（利用者1人＝1件）。
+   登録・編集・削除は管理者のみ、スタッフは閲覧のみ
+   （Security Rulesでも同じ範囲）。
+   期限が近い順に並べ、30日前から黄色、期限切れは赤で警告する。
+   期限30日以内（期限切れ含む）の人数はタブのバッジにも出すため、
+   介護保険期限と同じく常時購読する。
+   ============================================================ */
+function instructionErrText(e) {
+  if (e && e.code === "permission-denied") {
+    return "指示書の期限を保存・表示できませんでした。FirebaseのSecurity Rulesに instructionSheets のルールがまだ追加されていない可能性があります。"
+      + "ログイン画面の「はじめての設定」にあるルール全文をコピーし、Firebaseコンソールの Firestore Database →「ルール」に貼り替えて「公開」してから、もう一度試してください。"
+      + "（登録・編集は管理者だけができます）";
+  }
+  return errText(e);
+}
+function instructionDaysLeft(expiryDate) { return careCertDaysLeft(expiryDate); }
+function instructionBadgeCount() {
+  return S.instruction.list.filter(c => c.expiryDate && instructionDaysLeft(c.expiryDate) <= 30).length;
+}
+function subscribeInstructionSheets() {
+  if (S.instructionUnsub) { try { S.instructionUnsub(); } catch (e) {} S.instructionUnsub = null; }
+  S.instruction.loaded = false;
+  S.instructionUnsub = db.collection("instructionSheets").onSnapshot(snap => {
+    S.instruction.list = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+      .sort((a, b) => {
+        const ea = a.expiryDate || "9999-12-31", eb = b.expiryDate || "9999-12-31";
+        if (ea !== eb) return ea < eb ? -1 : 1;
+        return String(a.patientName || "").localeCompare(String(b.patientName || ""), "ja");
+      });
+    S.instruction.error = "";
+    S.instruction.loaded = true;
+    buildTabs(); // 期限30日以内の件数バッジを更新する
+    if (S.tab === "instruction") renderInstruction();
+  }, e => {
+    // ルール未更新でも他のタブは使えるように、ここではトーストを出さず指示書期限タブに表示する
+    S.instruction.error = instructionErrText(e);
+    S.instruction.loaded = false;
+    if (S.tab === "instruction") renderInstruction();
+  });
+  sub(S.instructionUnsub);
+}
+function initInstruction() {
+  // ルール更新後にタブを開き直したら読み込み直せるようにする
+  if (S.instruction.error) subscribeInstructionSheets();
+  renderInstruction();
+}
+function renderInstruction() {
+  const el = $("#tab-instruction"); if (!el || S.tab !== "instruction") return;
+  const mgr = isManager();
+  let html = '<div class="toolbar"><span class="date-title">指示書期限</span><span class="spacer"></span>'
+    + (mgr ? '<button type="button" class="btn primary small" id="instAdd">＋ 登録する</button>' : "") + "</div>"
+    + '<p class="note" style="margin-bottom:.8rem;">訪問看護指示書の有効期限が近い順の一覧です。期限の30日前から黄色、期限切れは赤で表示します。期限が切れる前に主治医へ再依頼してください。'
+    + (mgr ? "" : "登録・変更は管理者だけができます。") + "</p>";
+  if (S.instruction.error) {
+    html += '<div class="card"><div class="msg-error" style="margin-top:0;">' + esc(S.instruction.error) + "</div>"
+      + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="instRetry">もう一度読み込む</button></div></div>';
+    el.innerHTML = html;
+    const retry = $("#instRetry"); if (retry) retry.onclick = () => { subscribeInstructionSheets(); renderInstruction(); };
+    return;
+  }
+  if (!S.instruction.loaded) {
+    html += '<div class="card"><p class="note">読み込み中…</p></div>';
+    el.innerHTML = html;
+    return;
+  }
+  const list = S.instruction.list;
+  const expired = list.filter(c => c.expiryDate && instructionDaysLeft(c.expiryDate) < 0).length;
+  const soon = list.filter(c => c.expiryDate && instructionDaysLeft(c.expiryDate) >= 0 && instructionDaysLeft(c.expiryDate) <= 30).length;
+  html += '<div class="stat-row">'
+    + '<span class="stat">登録 <b>' + list.length + "</b>人</span>"
+    + '<span class="stat">30日以内 <b>' + soon + "</b>人</span>"
+    + '<span class="stat">期限切れ <b>' + expired + "</b>人</span></div>";
+  if (list.length === 0) {
+    html += '<div class="card"><p class="note">指示書の期限はまだ登録されていません。'
+      + (mgr ? "「＋ 登録する」から、利用者ごとの訪問看護指示書の有効期限日を入れてください。" : "") + "</p></div>";
+  }
+  list.forEach(c => {
+    const days = c.expiryDate ? instructionDaysLeft(c.expiryDate) : null;
+    const cls = days == null ? "" : days < 0 ? " cert-expired" : days <= 30 ? " cert-warn" : "";
+    const badge = days == null ? '<span class="badge">期限日未入力</span>'
+      : days < 0 ? '<span class="badge hol">期限切れ（' + (-days) + "日過ぎ）</span>"
+      : days === 0 ? '<span class="badge wait">今日が期限日</span>'
+      : days <= 30 ? '<span class="badge wait">あと' + days + "日</span>"
+      : '<span class="badge ok">あと' + days + "日</span>";
+    html += '<div class="item' + cls + '"><span class="ttl">' + esc(c.patientName) + "</span> " + badge
+      + '<p class="meta">指示書の有効期限日：' + (c.expiryDate ? fmtDateJPFull(c.expiryDate) : "未入力") + "</p>"
+      + (c.memo ? '<p class="meta" style="white-space:pre-wrap;margin-top:.25rem;">' + esc(c.memo) + "</p>" : "")
+      + (mgr
+        ? '<div class="row-btns" style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap;">'
+          + '<button type="button" class="btn small" data-inst-edit="' + c.id + '">編集</button>'
+          + '<button type="button" class="btn small danger" data-inst-del="' + c.id + '">削除</button></div>'
+        : "")
+      + "</div>";
+  });
+  el.innerHTML = html;
+  const add = $("#instAdd"); if (add) add.onclick = () => openInstructionForm(null);
+  $$("[data-inst-edit]", el).forEach(b => b.addEventListener("click", () =>
+    openInstructionForm(S.instruction.list.find(x => x.id === b.dataset.instEdit) || null)));
+  $$("[data-inst-del]", el).forEach(b => b.addEventListener("click", () => {
+    const c = S.instruction.list.find(x => x.id === b.dataset.instDel);
+    if (c) openInstructionDeleteConfirm(c);
+  }));
+}
+function openInstructionForm(rec) {
+  if (!isManager()) return;
+  const isNew = !rec || !rec.id;
+  openModal("<h2>" + (isNew ? "指示書の期限を登録" : "指示書の期限を編集") + "</h2>"
+    + '<div class="form-grid">'
+    + '<div class="field full"><label for="instName">利用者名</label>'
+    + '<input id="instName" list="instNameList" autocomplete="off" value="' + esc(rec ? (rec.patientName || "") : "") + '" placeholder="既存の訪問の名前から選ぶ／手入力" />'
+    + '<datalist id="instNameList"></datalist></div>'
+    + '<div class="field full"><label for="instExpiry">訪問看護指示書の有効期限日</label>'
+    + '<input type="date" id="instExpiry" value="' + esc(rec ? (rec.expiryDate || "") : "") + '" /></div>'
+    + '<div class="field full"><label for="instMemo">メモ</label>'
+    + '<textarea id="instMemo" placeholder="主治医・更新依頼の状況など（任意）">' + esc(rec ? (rec.memo || "") : "") + "</textarea></div>"
+    + "</div>"
+    + '<div id="instFormError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="instSave">保存する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  loadPatientNameOptions("instNameList");
+  const showFormError = msg => {
+    const e = $("#instFormError");
+    if (e) { e.textContent = msg; e.classList.remove("hidden"); }
+  };
+  $("#instSave").onclick = async () => {
+    const name = $("#instName").value.trim();
+    const expiry = $("#instExpiry").value;
+    if (!name) { showFormError("利用者名を入力してください。"); return; }
+    if (!expiry) { showFormError("指示書の有効期限日をカレンダーで選んでください。"); return; }
+    const dup = S.instruction.list.find(x => x.patientName === name && (isNew || x.id !== rec.id));
+    if (dup) {
+      showFormError(name + " さんはすでに登録されています。期限日を直す場合は、一覧の「編集」から変更してください。");
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const data = {
+      patientName: name, expiryDate: expiry, memo: $("#instMemo").value.trim(),
+      updatedAt: nowIso, updatedBy: S.user.uid
+    };
+    const btn = $("#instSave");
+    btn.disabled = true; btn.textContent = "保存中…";
+    try {
+      if (isNew) {
+        data.createdAt = nowIso;
+        data.createdBy = S.user.uid;
+        await db.collection("instructionSheets").add(data);
+      } else {
+        await db.collection("instructionSheets").doc(rec.id).update(data);
+      }
+      logChange(isNew ? "instruction.create" : "instruction.update",
+        isNew ? name : rec.id, name + "／期限" + expiry);
+      closeModal();
+      toast(name + " さんの指示書の期限を保存しました");
+    } catch (e) {
+      showFormError(instructionErrText(e));
+      btn.disabled = false; btn.textContent = "保存する";
+    }
+  };
+}
+function openInstructionDeleteConfirm(rec) {
+  if (!isManager()) return;
+  openModal("<h2>指示書の期限を削除</h2>"
+    + "<p>" + esc(rec.patientName) + " さん（期限日：" + (rec.expiryDate ? fmtDateJPFull(rec.expiryDate) : "未入力") + "）の登録を削除します。</p>"
+    + '<div id="instDelError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn danger" id="instDelExec">削除する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">やめる</button></div>');
+  $("#instDelExec").onclick = async () => {
+    const btn = $("#instDelExec");
+    btn.disabled = true; btn.textContent = "削除中…";
+    try {
+      await db.collection("instructionSheets").doc(rec.id).delete();
+      logChange("instruction.delete", rec.id, rec.patientName);
+      closeModal();
+      toast(rec.patientName + " さんの指示書の期限の登録を削除しました");
+    } catch (e) {
+      const err = $("#instDelError");
+      if (err) { err.textContent = instructionErrText(e); err.classList.remove("hidden"); }
+      btn.disabled = false; btn.textContent = "削除する";
+    }
+  };
+}
+
+/* ============================================================
+   紹介元（管理者だけが見えるタブ）
+   集計は新規タブのデータ（careRequests）から自動で出す。
+   居宅事業所ごと・担当ケアマネごとに、選択した月の紹介件数、
+   累計、契約につながった件数、契約率、直近の紹介日を表示する。
+   「契約」は、新規タブで状態が「契約済」か、契約日が入っている
+   件数（状態が「見送り」のものは除く）。
+   営業先リストは referralSources コレクションに手入力で保存する
+   （Security Rulesでも管理者だけ読み書き可）。
+   ============================================================ */
+function referralErrText(e) {
+  if (e && e.code === "permission-denied") {
+    return "営業先リストを保存・表示できませんでした。FirebaseのSecurity Rulesに referralSources のルールがまだ追加されていない可能性があります。"
+      + "ログイン画面の「はじめての設定」にあるルール全文をコピーし、Firebaseコンソールの Firestore Database →「ルール」に貼り替えて「公開」してから、もう一度試してください。"
+      + "（紹介元タブは管理者だけが使えます）";
+  }
+  return errText(e);
+}
+function isValidYmd(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ""))) return false;
+  return ymd(parseYmd(s)) === s;
+}
+function referralContracted(r) {
+  return r.status === "契約済" || (!!r.contractDate && r.status !== "見送り");
+}
+function referralRate(contracted, total) {
+  if (!total) return "—";
+  const v = Math.round(contracted / total * 1000) / 10;
+  return (v % 1 === 0 ? String(Math.round(v)) : String(v)) + "%";
+}
+/* 新規データから居宅事業所ごと・ケアマネごとに集計する（選択月の件数が多い順） */
+function computeReferralStats(list, month) {
+  const offices = {};
+  (list || []).forEach(r => {
+    const office = String(r.office || "").trim() || "（事業所未入力）";
+    const cm = String(r.careManager || "").trim() || "（担当未入力）";
+    if (!offices[office]) offices[office] = { office: office, monthCount: 0, total: 0, contracted: 0, latest: "", cms: {} };
+    const o = offices[office];
+    if (!o.cms[cm]) o.cms[cm] = { name: cm, monthCount: 0, total: 0, contracted: 0, latest: "" };
+    const c = o.cms[cm];
+    const received = isValidYmd(r.receivedDate) ? r.receivedDate : "";
+    const contracted = referralContracted(r) ? 1 : 0;
+    o.total++; c.total++;
+    o.contracted += contracted; c.contracted += contracted;
+    if (received && monthOf(received) === month) { o.monthCount++; c.monthCount++; }
+    if (received && received > o.latest) o.latest = received;
+    if (received && received > c.latest) c.latest = received;
+  });
+  const byCount = (a, b) =>
+    b.monthCount - a.monthCount || b.total - a.total
+    || (a.latest < b.latest ? 1 : a.latest > b.latest ? -1 : 0);
+  return Object.keys(offices).map(k => offices[k])
+    .map(o => { o.cmList = Object.keys(o.cms).map(k => o.cms[k]).sort(byCount); return o; })
+    .sort((a, b) => byCount(a, b) || a.office.localeCompare(b.office, "ja"));
+}
+function salesDaysSince(lastDate) {
+  if (!isValidYmd(lastDate)) return null;
+  return Math.round((parseYmd(todayStr()) - parseYmd(lastDate)) / 86400000);
+}
+function initReferral() {
+  if (!isManager()) return;
+  if (tabSubs.referral) { tabSubs.referral.forEach(u => { try { u(); } catch (e) {} }); tabSubs.referral = []; }
+  S.referral.careLoaded = false;
+  S.referral.salesLoaded = false;
+  tsub("referral", db.collection("careRequests").orderBy("receivedDate", "desc").onSnapshot(snap => {
+    S.referral.careList = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    S.referral.careError = "";
+    S.referral.careLoaded = true;
+    if (S.tab === "referral") renderReferral();
+  }, e => {
+    S.referral.careError = errText(e);
+    S.referral.careLoaded = false;
+    if (S.tab === "referral") renderReferral();
+  }));
+  tsub("referral", db.collection("referralSources").onSnapshot(snap => {
+    S.referral.sources = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    S.referral.salesError = "";
+    S.referral.salesLoaded = true;
+    if (S.tab === "referral") renderReferral();
+  }, e => {
+    // ルール未更新でも集計は見えるように、ここではトーストを出さず営業先リスト側に表示する
+    S.referral.salesError = referralErrText(e);
+    S.referral.salesLoaded = false;
+    if (S.tab === "referral") renderReferral();
+  }));
+  renderReferral();
+}
+function renderReferral() {
+  const el = $("#tab-referral"); if (!el || S.tab !== "referral" || !isManager()) return;
+  const month = S.referral.month;
+  const isCurrentMonth = month === monthOf(todayStr());
+  const offices = computeReferralStats(S.referral.careList, month);
+  const monthTotal = offices.reduce((a, o) => a + o.monthCount, 0);
+  const grandTotal = offices.reduce((a, o) => a + o.total, 0);
+  const contractedTotal = offices.reduce((a, o) => a + o.contracted, 0);
+
+  let html = '<div class="toolbar"><span class="date-title">紹介元</span><span class="spacer"></span>'
+    + '<button type="button" class="btn primary small" id="refSalesAdd">＋ 営業先を追加</button></div>'
+    + '<p class="note" style="margin-bottom:.8rem;">管理者だけが見えるタブです。集計は新規タブのデータから自動で出しています（受付日で数えます）。'
+    + "「契約」は、新規タブで状態が「契約済」か、契約日が入っている件数です（見送りは除きます）。事業所名・ケアマネ名の表記が新規タブとそろっていると、正確に集計できます。</p>";
+
+  /* ----- 集計 ----- */
+  html += '<div class="toolbar"><button type="button" class="btn small" id="refPrevMonth">← 前月</button>'
+    + '<span class="date-title">' + fmtMonthJP(month) + (isCurrentMonth ? "（今月）" : "") + "</span>"
+    + '<button type="button" class="btn small" id="refNextMonth">翌月 →</button>'
+    + '<span class="spacer"></span>'
+    + (isCurrentMonth ? "" : '<button type="button" class="btn small" id="refThisMonth">今月へ戻る</button>')
+    + "</div>";
+  if (S.referral.careError) {
+    html += '<div class="card"><div class="msg-error" style="margin-top:0;">新規データを読み込めませんでした。' + esc(S.referral.careError) + "</div>"
+      + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="refRetry">もう一度読み込む</button></div></div>';
+  } else if (!S.referral.careLoaded) {
+    html += '<div class="card"><p class="note">読み込み中…</p></div>';
+  } else {
+    html += '<div class="stat-row">'
+      + '<span class="stat">' + fmtMonthJP(month) + "の紹介 <b>" + monthTotal + "</b>件</span>"
+      + '<span class="stat">累計 <b>' + grandTotal + "</b>件</span>"
+      + '<span class="stat">契約 <b>' + contractedTotal + "</b>件</span>"
+      + '<span class="stat">契約率 <b>' + referralRate(contractedTotal, grandTotal) + "</b></span></div>";
+    if (offices.length === 0) {
+      html += '<div class="card"><p class="note">新規データがまだありません。新規タブに紹介を登録すると、居宅事業所ごとにここへ集計されます。</p></div>';
+    }
+    offices.forEach(o => {
+      html += '<div class="item"><span class="ttl">' + esc(o.office) + "</span> "
+        + '<span class="badge ' + (o.monthCount > 0 ? "ok" : "") + '">' + fmtMonthJP(month) + " " + o.monthCount + "件</span>"
+        + '<div class="ref-nums">'
+        + '<span class="ref-num">累計 <b>' + o.total + "</b>件</span>"
+        + '<span class="ref-num">契約 <b>' + o.contracted + "</b>件</span>"
+        + '<span class="ref-num">契約率 <b>' + referralRate(o.contracted, o.total) + "</b></span>"
+        + '<span class="ref-num">直近の紹介 <b>' + (o.latest ? fmtDateJPFull(o.latest) : "—") + "</b></span>"
+        + "</div>";
+      if (o.cmList.length) {
+        html += '<div class="ref-cms"><p class="meta" style="font-weight:700;">担当ケアマネごとの内訳</p>'
+          + o.cmList.map(c =>
+            '<div class="ref-cm-row"><span class="ref-cm-name">' + esc(c.name) + "</span>"
+            + '<span class="ref-cm-meta">' + fmtMonthJP(month) + " " + c.monthCount + "件／累計 " + c.total + "件／契約 " + c.contracted
+            + "件（" + referralRate(c.contracted, c.total) + "）／直近 " + (c.latest ? fmtDateJPFull(c.latest) : "—") + "</span></div>"
+          ).join("") + "</div>";
+      }
+      html += "</div>";
+    });
+  }
+
+  /* ----- 営業先リスト ----- */
+  html += '<div class="section-title">営業先リスト</div>'
+    + '<p class="note" style="margin-bottom:.8rem;">最後に営業してから日数が経っている順に並んでいます。60日以上営業していない事業所（営業日が未入力の事業所も含む）には印が付きます。</p>';
+  if (S.referral.salesError) {
+    html += '<div class="card"><div class="msg-error" style="margin-top:0;">' + esc(S.referral.salesError) + "</div>"
+      + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="refSalesRetry">もう一度読み込む</button></div></div>';
+  } else if (!S.referral.salesLoaded) {
+    html += '<div class="card"><p class="note">読み込み中…</p></div>';
+  } else {
+    const statsByOffice = {};
+    offices.forEach(o => { statsByOffice[o.office] = o; });
+    const sources = S.referral.sources.slice().sort((a, b) => {
+      const la = isValidYmd(a.lastSalesDate) ? a.lastSalesDate : "";
+      const lb = isValidYmd(b.lastSalesDate) ? b.lastSalesDate : "";
+      if (la !== lb) return la < lb ? -1 : 1; // 未入力・古い順
+      const na = isValidYmd(a.nextSalesDate) ? a.nextSalesDate : "9999-12-31";
+      const nb = isValidYmd(b.nextSalesDate) ? b.nextSalesDate : "9999-12-31";
+      if (na !== nb) return na < nb ? -1 : 1;
+      return String(a.name || "").localeCompare(String(b.name || ""), "ja");
+    });
+    if (sources.length === 0) {
+      html += '<div class="card"><p class="note">営業先はまだ登録されていません。「＋ 営業先を追加」から、事業所名・担当者名・連絡先・最終営業日などを入れてください。</p></div>';
+    }
+    sources.forEach(src => {
+      const days = salesDaysSince(src.lastSalesDate);
+      const stale = days == null || days >= 60;
+      const staleBadge = days == null ? '<span class="badge wait">営業日未入力</span>'
+        : days >= 60 ? '<span class="badge hol">' + days + "日営業なし</span>"
+        : days === 0 ? '<span class="badge ok">今日営業</span>'
+        : '<span class="badge ok">' + days + "日前に営業</span>";
+      let nextBadge = "";
+      if (isValidYmd(src.nextSalesDate)) {
+        const nd = Math.round((parseYmd(src.nextSalesDate) - parseYmd(todayStr())) / 86400000);
+        nextBadge = nd < 0 ? ' <span class="badge hol">次回予定を' + (-nd) + "日過ぎています</span>"
+          : nd === 0 ? ' <span class="badge wait">次回営業は今日</span>'
+          : nd <= 7 ? ' <span class="badge wait">次回営業まであと' + nd + "日</span>" : "";
+      }
+      const contact = String(src.contact || "").trim();
+      const contactHtml = contact
+        ? (/^[0-9\-+() ]+$/.test(contact)
+          ? '<a href="tel:' + esc(contact.replace(/[^0-9+]/g, "")) + '">' + esc(contact) + "</a>"
+          : esc(contact))
+        : "";
+      const matched = statsByOffice[String(src.name || "").trim()];
+      html += '<div class="item' + (stale ? " sales-stale" : "") + '"><span class="ttl">' + esc(src.name) + "</span> "
+        + staleBadge + nextBadge
+        + '<p class="meta">'
+        + (src.contactPerson ? "担当：" + esc(src.contactPerson) + "　" : "")
+        + (contactHtml ? "連絡先：" + contactHtml + "　" : "")
+        + "<br />最終営業日：" + (isValidYmd(src.lastSalesDate) ? fmtDateJPFull(src.lastSalesDate) : "未入力")
+        + "　次回営業予定日：" + (isValidYmd(src.nextSalesDate) ? fmtDateJPFull(src.nextSalesDate) : "未入力")
+        + (matched ? "<br />紹介の実績：累計 " + matched.total + "件／契約 " + matched.contracted + "件（" + referralRate(matched.contracted, matched.total) + "）"
+          + (matched.latest ? "／直近の紹介 " + fmtDateJPFull(matched.latest) : "") : "")
+        + "</p>"
+        + (src.memo ? '<p class="meta" style="white-space:pre-wrap;margin-top:.25rem;">' + esc(src.memo) + "</p>" : "")
+        + '<div class="row-btns" style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap;">'
+        + '<button type="button" class="btn small" data-ref-edit="' + src.id + '">編集</button>'
+        + '<button type="button" class="btn small danger" data-ref-del="' + src.id + '">削除</button></div>'
+        + "</div>";
+    });
+  }
+
+  el.innerHTML = html;
+  $("#refPrevMonth").onclick = () => { S.referral.month = monthAdd(month, -1); renderReferral(); };
+  $("#refNextMonth").onclick = () => { S.referral.month = monthAdd(month, 1); renderReferral(); };
+  const thisMonthBtn = $("#refThisMonth");
+  if (thisMonthBtn) thisMonthBtn.onclick = () => { S.referral.month = monthOf(todayStr()); renderReferral(); };
+  const addBtn = $("#refSalesAdd");
+  if (addBtn) addBtn.onclick = () => openReferralSourceForm(null);
+  const retry = $("#refRetry");
+  if (retry) retry.onclick = () => initReferral();
+  const salesRetry = $("#refSalesRetry");
+  if (salesRetry) salesRetry.onclick = () => initReferral();
+  $$("[data-ref-edit]", el).forEach(b => b.addEventListener("click", () =>
+    openReferralSourceForm(S.referral.sources.find(x => x.id === b.dataset.refEdit) || null)));
+  $$("[data-ref-del]", el).forEach(b => b.addEventListener("click", () => {
+    const src = S.referral.sources.find(x => x.id === b.dataset.refDel);
+    if (src) openReferralSourceDeleteConfirm(src);
+  }));
+}
+function openReferralSourceForm(rec) {
+  if (!isManager()) return;
+  const isNew = !rec || !rec.id;
+  // 事業所名は新規データの表記とそろえやすいよう、候補を出す（手入力もできる）
+  const officeNames = {};
+  S.referral.careList.forEach(r => { const n = String(r.office || "").trim(); if (n) officeNames[n] = 1; });
+  S.referral.sources.forEach(x => { const n = String(x.name || "").trim(); if (n) officeNames[n] = 1; });
+  const options = Object.keys(officeNames).sort((a, b) => a.localeCompare(b, "ja"))
+    .map(n => '<option value="' + esc(n) + '"></option>').join("");
+  openModal("<h2>" + (isNew ? "営業先を追加" : "営業先を編集") + "</h2>"
+    + '<div class="form-grid">'
+    + '<div class="field full"><label for="refName">事業所名</label>'
+    + '<input id="refName" list="refOfficeList" autocomplete="off" value="' + esc(rec ? (rec.name || "") : "") + '" placeholder="例：ひまわり居宅介護支援事業所" />'
+    + '<datalist id="refOfficeList">' + options + "</datalist>"
+    + '<p class="note" style="margin-top:.3rem;">新規タブの居宅事業所名と表記をそろえると、紹介の実績が営業先のカードにも表示されます。</p></div>'
+    + '<div class="field"><label for="refPerson">担当者名</label>'
+    + '<input id="refPerson" value="' + esc(rec ? (rec.contactPerson || "") : "") + '" placeholder="例：大野ケアマネ" /></div>'
+    + '<div class="field"><label for="refContact">連絡先</label>'
+    + '<input id="refContact" value="' + esc(rec ? (rec.contact || "") : "") + '" placeholder="例：042-000-0000" /></div>'
+    + '<div class="field"><label for="refLast">最終営業日</label>'
+    + '<input type="date" id="refLast" value="' + esc(rec ? (rec.lastSalesDate || "") : "") + '" /></div>'
+    + '<div class="field"><label for="refNext">次回営業予定日</label>'
+    + '<input type="date" id="refNext" value="' + esc(rec ? (rec.nextSalesDate || "") : "") + '" /></div>'
+    + '<div class="field full"><label for="refMemo">メモ</label>'
+    + '<textarea id="refMemo" placeholder="訪問時の反応・持っていく資料など（任意）">' + esc(rec ? (rec.memo || "") : "") + "</textarea></div>"
+    + "</div>"
+    + '<div id="refFormError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="refSave">保存する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  const showFormError = msg => {
+    const e = $("#refFormError");
+    if (e) { e.textContent = msg; e.classList.remove("hidden"); }
+  };
+  $("#refSave").onclick = async () => {
+    const name = $("#refName").value.trim();
+    const last = $("#refLast").value;
+    const next = $("#refNext").value;
+    if (!name) { showFormError("事業所名を入力してください。"); return; }
+    if (last && last > todayStr()) { showFormError("最終営業日が未来の日付になっています。日付を確認してください。"); return; }
+    if (last && next && next < last) { showFormError("次回営業予定日が最終営業日より前になっています。日付を確認してください。"); return; }
+    const nowIso = new Date().toISOString();
+    const data = {
+      name: name,
+      contactPerson: $("#refPerson").value.trim(),
+      contact: $("#refContact").value.trim(),
+      lastSalesDate: last,
+      nextSalesDate: next,
+      memo: $("#refMemo").value.trim(),
+      updatedAt: nowIso, updatedBy: S.user.uid
+    };
+    const btn = $("#refSave");
+    btn.disabled = true; btn.textContent = "保存中…";
+    try {
+      if (isNew) {
+        data.createdAt = nowIso;
+        data.createdBy = S.user.uid;
+        await db.collection("referralSources").add(data);
+      } else {
+        await db.collection("referralSources").doc(rec.id).update(data);
+      }
+      logChange(isNew ? "referral.create" : "referral.update",
+        isNew ? name : rec.id, name);
+      closeModal();
+      toast(name + " を保存しました");
+    } catch (e) {
+      showFormError(referralErrText(e));
+      btn.disabled = false; btn.textContent = "保存する";
+    }
+  };
+}
+function openReferralSourceDeleteConfirm(rec) {
+  if (!isManager()) return;
+  openModal("<h2>営業先を削除</h2>"
+    + "<p>" + esc(rec.name) + (rec.contactPerson ? "（担当：" + esc(rec.contactPerson) + "）" : "") + " を営業先リストから削除します。</p>"
+    + '<div id="refDelError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn danger" id="refDelExec">削除する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">やめる</button></div>');
+  $("#refDelExec").onclick = async () => {
+    const btn = $("#refDelExec");
+    btn.disabled = true; btn.textContent = "削除中…";
+    try {
+      await db.collection("referralSources").doc(rec.id).delete();
+      logChange("referral.delete", rec.id, rec.name);
+      closeModal();
+      toast(rec.name + " を削除しました");
+    } catch (e) {
+      const err = $("#refDelError");
+      if (err) { err.textContent = referralErrText(e); err.classList.remove("hidden"); }
       btn.disabled = false; btn.textContent = "削除する";
     }
   };
