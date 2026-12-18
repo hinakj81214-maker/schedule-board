@@ -4,7 +4,74 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="data:," />
+    <!-- ホーム画面に追加してアプリのように使うための設定（アイコンと manifest は外部ファイルに置かず、下のスクリプトで生成する） -->
+    <meta name="application-name" content="ピースフルボード" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ピースフルボード" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0e7c6b" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#10171b" />
+    <script>
+      // ホーム画面用アイコンと manifest を JavaScript で生成して設定する。
+      // 外部ファイルは置けないため、ページを開いた時点でここで組み立てる。
+      (function () {
+        try {
+          var TEAL = "#0e7c6b";
+          var size = 512;
+          var canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          var ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          // 青緑色の背景
+          ctx.fillStyle = TEAL;
+          ctx.fillRect(0, 0, size, size);
+          // 白い丸
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(size / 2, size / 2, 176, 0, Math.PI * 2);
+          ctx.fill();
+          // 丸の中に「ピ」
+          ctx.fillStyle = TEAL;
+          ctx.font = "bold 250px 'Hiragino Sans', 'Noto Sans JP', sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("ピ", size / 2, size / 2 + 8);
+          var iconUrl = canvas.toDataURL("image/png");
+
+          function addLink(rel, href, attrs) {
+            var link = document.createElement("link");
+            link.rel = rel;
+            link.href = href;
+            if (attrs) {
+              for (var key in attrs) link.setAttribute(key, attrs[key]);
+            }
+            document.head.appendChild(link);
+          }
+
+          addLink("apple-touch-icon", iconUrl);
+          addLink("icon", iconUrl, { type: "image/png", sizes: "512x512" });
+
+          var manifest = {
+            name: "ピースフルボード",
+            short_name: "ピースフルボード",
+            display: "standalone",
+            theme_color: TEAL,
+            background_color: TEAL,
+            icons: [
+              { src: iconUrl, sizes: "512x512", type: "image/png", purpose: "any" }
+            ]
+          };
+          var blob = new Blob([JSON.stringify(manifest)], {
+            type: "application/manifest+json"
+          });
+          addLink("manifest", URL.createObjectURL(blob));
+        } catch (e) {
+          // アイコン設定に失敗しても、ボード本体はそのまま使えるようにする
+        }
+      })();
+    </script>
     <title>1日スケジュールボード（本番版）</title>
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
@@ -455,6 +522,7 @@
           <button type="submit" class="btn primary block" id="loginBtn">ログイン</button>
         </form>
         <p class="note" style="margin-top:.9rem;">アカウントは管理者が作成します。IDとパスワードは管理者から受け取ってください。パスワードを忘れたときは管理者に連絡してください。</p>
+        <p class="note" style="margin-top:.5rem;">共有の端末では使い終わったらログアウトしてください。1時間操作がないと自動でログアウトします。</p>
       </div>
       <details class="setup" id="setupDetails">
         <summary>はじめての設定（管理者用）：ルールとアカウントの準備</summary>
@@ -781,6 +849,66 @@ function setLoginStatus(msg) {
   if (msg) { el.textContent = msg; el.classList.remove("hidden"); }
   else { el.textContent = ""; el.classList.add("hidden"); }
 }
+/* ---------- 無操作1時間で自動ログアウト ----------
+   最終操作時刻は localStorage にも保存する。ページを閉じている間も
+   時間は進むため、起動時（ログイン状態の確認時）にも保存時刻から
+   経過時間を判定し、1時間以上経っていたらサインアウトする。
+   タップ・キー入力・スクロール操作があるたびに保存時刻を更新し、
+   ログアウト時は保存を消す。
+   iOSではバックグラウンドでタイマーが止まるため、画面に戻った
+   ときにも経過時間をチェックする。 */
+const IDLE_LOGOUT_MS = 60 * 60 * 1000;
+const LAST_ACTIVITY_KEY = "scheduleBoardLastActivityAt";
+let lastActivityAt = Date.now();
+let idleTimer = null;
+let idleLogoutNotice = false;
+function storedActivityAt() {
+  try {
+    const v = Number(localStorage.getItem(LAST_ACTIVITY_KEY));
+    return Number.isFinite(v) && v > 0 ? v : null;
+  } catch (e) { return null; }
+}
+function saveActivityAt(t) {
+  lastActivityAt = t;
+  try { localStorage.setItem(LAST_ACTIVITY_KEY, String(t)); } catch (e) {}
+}
+function clearStoredActivity() {
+  try { localStorage.removeItem(LAST_ACTIVITY_KEY); } catch (e) {}
+}
+/* 他のタブでの操作（localStorageの更新）も最終操作として扱う */
+function effectiveLastActivityAt() {
+  const stored = storedActivityAt();
+  return stored == null ? lastActivityAt : Math.max(lastActivityAt, stored);
+}
+function expireIdleLogout() {
+  stopIdleWatch();
+  idleLogoutNotice = true;
+  clearStoredActivity();
+  if (auth) auth.signOut().catch(() => {});
+}
+function markActivity() {
+  if (!S.user || !auth) return;
+  const now = Date.now();
+  /* 期限を過ぎたあとの最初の操作で計測をリセットしてしまわない */
+  if (now - effectiveLastActivityAt() >= IDLE_LOGOUT_MS) { expireIdleLogout(); return; }
+  saveActivityAt(now);
+}
+["pointerdown", "touchstart", "keydown", "wheel"].forEach(ev =>
+  document.addEventListener(ev, markActivity, { passive: true }));
+function checkIdleLogout() {
+  if (!S.user || !auth) return;
+  if (Date.now() - effectiveLastActivityAt() >= IDLE_LOGOUT_MS) expireIdleLogout();
+}
+function startIdleWatch() {
+  stopIdleWatch();
+  idleTimer = setInterval(checkIdleLogout, 60 * 1000);
+}
+function stopIdleWatch() {
+  if (idleTimer) { clearInterval(idleTimer); idleTimer = null; }
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkIdleLogout();
+});
 let profileLoadPromise = null;
 let profileLoadUid = null;
 let appEnteredUid = null;
@@ -808,8 +936,21 @@ function initFirebase() {
     return;
   }
   auth.onAuthStateChanged(user => {
-    if (!user) { showLogin(); return; }
+    if (!user) { stopIdleWatch(); showLogin(); return; }
+    /* 起動時判定：ページを閉じていた間に最終操作から1時間以上
+       経っていたら、アプリに入る前にサインアウトする。
+       保存がない場合（この仕組みを入れた直後の既存ログインなど）は
+       今を最終操作として保存し、そのまま使えるようにする。
+       新規ログイン時は送信時に保存時刻を更新済みなので期限切れにならない。 */
+    const stored = storedActivityAt();
+    if (stored != null && Date.now() - stored >= IDLE_LOGOUT_MS) {
+      expireIdleLogout();
+      return;
+    }
     S.user = user;
+    if (stored == null) saveActivityAt(Date.now());
+    else lastActivityAt = stored;
+    startIdleWatch();
     // submitハンドラ側でも明示的に loadProfile を await するため、二重実行は loadProfile 内のガードで防ぐ
     loadProfile(user).catch(e => {
       // submit処理中の場合は、そちらの catch がログイン画面に表示するのでここでは上書きしない
@@ -828,7 +969,9 @@ function showLogin() {
   S.training = { list: [], error: "", loaded: false };
   S.trainingYear = new Date().getFullYear();
   profileLoadPromise = null; profileLoadUid = null; appEnteredUid = null;
-  setLoginStatus("");
+  clearStoredActivity();
+  setLoginStatus(idleLogoutNotice ? "1時間操作がなかったため、自動でログアウトしました。もう一度ログインしてください。" : "");
+  idleLogoutNotice = false;
   const btn = $("#loginBtn");
   if (btn) { btn.disabled = false; btn.textContent = "ログイン"; }
   $("#appView").classList.add("hidden");
@@ -5620,6 +5763,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const email = $("#loginEmail").value.trim(), pass = $("#loginPass").value;
     const btn = $("#loginBtn");
+    /* ログイン操作自体を最終操作として保存する（新規ログインが
+       起動時の無操作判定で期限切れ扱いにならないように） */
+    saveActivityAt(Date.now());
     loginSubmitting = true;
     btn.disabled = true; btn.textContent = "ログイン中…";
     setLoginStatus("ログイン中…");
@@ -5666,7 +5812,7 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.textContent = "ログイン";
     }
   });
-  $$("[data-signout]").forEach(b => b.addEventListener("click", () => { if (auth) auth.signOut(); }));
+  $$("[data-signout]").forEach(b => b.addEventListener("click", () => { clearStoredActivity(); if (auth) auth.signOut(); }));
   $("#reloadBtn").addEventListener("click", () => location.reload());
   $("#copyRulesBtn").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(SECURITY_RULES); toast("ルールをコピーしました"); }
