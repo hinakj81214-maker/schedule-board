@@ -499,6 +499,18 @@
       .ref-cm-meta { color: var(--ink-soft); font-size: .88rem; }
       .item.sales-stale { background: var(--warn-soft); border-color: var(--warn); }
       .section-title { font-size: 1.15rem; font-weight: 800; margin: 1.1rem 0 .5rem; }
+      /* ---------- 物品・備品 ---------- */
+      .item.need-order { background: var(--danger-soft); border-color: var(--danger); }
+      .supply-qty-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .55rem; }
+      .qty-ctl { display: inline-flex; align-items: center; gap: .45rem; }
+      .qty-btn { width: 2.7rem; height: 2.7rem; min-height: 2.7rem; border-radius: 9px; border: 1.5px solid var(--accent); background: var(--surface); color: var(--accent); font-size: 1.35rem; font-weight: 800; line-height: 1; padding: 0; }
+      .qty-btn:active { background: var(--accent-soft); }
+      .qty-btn:disabled { opacity: .4; cursor: default; }
+      .qty-num { min-width: 4.6rem; text-align: center; font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+      .qty-num .qty-unit { font-size: .82rem; font-weight: 700; color: var(--ink-soft); margin-left: .15rem; }
+      .qty-label { font-size: .8rem; font-weight: 700; color: var(--ink-soft); }
+      .asset-num { font-size: 1.12rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+      .asset-num-label { font-size: .78rem; font-weight: 700; color: var(--ink-soft); margin-right: .35rem; }
       @media print {
         .app-head, .tabbar, .no-print { display: none !important; }
         body { background: #fff; }
@@ -545,7 +557,7 @@
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
             <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
-          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「指示書期限」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限・指示書期限はスタッフ閲覧のみ、管理者が登録・編集できます。紹介元は管理者だけが見て読み書きでき、スタッフは使えません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます。研修記録はスタッフ閲覧のみ、管理者が入力・編集できます）。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。</p>
+          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「指示書期限」「物品・備品」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限・指示書期限はスタッフ閲覧のみ、管理者が登録・編集できます。物品・備品タブの物品・バイク・タブレットはスタッフも閲覧でき、物品の残数の増減とチェック日の更新はスタッフもできますが、登録・編集・削除は管理者だけです。健康診断は管理者だけが見て入力・編集でき、スタッフには表示されません。紹介元は管理者だけが見て読み書きでき、スタッフは使えません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます。研修記録はスタッフ閲覧のみ、管理者が入力・編集できます）。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。</p>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
         </div>
@@ -586,6 +598,7 @@
         <section class="tab" id="tab-addons"></section>
         <section class="tab" id="tab-carecert"></section>
         <section class="tab" id="tab-instruction"></section>
+        <section class="tab" id="tab-supplies"></section>
         <section class="tab" id="tab-tomorrow"></section>
         <section class="tab" id="tab-avail"></section>
         <section class="tab" id="tab-ops"></section>
@@ -677,6 +690,18 @@ const SECURITY_RULES = [
 "    match /instructionSheets/{id} { allow read: if isInternal(); allow write: if isManager(); }",
 "    // 紹介元（営業先リスト）：管理者だけ読み書き可。スタッフ・居宅は不可",
 "    match /referralSources/{id} { allow read, write: if isManager(); }",
+"    // 物品管理：スタッフは閲覧と残数・チェック日の更新のみ、管理者は登録・編集・削除も可",
+"    match /supplies/{id} {",
+"      allow read: if isInternal();",
+"      allow create, delete: if isManager();",
+"      allow update: if isManager() || (isInternal() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'lastCheckedAt', 'updatedAt', 'updatedBy']));",
+"    }",
+"    // 健康診断管理：管理者だけ読み書き可。スタッフは不可",
+"    match /healthChecks/{id} { allow read, write: if isManager(); }",
+"    // バイク管理：スタッフは閲覧のみ、管理者は読み書き可",
+"    match /bikes/{id} { allow read: if isInternal(); allow write: if isManager(); }",
+"    // タブレット管理：スタッフは閲覧のみ、管理者は読み書き可",
+"    match /tablets/{id} { allow read: if isInternal(); allow write: if isManager(); }",
 "    // 勤怠（打刻）：スタッフは自分の打刻のみ読み書き、管理者は全員分",
 "    match /attendance/{id} {",
 "      allow read: if isManager() || isMine(resource.data.staffId);",
@@ -787,6 +812,8 @@ const S = {
   addons: { list: [], error: "", loaded: false },
   careCert: { list: [], error: "", loaded: false }, careCertUnsub: null,
   instruction: { list: [], error: "", loaded: false }, instructionUnsub: null,
+  supplies: { list: [], error: "", loaded: false }, suppliesUnsub: null, supplyBusy: {},
+  assets: { bikes: [], tablets: [], health: {}, bikesError: "", tabletsError: "", healthError: "", bikesLoaded: false, tabletsLoaded: false, healthLoaded: false },
   referral: { careList: [], sources: [], month: monthOf(todayStr()), careError: "", salesError: "", careLoaded: false, salesLoaded: false },
   specialMonth: monthOf(todayStr()),
   opsMonth: monthOf(todayStr()),
@@ -983,6 +1010,8 @@ function showLogin() {
   S.hospital = []; S.hospitalError = ""; S.hospitalLoaded = false; S.hospitalUnsub = null;
   S.addons = { list: [], error: "", loaded: false };
   S.careCert = { list: [], error: "", loaded: false }; S.careCertUnsub = null;
+  S.supplies = { list: [], error: "", loaded: false }; S.suppliesUnsub = null; S.supplyBusy = {};
+  S.assets = { bikes: [], tablets: [], health: {}, bikesError: "", tabletsError: "", healthError: "", bikesLoaded: false, tabletsLoaded: false, healthLoaded: false };
   S.att = { own: [], month: [], statuses: [], visits: [], assigns: {}, night: [], overrides: {}, error: "", filterStaff: "", applications: [], appError: "", yearRecs: [], rejectConfirmId: "", deleteConfirmId: "" };
   S.pendingAppCount = 0;
   S.training = { list: [], error: "", loaded: false };
@@ -1079,6 +1108,8 @@ function enterApp() {
   subscribeCareCertifications();
   // 指示書期限もタブの件数バッジのため常時購読する
   subscribeInstructionSheets();
+  // 物品の要注文件数バッジのため常時購読する
+  subscribeSupplies();
   switchTab("board");
 }
 
@@ -1098,6 +1129,7 @@ const TABS = [
   { id: "addons", label: "加算" },
   { id: "carecert", label: "介護保険期限" },
   { id: "instruction", label: "指示書期限" },
+  { id: "supplies", label: "物品・備品" },
   { id: "tomorrow", label: "明日の確認" },
   { id: "avail", label: "空き枠", manager: true },
   { id: "ops", label: "月次運営", manager: true },
@@ -1126,11 +1158,13 @@ function buildTabs() {
   if (!bar) return;
   const certCount = careCertBadgeCount();
   const instCount = instructionBadgeCount();
+  const orderCount = suppliesOrderCount();
   bar.innerHTML = orderedTabs()
     .map(t => '<button type="button" class="tab-btn' + (S.tab === t.id ? " active" : "") + '" data-tab="' + t.id + '">' + t.label
       + (t.id === "attendance" && isManager() && S.pendingAppCount > 0 ? '<span class="tab-badge">' + S.pendingAppCount + "</span>" : "")
       + (t.id === "carecert" && certCount > 0 ? '<span class="tab-badge">' + certCount + "</span>" : "")
       + (t.id === "instruction" && instCount > 0 ? '<span class="tab-badge">' + instCount + "</span>" : "")
+      + (t.id === "supplies" && orderCount > 0 ? '<span class="tab-badge">' + orderCount + "</span>" : "")
       + "</button>").join("");
   $$("#tabbar .tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
   bar.scrollLeft = keepScroll;
@@ -1148,13 +1182,13 @@ function switchTab(tab) {
 function tsub(tab, unsub) { (tabSubs[tab] = tabSubs[tab] || []).push(unsub); }
 function initTab(tab) {
   ({ board: initBoard, attendance: initAttendance, training: initTraining, oncall: initOncall, care: initCare, cap: initCap, special: initSpecial,
-     hospital: initHospital, addons: initAddons, carecert: initCareCert, instruction: initInstruction, referral: initReferral,
+     hospital: initHospital, addons: initAddons, carecert: initCareCert, instruction: initInstruction, supplies: initSupplies, referral: initReferral,
      tomorrow: initTomorrow, avail: initAvail, ops: initOps, allowance: initAllowance,
      todo: initTodo, admin: initAdmin, settings: initSettings })[tab]();
 }
 function renderActive() {
   ({ board: renderBoard, attendance: renderAttendance, training: renderTraining, oncall: renderOncall, care: renderCare, cap: renderCap, special: renderSpecial,
-     hospital: renderHospital, addons: renderAddons, carecert: renderCareCert, instruction: renderInstruction, referral: renderReferral,
+     hospital: renderHospital, addons: renderAddons, carecert: renderCareCert, instruction: renderInstruction, supplies: renderSupplies, referral: renderReferral,
      tomorrow: renderTomorrow, avail: renderAvail, ops: renderOps, allowance: renderAllowance,
      todo: renderTodo, admin: renderAdmin, settings: renderSettings })[S.tab]();
 }
@@ -3244,6 +3278,597 @@ function openInstructionDeleteConfirm(rec) {
     } catch (e) {
       const err = $("#instDelError");
       if (err) { err.textContent = instructionErrText(e); err.classList.remove("hidden"); }
+      btn.disabled = false; btn.textContent = "削除する";
+    }
+  };
+}
+
+/* ============================================================
+   物品・備品（物品管理／健康診断管理／バイク管理／タブレット管理）
+   保存先は supplies / healthChecks / bikes / tablets コレクション。
+   物品・バイク・タブレットはスタッフ閲覧可。物品の残数の増減と
+   チェック日の更新はスタッフも可で、登録・編集・削除は管理者のみ。
+   健康診断は管理者だけ表示・編集（スタッフにはセクション自体を
+   出さず、購読もしない）。Security Rulesでも同じ範囲。
+   物品の要注文件数はタブのバッジに出すため常時購読する。
+   ============================================================ */
+const SUPPLY_CHECK_DAYS = 14; // 2週間に1回のチェック
+function suppliesErrText(e, coll, what) {
+  if (e && e.code === "permission-denied") {
+    return what + "を保存・表示できませんでした。FirebaseのSecurity Rulesに " + coll + " のルールがまだ追加されていない可能性があります。"
+      + "ログイン画面の「はじめての設定」にあるルール全文をコピーし、Firebaseコンソールの Firestore Database →「ルール」に貼り替えて「公開」してから、もう一度試してください。"
+      + "（登録・編集・削除は管理者だけができます）";
+  }
+  return errText(e);
+}
+function daysBetween(from, to) {
+  return Math.round((parseYmd(to) - parseYmd(from)) / 86400000);
+}
+function supplyStock(c) { const n = +c.stock; return isFinite(n) ? n : 0; }
+function supplyReorder(c) { const n = +c.reorderPoint; return isFinite(n) ? n : 0; }
+function supplyNeedsOrder(c) { return supplyStock(c) <= supplyReorder(c); }
+function supplyCheckDue(c) {
+  return !isValidYmd(c.lastCheckedAt) || daysBetween(c.lastCheckedAt, todayStr()) >= SUPPLY_CHECK_DAYS;
+}
+function suppliesOrderCount() {
+  return S.supplies.list.filter(supplyNeedsOrder).length;
+}
+function subscribeSupplies() {
+  if (S.suppliesUnsub) { try { S.suppliesUnsub(); } catch (e) {} S.suppliesUnsub = null; }
+  S.supplies.loaded = false;
+  S.suppliesUnsub = db.collection("supplies").onSnapshot(snap => {
+    S.supplies.list = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ja"));
+    S.supplies.error = "";
+    S.supplies.loaded = true;
+    buildTabs(); // 要注文件数バッジを更新する
+    if (S.tab === "supplies") renderSupplies();
+  }, e => {
+    // ルール未更新でも他のタブは使えるように、ここではトーストを出さず物品・備品タブに表示する
+    S.supplies.error = suppliesErrText(e, "supplies", "物品");
+    S.supplies.loaded = false;
+    if (S.tab === "supplies") renderSupplies();
+  });
+  sub(S.suppliesUnsub);
+}
+function subscribeAssetList(kind) {
+  const coll = kind === "bikes" ? "bikes" : "tablets";
+  const what = kind === "bikes" ? "バイク" : "タブレット";
+  S.assets[kind + "Loaded"] = false;
+  tsub("supplies", db.collection(coll).onSnapshot(snap => {
+    S.assets[kind] = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+      .sort((a, b) => String(a.number || "").localeCompare(String(b.number || ""), "ja", { numeric: true }));
+    S.assets[kind + "Error"] = "";
+    S.assets[kind + "Loaded"] = true;
+    if (S.tab === "supplies") renderSupplies();
+  }, e => {
+    S.assets[kind + "Error"] = suppliesErrText(e, coll, what);
+    S.assets[kind + "Loaded"] = false;
+    if (S.tab === "supplies") renderSupplies();
+  }));
+}
+function subscribeHealthChecks() {
+  if (!isManager()) return; // スタッフは購読しない（ルールでも管理者のみ）
+  S.assets.healthLoaded = false;
+  tsub("supplies", db.collection("healthChecks").onSnapshot(snap => {
+    const map = {};
+    snap.docs.forEach(d => { const rec = Object.assign({ id: d.id }, d.data()); map[rec.staffId || d.id] = rec; });
+    S.assets.health = map;
+    S.assets.healthError = "";
+    S.assets.healthLoaded = true;
+    if (S.tab === "supplies") renderSupplies();
+  }, e => {
+    S.assets.healthError = suppliesErrText(e, "healthChecks", "健康診断の提出日");
+    S.assets.healthLoaded = false;
+    if (S.tab === "supplies") renderSupplies();
+  }));
+}
+function initSupplies() {
+  if (tabSubs.supplies) { tabSubs.supplies.forEach(u => { try { u(); } catch (e) {} }); tabSubs.supplies = []; }
+  // ルール更新後にタブを開き直したら読み込み直せるようにする
+  if (S.supplies.error) subscribeSupplies();
+  subscribeAssetList("bikes");
+  subscribeAssetList("tablets");
+  subscribeHealthChecks();
+  renderSupplies();
+}
+function renderSupplies() {
+  const el = $("#tab-supplies"); if (!el || S.tab !== "supplies") return;
+  const mgr = isManager();
+  el.innerHTML = suppliesCardHtml(mgr)
+    + (mgr ? healthCardHtml() : "")
+    + assetCardHtml("bikes", mgr)
+    + assetCardHtml("tablets", mgr);
+  bindSuppliesCard(el, mgr);
+  if (mgr) bindHealthCard(el);
+  bindAssetCard(el, "bikes", mgr);
+  bindAssetCard(el, "tablets", mgr);
+}
+function suppliesCardHtml(mgr) {
+  const list = S.supplies.list;
+  let html = '<div class="card"><div class="toolbar"><span class="date-title">物品管理</span><span class="spacer"></span>'
+    + (list.length ? '<button type="button" class="btn small" id="supplyCheckAll">全部チェック済みにする</button>' : "")
+    + (mgr ? '<button type="button" class="btn primary small" id="supplyAdd">＋ 物品を追加</button>' : "") + "</div>"
+    + '<p class="note" style="margin-bottom:.8rem;">残数が注文ライン以下になると「要注文」と赤く表示します。残数は＋／－で増減できます。チェックは2週間に1回で、前回のチェックから14日以上たつと「チェック時期です」と表示します。'
+    + (mgr ? "" : "物品の登録・編集・削除は管理者だけができます。") + "</p>";
+  if (S.supplies.error) {
+    html += '<div class="msg-error" style="margin-top:0;">' + esc(S.supplies.error) + "</div>"
+      + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="supplyRetry">もう一度読み込む</button></div></div>';
+    return html;
+  }
+  if (!S.supplies.loaded) return html + '<p class="note">読み込み中…</p></div>';
+  const orderN = list.filter(supplyNeedsOrder).length;
+  const dueN = list.filter(supplyCheckDue).length;
+  html += '<div class="stat-row">'
+    + '<span class="stat">登録 <b>' + list.length + "</b>品</span>"
+    + '<span class="stat">要注文 <b>' + orderN + "</b>品</span>"
+    + '<span class="stat">チェック時期 <b>' + dueN + "</b>品</span></div>";
+  if (list.length === 0) {
+    html += '<p class="note">物品はまだ登録されていません。'
+      + (mgr ? "「＋ 物品を追加」から、品名・残数・注文ライン（残数がこれ以下になったら注文）を入れてください。" : "") + "</p>";
+  }
+  list.forEach(c => {
+    const stock = supplyStock(c), reorder = supplyReorder(c), unit = c.unit || "";
+    const need = supplyNeedsOrder(c), due = supplyCheckDue(c), busy = !!S.supplyBusy[c.id];
+    const checkedText = isValidYmd(c.lastCheckedAt)
+      ? fmtDateJP(c.lastCheckedAt) + (daysBetween(c.lastCheckedAt, todayStr()) === 0 ? "（今日）" : "（" + daysBetween(c.lastCheckedAt, todayStr()) + "日前）")
+      : "未チェック";
+    html += '<div class="item' + (need ? " need-order" : "") + '"><span class="ttl">' + esc(c.name) + "</span> "
+      + (need ? '<span class="badge hol">要注文</span> ' : "")
+      + (due ? '<span class="badge wait">チェック時期です</span>' : "")
+      + '<p class="meta">注文ライン：残数 ' + reorder + esc(unit) + " 以下で注文 ／ 最終チェック：" + checkedText + "</p>"
+      + (c.memo ? '<p class="meta" style="white-space:pre-wrap;margin-top:.25rem;">' + esc(c.memo) + "</p>" : "")
+      + '<div class="supply-qty-row"><span class="qty-label">残数</span><span class="qty-ctl">'
+      + '<button type="button" class="qty-btn" data-supply-qty="' + c.id + '|-1" aria-label="' + esc(c.name) + 'の残数を1つ減らす"' + (stock <= 0 || busy ? " disabled" : "") + ">－</button>"
+      + '<span class="qty-num">' + stock + (unit ? '<span class="qty-unit">' + esc(unit) + "</span>" : "") + "</span>"
+      + '<button type="button" class="qty-btn" data-supply-qty="' + c.id + '|1" aria-label="' + esc(c.name) + 'の残数を1つ増やす"' + (busy ? " disabled" : "") + ">＋</button></span>"
+      + '<span class="spacer"></span>'
+      + '<button type="button" class="btn small" data-supply-checked="' + c.id + '">チェック済みにする</button>'
+      + (mgr
+        ? '<button type="button" class="btn small" data-supply-edit="' + c.id + '">編集</button>'
+          + '<button type="button" class="btn small danger" data-supply-del="' + c.id + '">削除</button>'
+        : "")
+      + "</div></div>";
+  });
+  return html + "</div>";
+}
+function bindSuppliesCard(el, mgr) {
+  const add = $("#supplyAdd", el); if (add) add.onclick = () => openSupplyForm(null);
+  const retry = $("#supplyRetry", el);
+  if (retry) retry.onclick = () => { subscribeSupplies(); renderSupplies(); };
+  const all = $("#supplyCheckAll", el);
+  if (all) all.onclick = openSupplyCheckAllConfirm;
+  $$("[data-supply-qty]", el).forEach(b => b.addEventListener("click", () => {
+    const parts = b.dataset.supplyQty.split("|");
+    changeSupplyStock(parts[0], +parts[1]);
+  }));
+  $$("[data-supply-checked]", el).forEach(b => b.addEventListener("click", () =>
+    markSupplyChecked(b.dataset.supplyChecked)));
+  if (!mgr) return;
+  $$("[data-supply-edit]", el).forEach(b => b.addEventListener("click", () =>
+    openSupplyForm(S.supplies.list.find(x => x.id === b.dataset.supplyEdit) || null)));
+  $$("[data-supply-del]", el).forEach(b => b.addEventListener("click", () => {
+    const c = S.supplies.list.find(x => x.id === b.dataset.supplyDel);
+    if (c) openSuppliesDeleteConfirm("supplies", c, "物品を削除",
+      esc(c.name) + "（残数 " + supplyStock(c) + esc(c.unit || "") + "）の登録を削除します。",
+      e => suppliesErrText(e, "supplies", "物品"));
+  }));
+}
+async function changeSupplyStock(id, delta) {
+  if (S.supplyBusy[id]) return;
+  S.supplyBusy[id] = true;
+  if (S.tab === "supplies") renderSupplies();
+  try {
+    const ref = db.collection("supplies").doc(id);
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw new Error("この物品はすでに削除されています。");
+      const cur = +snap.data().stock || 0;
+      tx.update(ref, {
+        stock: Math.max(0, cur + delta),
+        updatedAt: new Date().toISOString(), updatedBy: S.user.uid
+      });
+    });
+  } catch (e) {
+    toast(suppliesErrText(e, "supplies", "物品の残数"));
+  } finally {
+    delete S.supplyBusy[id];
+    if (S.tab === "supplies") renderSupplies();
+  }
+}
+async function markSupplyChecked(id) {
+  const c = S.supplies.list.find(x => x.id === id);
+  try {
+    await db.collection("supplies").doc(id).update({
+      lastCheckedAt: todayStr(), updatedAt: new Date().toISOString(), updatedBy: S.user.uid
+    });
+    toast((c ? c.name + "を" : "") + "チェック済みにしました");
+  } catch (e) {
+    toast(suppliesErrText(e, "supplies", "物品のチェック日"));
+  }
+}
+function openSupplyCheckAllConfirm() {
+  const n = S.supplies.list.length;
+  if (!n) return;
+  openModal("<h2>全部チェック済みにする</h2>"
+    + "<p>登録されている物品 " + n + "品すべての最終チェック日を今日（" + fmtDateJP(todayStr()) + "）にします。残数の確認が終わってから押してください。</p>"
+    + '<div id="supplyCheckAllError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="supplyCheckAllExec">全部チェック済みにする</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">やめる</button></div>');
+  $("#supplyCheckAllExec").onclick = async () => {
+    const btn = $("#supplyCheckAllExec");
+    btn.disabled = true; btn.textContent = "保存中…";
+    try {
+      const batch = db.batch(), nowIso = new Date().toISOString();
+      S.supplies.list.forEach(c => batch.update(db.collection("supplies").doc(c.id), {
+        lastCheckedAt: todayStr(), updatedAt: nowIso, updatedBy: S.user.uid
+      }));
+      await batch.commit();
+      logChange("supplies.checkAll", "", n + "品をチェック済みにしました");
+      closeModal();
+      toast("物品 " + n + "品をチェック済みにしました");
+    } catch (e) {
+      const err = $("#supplyCheckAllError");
+      if (err) { err.textContent = suppliesErrText(e, "supplies", "物品のチェック日"); err.classList.remove("hidden"); }
+      btn.disabled = false; btn.textContent = "全部チェック済みにする";
+    }
+  };
+}
+function openSupplyForm(rec) {
+  if (!isManager()) return;
+  const isNew = !rec || !rec.id;
+  openModal("<h2>" + (isNew ? "物品を追加" : "物品を編集") + "</h2>"
+    + '<div class="form-grid">'
+    + '<div class="field full"><label for="supplyName">品名</label>'
+    + '<input id="supplyName" autocomplete="off" value="' + esc(rec ? (rec.name || "") : "") + '" placeholder="例：使い捨て手袋（M）" /></div>'
+    + '<div class="field"><label for="supplyStock">残数</label>'
+    + '<input type="number" id="supplyStock" min="0" step="1" inputmode="numeric" value="' + (rec ? supplyStock(rec) : 0) + '" /></div>'
+    + '<div class="field"><label for="supplyReorder">注文ライン（残数がこれ以下になったら注文）</label>'
+    + '<input type="number" id="supplyReorder" min="0" step="1" inputmode="numeric" value="' + (rec ? supplyReorder(rec) : 0) + '" /></div>'
+    + '<div class="field"><label for="supplyUnit">単位</label>'
+    + '<input id="supplyUnit" autocomplete="off" value="' + esc(rec ? (rec.unit || "") : "") + '" placeholder="例：箱・個・本・袋" /></div>'
+    + '<div class="field full"><label for="supplyMemo">メモ</label>'
+    + '<textarea id="supplyMemo" placeholder="注文先・サイズ・保管場所など（任意）">' + esc(rec ? (rec.memo || "") : "") + "</textarea></div>"
+    + "</div>"
+    + '<div id="supplyFormError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="supplySave">保存する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  const showFormError = msg => {
+    const e = $("#supplyFormError");
+    if (e) { e.textContent = msg; e.classList.remove("hidden"); }
+  };
+  $("#supplySave").onclick = async () => {
+    const name = $("#supplyName").value.trim();
+    const stock = Number($("#supplyStock").value);
+    const reorder = Number($("#supplyReorder").value);
+    if (!name) { showFormError("品名を入力してください。"); return; }
+    if (!Number.isInteger(stock) || stock < 0) { showFormError("残数は0以上の整数で入力してください。"); return; }
+    if (!Number.isInteger(reorder) || reorder < 0) { showFormError("注文ラインは0以上の整数で入力してください。"); return; }
+    const dup = S.supplies.list.find(x => x.name === name && (isNew || x.id !== rec.id));
+    if (dup) {
+      showFormError("「" + name + "」はすでに登録されています。残数や注文ラインを直す場合は、一覧の「編集」から変更してください。");
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const data = {
+      name: name, stock: stock, reorderPoint: reorder,
+      unit: $("#supplyUnit").value.trim(), memo: $("#supplyMemo").value.trim(),
+      updatedAt: nowIso, updatedBy: S.user.uid
+    };
+    const btn = $("#supplySave");
+    btn.disabled = true; btn.textContent = "保存中…";
+    try {
+      if (isNew) {
+        data.lastCheckedAt = todayStr(); // 登録時の残数確認を最初のチェックとして扱う
+        data.createdAt = nowIso;
+        data.createdBy = S.user.uid;
+        await db.collection("supplies").add(data);
+      } else {
+        await db.collection("supplies").doc(rec.id).update(data);
+      }
+      logChange(isNew ? "supplies.create" : "supplies.update",
+        isNew ? name : rec.id, name + "／残数" + stock + "／注文ライン" + reorder);
+      closeModal();
+      toast(name + "を保存しました");
+    } catch (e) {
+      showFormError(suppliesErrText(e, "supplies", "物品"));
+      btn.disabled = false; btn.textContent = "保存する";
+    }
+  };
+}
+/* ---------- 健康診断管理（管理者のみ） ---------- */
+function addYearsClamp(s, years) {
+  const d = parseYmd(s);
+  const target = new Date(d.getFullYear() + years, d.getMonth(), d.getDate());
+  // 2月29日は翌年の2月28日に寄せる（3月1日にずらさない）
+  if (target.getMonth() !== d.getMonth()) target.setDate(0);
+  return ymd(target);
+}
+function healthDeadline(rec) {
+  return rec && isValidYmd(rec.submittedDate) ? addYearsClamp(rec.submittedDate, 1) : "";
+}
+function healthCardHtml() {
+  let html = '<div class="card"><div class="toolbar"><span class="date-title">健康診断管理</span></div>'
+    + '<p class="note" style="margin-bottom:.8rem;">健康診断は1年に1回提出です。提出したら提出日を入れてください。次回期限は提出日の1年後で、30日前から黄色、期限切れと未提出は赤で表示します。この欄は管理者だけが見られます。</p>';
+  if (S.assets.healthError) {
+    html += '<div class="msg-error" style="margin-top:0;">' + esc(S.assets.healthError) + "</div>"
+      + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="healthRetry">もう一度読み込む</button></div></div>';
+    return html;
+  }
+  if (!S.assets.healthLoaded) return html + '<p class="note">読み込み中…</p></div>';
+  if (S.staff.length === 0) {
+    return html + '<p class="note">職員名簿が空です。「管理」タブで職員を登録すると、ここにスタッフごとの提出日を入れられます。</p></div>';
+  }
+  const rows = S.staff.map((s, i) => {
+    const rec = S.assets.health[s.id] || null;
+    const deadline = healthDeadline(rec);
+    return { staff: s, idx: i, rec: rec, deadline: deadline, days: deadline ? daysBetween(todayStr(), deadline) : null };
+  }).sort((a, b) => {
+    // 未提出を上に、その後は期限が近い順
+    if (!a.deadline && !b.deadline) return a.idx - b.idx;
+    if (!a.deadline) return -1;
+    if (!b.deadline) return 1;
+    if (a.deadline !== b.deadline) return a.deadline < b.deadline ? -1 : 1;
+    return a.idx - b.idx;
+  });
+  const unsubmitted = rows.filter(r => !r.deadline).length;
+  const expired = rows.filter(r => r.days != null && r.days < 0).length;
+  const soon = rows.filter(r => r.days != null && r.days >= 0 && r.days <= 30).length;
+  html += '<div class="stat-row">'
+    + '<span class="stat">スタッフ <b>' + rows.length + "</b>人</span>"
+    + '<span class="stat">未提出 <b>' + unsubmitted + "</b>人</span>"
+    + '<span class="stat">30日以内 <b>' + soon + "</b>人</span>"
+    + '<span class="stat">期限切れ <b>' + expired + "</b>人</span></div>";
+  rows.forEach(r => {
+    const s = r.staff;
+    const cls = r.days == null || r.days < 0 ? " cert-expired" : r.days <= 30 ? " cert-warn" : "";
+    const badge = r.days == null ? '<span class="badge hol">未提出</span>'
+      : r.days < 0 ? '<span class="badge hol">期限切れ（' + (-r.days) + "日過ぎ）</span>"
+      : r.days === 0 ? '<span class="badge wait">今日が期限日</span>'
+      : r.days <= 30 ? '<span class="badge wait">あと' + r.days + "日</span>"
+      : '<span class="badge ok">あと' + r.days + "日</span>";
+    html += '<div class="item' + cls + '"><span class="ttl">' + esc(s.name) + "</span> " + badge
+      + '<p class="meta">' + esc(PROF_LABEL[s.profession] || s.profession || "")
+      + (s.status === "childcare-leave" ? "・育休中" : "")
+      + " ／ 提出日：" + (r.rec && isValidYmd(r.rec.submittedDate) ? fmtDateJPFull(r.rec.submittedDate) : "未入力")
+      + (r.deadline ? " ／ 次回期限：" + fmtDateJPFull(r.deadline) : "") + "</p>"
+      + '<div class="row-btns" style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap;">'
+      + '<button type="button" class="btn small" data-health-edit="' + s.id + '">'
+      + (r.deadline ? "提出日を変更" : "提出日を入れる") + "</button></div></div>";
+  });
+  return html + "</div>";
+}
+function bindHealthCard(el) {
+  const retry = $("#healthRetry", el);
+  if (retry) retry.onclick = () => initSupplies();
+  $$("[data-health-edit]", el).forEach(b => b.addEventListener("click", () =>
+    openHealthDatePicker(b.dataset.healthEdit)));
+}
+function openHealthDatePicker(staffId) {
+  if (!isManager()) return;
+  const s = staffById(staffId);
+  if (!s) return;
+  const rec = S.assets.health[staffId] || null;
+  const cur = rec && isValidYmd(rec.submittedDate) ? rec.submittedDate : "";
+  let m = monthOf(cur || todayStr());
+  const draw = () => {
+    const nd = daysInMonth(m), firstDow = parseYmd(m + "-01").getDay();
+    const cellCount = Math.ceil((firstDow + nd) / 7) * 7;
+    let html = "<h2>健康診断の提出日を選ぶ</h2>"
+      + '<p class="note" style="margin-bottom:.7rem;">' + esc(s.name) + " さん"
+      + (cur ? "　現在の提出日：" + fmtDateJPFull(cur) + "／次回期限：" + fmtDateJPFull(addYearsClamp(cur, 1)) : "　提出日は未入力です")
+      + "</p>"
+      + '<div class="toolbar"><button type="button" class="btn small" id="hdPrev">← 前月</button>'
+      + '<span class="date-title">' + fmtMonthJP(m) + "</span>"
+      + '<button type="button" class="btn small" id="hdNext">翌月 →</button></div>'
+      + '<div class="datepick-cal">';
+    WEEKDAYS.forEach((w, i) => { html += '<div class="dp-h' + (i === 6 ? " sat" : i === 0 ? " sun" : "") + '">' + w + "</div>"; });
+    for (let i = 0; i < cellCount; i++) {
+      const ds = addDays(m + "-01", i - firstDow), d = parseYmd(ds);
+      if (monthOf(ds) !== m) { html += '<div class="dp-cell dim"><span class="dnum">' + d.getDate() + "</span></div>"; continue; }
+      const off = isOffDay(ds), hol = S.holidays[ds], dow = d.getDay();
+      html += '<button type="button" class="dp-cell' + (dow === 6 ? " sat" : dow === 0 ? " sun" : "") + (off ? " holiday" : "") + (ds === todayStr() ? " today" : "") + (ds === cur ? " selected" : "") + '" data-hd-day="' + ds + '" aria-label="' + fmtDateJP(ds) + '">'
+        + '<span class="dnum">' + d.getDate() + "</span>"
+        + (hol ? '<span class="hol">' + esc(hol) + "</span>" : off ? '<span class="hol">休日</span>' : "")
+        + "</button>";
+    }
+    html += '</div><div id="hdError" class="msg-error hidden"></div><div class="row-btns">'
+      + (cur ? '<button type="button" class="btn danger" id="hdClear">提出日を消す</button>' : "")
+      + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>';
+    openModal(html);
+    $("#hdPrev").onclick = () => { m = monthAdd(m, -1); draw(); };
+    $("#hdNext").onclick = () => { m = monthAdd(m, 1); draw(); };
+    $$("[data-hd-day]").forEach(b => b.addEventListener("click", () => {
+      const ds = b.dataset.hdDay;
+      if (ds > todayStr()) {
+        const err = $("#hdError");
+        if (err) { err.textContent = "提出日は今日以前の日付を選んでください。"; err.classList.remove("hidden"); }
+        return;
+      }
+      saveHealthDate(staffId, ds);
+    }));
+    const clr = $("#hdClear");
+    if (clr) clr.onclick = () => saveHealthDate(staffId, "");
+  };
+  draw();
+}
+async function saveHealthDate(staffId, ds) {
+  if (!isManager()) return;
+  const s = staffById(staffId);
+  try {
+    if (ds) {
+      await db.collection("healthChecks").doc(staffId).set({
+        staffId: staffId, submittedDate: ds,
+        updatedAt: new Date().toISOString(), updatedBy: S.user.uid
+      }, { merge: true });
+    } else {
+      await db.collection("healthChecks").doc(staffId).delete();
+    }
+    logChange("healthCheck.update", staffId,
+      (s ? s.name : staffId) + (ds ? "／提出日" + ds : "／提出日を消しました"));
+    closeModal();
+    toast(ds
+      ? (s ? s.name + " さんの" : "") + "提出日を" + fmtDateJP(ds) + "にしました（次回期限：" + fmtDateJPFull(addYearsClamp(ds, 1)) + "）"
+      : (s ? s.name + " さんの" : "") + "提出日を消しました");
+  } catch (e) {
+    const err = $("#hdError");
+    if (err) { err.textContent = suppliesErrText(e, "healthChecks", "健康診断の提出日"); err.classList.remove("hidden"); }
+    else toast(suppliesErrText(e, "healthChecks", "健康診断の提出日"));
+  }
+}
+/* ---------- バイク管理／タブレット管理 ---------- */
+const ASSET_KINDS = {
+  bikes: { coll: "bikes", title: "バイク管理", what: "バイク", numLabel: "ナンバー", addLabel: "＋ バイクを追加",
+    note: "誰がどのナンバーのバイクに乗っているかの一覧です。",
+    numPlaceholder: "例：1234（ナンバープレートの番号）", memoPlaceholder: "車種・駐輪場所・点検時期など（任意）" },
+  tablets: { coll: "tablets", title: "タブレット管理", what: "タブレット", numLabel: "番号", addLabel: "＋ タブレットを追加",
+    note: "誰が何番のタブレットを使っているかの一覧です。",
+    numPlaceholder: "例：3", memoPlaceholder: "機種・保管場所など（任意）" }
+};
+function assetNumberText(kind, rec) {
+  const num = String(rec.number || "");
+  if (kind === "tablets" && /^\d+$/.test(num.trim())) return num.trim() + "番";
+  return num;
+}
+function assetCardHtml(kind, mgr) {
+  const cfg = ASSET_KINDS[kind], list = S.assets[kind];
+  let html = '<div class="card"><div class="toolbar"><span class="date-title">' + cfg.title + '</span><span class="spacer"></span>'
+    + (mgr ? '<button type="button" class="btn primary small" id="' + kind + 'Add">' + cfg.addLabel + "</button>" : "") + "</div>"
+    + '<p class="note" style="margin-bottom:.8rem;">' + cfg.note
+    + (mgr ? "" : "登録・変更は管理者だけができます。") + "</p>";
+  if (S.assets[kind + "Error"]) {
+    html += '<div class="msg-error" style="margin-top:0;">' + esc(S.assets[kind + "Error"]) + "</div>"
+      + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="' + kind + 'Retry">もう一度読み込む</button></div></div>';
+    return html;
+  }
+  if (!S.assets[kind + "Loaded"]) return html + '<p class="note">読み込み中…</p></div>';
+  const inUse = list.filter(r => r.staffId).length;
+  html += '<div class="stat-row">'
+    + '<span class="stat">登録 <b>' + list.length + "</b>台</span>"
+    + '<span class="stat">使用中 <b>' + inUse + "</b>台</span>"
+    + '<span class="stat">未使用 <b>' + (list.length - inUse) + "</b>台</span></div>";
+  if (list.length === 0) {
+    html += '<p class="note">' + cfg.what + "はまだ登録されていません。"
+      + (mgr ? "「" + cfg.addLabel + "」から、" + cfg.numLabel + "と使用者を入れてください。" : "") + "</p>";
+  }
+  list.forEach(r => {
+    const user = r.staffId ? staffById(r.staffId) : null;
+    html += '<div class="item"><span class="asset-num-label">' + cfg.numLabel + '</span>'
+      + '<span class="asset-num">' + esc(assetNumberText(kind, r)) + "</span> "
+      + (r.staffId ? "" : '<span class="badge">未使用</span>')
+      + '<p class="meta">使用者：' + (r.staffId
+          ? (user ? esc(user.name) + "（" + esc(PROF_LABEL[user.profession] || user.profession || "") + (user.status === "childcare-leave" ? "・育休中" : "") + "）" : "（名簿にいないスタッフ）")
+          : "未使用") + "</p>"
+      + (r.memo ? '<p class="meta" style="white-space:pre-wrap;margin-top:.25rem;">' + esc(r.memo) + "</p>" : "")
+      + (mgr
+        ? '<div class="row-btns" style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap;">'
+          + '<button type="button" class="btn small" data-asset-edit="' + kind + "|" + r.id + '">編集</button>'
+          + '<button type="button" class="btn small danger" data-asset-del="' + kind + "|" + r.id + '">削除</button></div>'
+        : "")
+      + "</div>";
+  });
+  return html + "</div>";
+}
+function bindAssetCard(el, kind, mgr) {
+  const retry = $("#" + kind + "Retry", el);
+  if (retry) retry.onclick = () => initSupplies();
+  if (!mgr) return;
+  const add = $("#" + kind + "Add", el);
+  if (add) add.onclick = () => openAssetForm(kind, null);
+  $$("[data-asset-edit]", el).forEach(b => {
+    const parts = b.dataset.assetEdit.split("|");
+    if (parts[0] !== kind) return;
+    b.addEventListener("click", () =>
+      openAssetForm(kind, S.assets[kind].find(x => x.id === parts[1]) || null));
+  });
+  $$("[data-asset-del]", el).forEach(b => {
+    const parts = b.dataset.assetDel.split("|");
+    if (parts[0] !== kind) return;
+    b.addEventListener("click", () => {
+      const cfg = ASSET_KINDS[kind];
+      const r = S.assets[kind].find(x => x.id === parts[1]);
+      if (r) openSuppliesDeleteConfirm(cfg.coll, r, cfg.what + "を削除",
+        cfg.numLabel + " " + esc(assetNumberText(kind, r)) + " の登録を削除します。",
+        e => suppliesErrText(e, cfg.coll, cfg.what));
+    });
+  });
+}
+function openAssetForm(kind, rec) {
+  if (!isManager()) return;
+  const cfg = ASSET_KINDS[kind];
+  const isNew = !rec || !rec.id;
+  const staffOpts = '<option value="">未使用</option>'
+    + S.staff.map(s => '<option value="' + s.id + '"' + (rec && rec.staffId === s.id ? " selected" : "") + ">"
+      + esc(s.name) + "（" + esc(PROF_LABEL[s.profession] || s.profession || "")
+      + (s.status === "childcare-leave" ? "・育休中" : "") + "）</option>").join("");
+  openModal("<h2>" + cfg.what + (isNew ? "を追加" : "を編集") + "</h2>"
+    + '<div class="form-grid">'
+    + '<div class="field"><label for="assetNum">' + cfg.numLabel + "</label>"
+    + '<input id="assetNum" autocomplete="off" value="' + esc(rec ? (rec.number || "") : "") + '" placeholder="' + cfg.numPlaceholder + '" /></div>'
+    + '<div class="field"><label for="assetStaff">使用者</label>'
+    + '<select id="assetStaff">' + staffOpts + "</select></div>"
+    + '<div class="field full"><label for="assetMemo">メモ</label>'
+    + '<textarea id="assetMemo" placeholder="' + cfg.memoPlaceholder + '">' + esc(rec ? (rec.memo || "") : "") + "</textarea></div>"
+    + "</div>"
+    + '<div id="assetFormError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="assetSave">保存する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  const showFormError = msg => {
+    const e = $("#assetFormError");
+    if (e) { e.textContent = msg; e.classList.remove("hidden"); }
+  };
+  $("#assetSave").onclick = async () => {
+    const number = $("#assetNum").value.trim();
+    if (!number) { showFormError(cfg.numLabel + "を入力してください。"); return; }
+    const dup = S.assets[kind].find(x => String(x.number || "").trim() === number && (isNew || x.id !== rec.id));
+    if (dup) {
+      showFormError(cfg.numLabel + "「" + number + "」はすでに登録されています。使用者を変える場合は、一覧の「編集」から変更してください。");
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const data = {
+      number: number, staffId: $("#assetStaff").value, memo: $("#assetMemo").value.trim(),
+      updatedAt: nowIso, updatedBy: S.user.uid
+    };
+    const btn = $("#assetSave");
+    btn.disabled = true; btn.textContent = "保存中…";
+    try {
+      if (isNew) {
+        data.createdAt = nowIso;
+        data.createdBy = S.user.uid;
+        await db.collection(cfg.coll).add(data);
+      } else {
+        await db.collection(cfg.coll).doc(rec.id).update(data);
+      }
+      logChange(cfg.coll + (isNew ? ".create" : ".update"),
+        isNew ? number : rec.id,
+        cfg.numLabel + number + "／使用者" + (data.staffId ? staffName(data.staffId) : "未使用"));
+      closeModal();
+      toast(cfg.what + "（" + cfg.numLabel + " " + number + "）を保存しました");
+    } catch (e) {
+      showFormError(suppliesErrText(e, cfg.coll, cfg.what));
+      btn.disabled = false; btn.textContent = "保存する";
+    }
+  };
+}
+function openSuppliesDeleteConfirm(coll, rec, title, detailHtml, errFn) {
+  if (!isManager()) return;
+  openModal("<h2>" + title + "</h2>"
+    + "<p>" + detailHtml + "</p>"
+    + '<div id="suppliesDelError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn danger" id="suppliesDelExec">削除する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">やめる</button></div>');
+  $("#suppliesDelExec").onclick = async () => {
+    const btn = $("#suppliesDelExec");
+    btn.disabled = true; btn.textContent = "削除中…";
+    try {
+      await db.collection(coll).doc(rec.id).delete();
+      logChange(coll + ".delete", rec.id, rec.name || rec.number || "");
+      closeModal();
+      toast("削除しました");
+    } catch (e) {
+      const err = $("#suppliesDelError");
+      if (err) { err.textContent = errFn(e); err.classList.remove("hidden"); }
       btn.disabled = false; btn.textContent = "削除する";
     }
   };
