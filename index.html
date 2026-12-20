@@ -326,7 +326,12 @@
       .fcell { display: flex; flex-direction: column; overflow: visible; min-width: 0; }
       .fcell.readonly { cursor: default; }
       .fcell.band-start { position: relative; z-index: 6; }
-      .fcell .hol { min-height: .85rem; }
+      /* 帯の上端を全曜日で揃える：日付行と休日ラベル行の高さを、文字の有無によらず固定する。
+         以前は休日ラベルが空の平日は min-height .85rem、文字のある土日は line-height 分（約.96rem）まで
+         高くなり、その差だけ土日の帯が下にずれて金曜→土曜の帯に段差ができていた。
+         長い祝日名（勤労感謝の日など）で折り返して行が伸びないよう、1行に収めて省略表示にする */
+      .fcell .dnum { display: block; height: 1.45rem; line-height: 1.45rem; flex: none; }
+      .fcell .hol { height: .95rem; line-height: .95rem; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .fcell .nm-no { display: block; text-align: center; font-size: .62rem; color: var(--danger); font-weight: 700; line-height: 1.3; }
       .fband-slot { display: block; margin-top: .15rem; max-width: 100%; overflow: visible; position: relative; }
       .fband { display: block; height: 1.05rem; position: relative; margin: 0 -.36rem; overflow: visible; }
