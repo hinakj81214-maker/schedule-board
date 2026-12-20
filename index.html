@@ -178,16 +178,30 @@
       .app-head .who b { color: var(--ink); }
       .role-chip { display: inline-block; font-size: .72rem; font-weight: 700; border-radius: 999px; padding: .08rem .55rem; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); vertical-align: .1em; }
       .spacer { flex: 1; }
+      /* ナビゲーションは2段：上段に大きい括り（今日／利用者／労務／運営／設定）を等幅で並べ、
+         下段に選んだ括りの中のタブを出す。下段は横スクロールではなく折り返す。 */
       .tabbar {
         position: sticky; top: 3.4rem; z-index: 39; background: var(--surface); border-bottom: 1px solid var(--line);
-        display: flex; gap: .3rem; padding: .45rem .7rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; max-width: 100vw;
+        display: flex; flex-direction: column; gap: .35rem; padding: .45rem .7rem .5rem; max-width: 100vw;
       }
-      .tabbar::-webkit-scrollbar { display: none; }
+      .tab-groups {
+        display: flex; gap: .25rem; background: var(--surface-2); border: 1px solid var(--line);
+        border-radius: 12px; padding: .25rem;
+      }
+      .group-btn {
+        flex: 1 1 0; min-width: 0; border: 1px solid transparent; background: transparent; color: var(--ink-soft);
+        border-radius: 9px; padding: .3rem .1rem; font-weight: 700; font-size: .95rem; white-space: nowrap; min-height: 2.5rem;
+      }
+      .group-btn.active { background: var(--accent); color: var(--accent-ink); }
+      .group-btn .tab-badge, .tab-btn .tab-badge { margin-left: .25rem; }
+      .group-btn .tab-badge { min-width: 1.05rem; padding: 0 .18rem; margin-left: .18rem; font-size: .66rem; }
+      .group-btn.active .tab-badge, .tab-btn.active .tab-badge { background: var(--accent-ink); color: var(--accent); }
+      .tab-sub { display: flex; flex-wrap: wrap; gap: .3rem; }
       .tab-btn {
-        border: 1px solid transparent; background: transparent; color: var(--ink-soft); border-radius: 999px;
-        padding: .35rem .8rem; font-weight: 600; font-size: .9rem; white-space: nowrap; min-height: 2.4rem;
+        border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-soft); border-radius: 999px;
+        padding: .28rem .75rem; font-weight: 600; font-size: .88rem; white-space: nowrap; min-height: 2.35rem;
       }
-      .tab-btn.active { background: var(--accent); color: var(--accent-ink); }
+      .tab-btn.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
       main { max-width: 72rem; margin: 0 auto; padding: 1rem .8rem 3rem; }
       section.tab { display: none; }
       section.tab.active { display: block; }
@@ -557,7 +571,7 @@
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
             <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
-          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「指示書期限」「物品・備品」「健康診断」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限・指示書期限はスタッフ閲覧のみ、管理者が登録・編集できます。物品・備品タブの物品・バイク・タブレットはスタッフも閲覧でき、物品の残数の増減とチェック日の更新はスタッフもできますが、登録・編集・削除は管理者だけです。健康診断タブは管理者だけが見て入力・編集でき、スタッフにはタブ自体が表示されません。紹介元は管理者だけが見て読み書きでき、スタッフは使えません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます。研修記録はスタッフ閲覧のみ、管理者が入力・編集できます）。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。</p>
+          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「指示書期限」「物品・備品」「健康診断」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限はスタッフ閲覧のみ、管理者が登録・編集できます。指示書期限・研修記録・物品・備品（物品・バイク・タブレット。在庫の増減とチェック日の更新も含みます）・健康診断・紹介元は管理者だけが見て読み書きでき、スタッフにはタブ自体が表示されません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます）。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。</p>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
         </div>
@@ -686,22 +700,18 @@ const SECURITY_RULES = [
 "    match /addons/{id} { allow read: if isInternal(); allow write: if isManager(); }",
 "    // 介護保険期限（要介護認定の有効期限）：スタッフは閲覧のみ、管理者は読み書き可",
 "    match /careCertifications/{id} { allow read: if isInternal(); allow write: if isManager(); }",
-"    // 指示書期限（訪問看護指示書の有効期限）：スタッフは閲覧のみ、管理者は読み書き可",
-"    match /instructionSheets/{id} { allow read: if isInternal(); allow write: if isManager(); }",
+"    // 指示書期限（訪問看護指示書の有効期限）：管理者だけ読み書き可。スタッフは不可",
+"    match /instructionSheets/{id} { allow read, write: if isManager(); }",
 "    // 紹介元（営業先リスト）：管理者だけ読み書き可。スタッフ・居宅は不可",
 "    match /referralSources/{id} { allow read, write: if isManager(); }",
-"    // 物品管理：スタッフは閲覧と残数・チェック日の更新のみ、管理者は登録・編集・削除も可",
-"    match /supplies/{id} {",
-"      allow read: if isInternal();",
-"      allow create, delete: if isManager();",
-"      allow update: if isManager() || (isInternal() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'lastCheckedAt', 'updatedAt', 'updatedBy']));",
-"    }",
+"    // 物品管理：管理者だけ読み書き可（残数の増減・チェック日の更新も管理者のみ）。スタッフは不可",
+"    match /supplies/{id} { allow read, write: if isManager(); }",
 "    // 健康診断管理：管理者だけ読み書き可。スタッフは不可",
 "    match /healthChecks/{id} { allow read, write: if isManager(); }",
-"    // バイク管理：スタッフは閲覧のみ、管理者は読み書き可",
-"    match /bikes/{id} { allow read: if isInternal(); allow write: if isManager(); }",
-"    // タブレット管理：スタッフは閲覧のみ、管理者は読み書き可",
-"    match /tablets/{id} { allow read: if isInternal(); allow write: if isManager(); }",
+"    // バイク管理：管理者だけ読み書き可。スタッフは不可",
+"    match /bikes/{id} { allow read, write: if isManager(); }",
+"    // タブレット管理：管理者だけ読み書き可。スタッフは不可",
+"    match /tablets/{id} { allow read, write: if isManager(); }",
 "    // 勤怠（打刻）：スタッフは自分の打刻のみ読み書き、管理者は全員分",
 "    match /attendance/{id} {",
 "      allow read: if isManager() || isMine(resource.data.staffId);",
@@ -714,8 +724,8 @@ const SECURITY_RULES = [
 "      allow create: if isManager() || (creatingAs(request.resource.data.staffId) && request.resource.data.status == 'pending');",
 "      allow update, delete: if isManager();",
 "    }",
-"    // 研修記録：スタッフは閲覧のみ、管理者は読み書き可",
-"    match /trainings/{id} { allow read: if isInternal(); allow write: if isManager(); }",
+"    // 研修記録：管理者だけ読み書き可。スタッフは不可",
+"    match /trainings/{id} { allow read, write: if isManager(); }",
 "    match /todos/{todoId} { allow read, write: if isManager(); }",
 "    match /holidays/{date} { allow read: if isInternal(); allow write: if isManager(); }",
 "    match /monthlyRecords/{id} { allow read, write: if isManager(); }",
@@ -1009,6 +1019,7 @@ function showLogin() {
   S.hospital = []; S.hospitalError = ""; S.hospitalLoaded = false; S.hospitalUnsub = null;
   S.addons = { list: [], error: "", loaded: false };
   S.careCert = { list: [], error: "", loaded: false }; S.careCertUnsub = null;
+  S.instruction = { list: [], error: "", loaded: false }; S.instructionUnsub = null;
   S.supplies = { list: [], error: "", loaded: false }; S.suppliesUnsub = null; S.supplyBusy = {};
   S.assets = { bikes: [], tablets: [], health: {}, bikesError: "", tabletsError: "", healthError: "", bikesLoaded: false, tabletsLoaded: false, healthLoaded: false }; S.healthUnsub = null;
   S.att = { own: [], month: [], statuses: [], visits: [], assigns: {}, night: [], overrides: {}, error: "", filterStaff: "", applications: [], appError: "", yearRecs: [], rejectConfirmId: "", deleteConfirmId: "" };
@@ -1106,47 +1117,67 @@ function enterApp() {
   subscribeHospitalizations();
   // 介護保険期限はタブの件数バッジのため常時購読する
   subscribeCareCertifications();
-  // 指示書期限もタブの件数バッジのため常時購読する
-  subscribeInstructionSheets();
-  // 物品の要注文件数バッジのため常時購読する
-  subscribeSupplies();
-  // 健康診断は管理者だけ。未提出・期限切れ・30日以内の件数バッジのため常時購読する
-  subscribeHealthChecks();
+  // 指示書期限・物品・健康診断は管理者だけ。件数バッジのため常時購読し、
+  // スタッフはタブ自体が見えず、購読もしない
+  syncManagerOnlySubscriptions();
   switchTab("board");
 }
 
 /* ============================================================
-   タブ
+   タブ（大きい括り＋その中のタブの2段ナビゲーション）
+   上段に括り（今日／利用者／労務／運営／設定）を出し、括りを選ぶと
+   その中のタブが下段に出る。括りの中身が空になる人には括り自体を
+   出さない（スタッフに労務・運営は出ない）。
+   スタッフに見えるのは 今日（1日ボード・勤怠・オンコール予定表・新規）、
+   利用者（特指示・上限管理・入院中・加算・介護保険期限）、設定 の10タブ。
+   管理者は全部で20タブ・5括り。
    ============================================================ */
+const TAB_GROUPS = [
+  { id: "today", label: "今日" },
+  { id: "patients", label: "利用者" },
+  { id: "labor", label: "労務" },
+  { id: "operation", label: "運営" },
+  { id: "settings", label: "設定" }
+];
 const TABS = [
-  { id: "board", label: "1日ボード" },
-  { id: "attendance", label: "勤怠" },
-  { id: "oncall", label: "オンコール予定表" },
-  { id: "care", label: "新規" },
-  { id: "special", label: "特指示" },
-  { id: "cap", label: "上限管理" },
-  { id: "hospital", label: "入院中" },
-  { id: "addons", label: "加算" },
-  { id: "carecert", label: "介護保険期限" },
-  { id: "settings", label: "設定" },
-  { id: "instruction", label: "指示書期限" },
-  { id: "referral", label: "紹介元", manager: true },
-  { id: "avail", label: "空き枠", manager: true },
-  { id: "ops", label: "月次運営", manager: true },
-  { id: "allowance", label: "手当チェック", manager: true },
-  { id: "training", label: "研修記録" },
-  { id: "supplies", label: "物品・備品" },
-  { id: "health", label: "健康診断", manager: true },
-  { id: "admin", label: "管理", manager: true },
-  { id: "todo", label: "TODO", manager: true }
+  { id: "board", label: "1日ボード", group: "today" },
+  { id: "attendance", label: "勤怠", group: "today" },
+  { id: "oncall", label: "オンコール予定表", group: "today" },
+  { id: "care", label: "新規", group: "today" },
+  { id: "special", label: "特指示", group: "patients" },
+  { id: "cap", label: "上限管理", group: "patients" },
+  { id: "hospital", label: "入院中", group: "patients" },
+  { id: "addons", label: "加算", group: "patients" },
+  { id: "carecert", label: "介護保険期限", group: "patients" },
+  { id: "instruction", label: "指示書期限", group: "patients", manager: true },
+  { id: "training", label: "研修記録", group: "labor", manager: true },
+  { id: "allowance", label: "手当チェック", group: "labor", manager: true },
+  { id: "health", label: "健康診断", group: "labor", manager: true },
+  { id: "referral", label: "紹介元", group: "operation", manager: true },
+  { id: "avail", label: "空き枠", group: "operation", manager: true },
+  { id: "ops", label: "月次運営", group: "operation", manager: true },
+  { id: "supplies", label: "物品・備品", group: "operation", manager: true },
+  { id: "todo", label: "TODO", group: "operation", manager: true },
+  { id: "admin", label: "管理", group: "operation", manager: true },
+  { id: "settings", label: "設定", group: "settings" }
 ];
 function tabVisible(t) {
   return !t.manager || isManager();
 }
-/* 自分が保存したタブの順番（users.tabOrder）で、見えるタブだけを並べる。
-   保存されていないタブ（新しく増えたタブなど）は後ろに既定の順で付く。 */
-function orderedTabs() {
-  const visible = TABS.filter(tabVisible);
+function tabGroupOf(tabId) {
+  const t = TABS.find(x => x.id === tabId);
+  return t ? t.group : "today";
+}
+/* 見えるタブが1つ以上ある括りだけを、括りの順番どおりに返す */
+function visibleGroups() {
+  return TAB_GROUPS.filter(g => TABS.some(t => t.group === g.id && tabVisible(t)));
+}
+/* 括りの中のタブを、自分が保存した順番（users.tabOrder）で並べる。
+   保存した並びは括りの中の並びとして尊重し、保存されていないタブ
+   （新しく増えたタブなど）は括りの後ろに既定の順で付く。
+   保存していない人は括りの順番どおり。 */
+function orderedGroupTabs(groupId) {
+  const visible = TABS.filter(t => t.group === groupId && tabVisible(t));
   const saved = (S.profile && Array.isArray(S.profile.tabOrder)) ? S.profile.tabOrder : [];
   const byId = {};
   visible.forEach(t => { byId[t.id] = t; });
@@ -1155,23 +1186,46 @@ function orderedTabs() {
   visible.forEach(t => { if (!seen[t.id]) out.push(t); });
   return out;
 }
+/* 見えるタブ全部を、括りの順・括りの中の順でつないだもの */
+function orderedTabs() {
+  const out = [];
+  visibleGroups().forEach(g => orderedGroupTabs(g.id).forEach(t => out.push(t)));
+  return out;
+}
+/* タブのバッジ件数（未対応・期限・申請・要注文など）。
+   管理者だけのタブの件数はスタッフには出さない（購読もしていない）。 */
+function tabBadgeCount(tabId) {
+  if (tabId === "attendance") return isManager() ? S.pendingAppCount : 0;
+  if (tabId === "carecert") return careCertBadgeCount();
+  if (tabId === "instruction") return isManager() ? instructionBadgeCount() : 0;
+  if (tabId === "supplies") return isManager() ? suppliesOrderCount() : 0;
+  if (tabId === "health") return healthBadgeCount();
+  return 0;
+}
+function badgeHtml(n) {
+  return n > 0 ? '<span class="tab-badge">' + n + "</span>" : "";
+}
 function buildTabs() {
-  const bar = $("#tabbar"), keepScroll = bar ? bar.scrollLeft : 0;
+  const bar = $("#tabbar");
   if (!bar) return;
-  const certCount = careCertBadgeCount();
-  const instCount = instructionBadgeCount();
-  const orderCount = suppliesOrderCount();
-  const healthCount = healthBadgeCount();
-  bar.innerHTML = orderedTabs()
-    .map(t => '<button type="button" class="tab-btn' + (S.tab === t.id ? " active" : "") + '" data-tab="' + t.id + '">' + t.label
-      + (t.id === "attendance" && isManager() && S.pendingAppCount > 0 ? '<span class="tab-badge">' + S.pendingAppCount + "</span>" : "")
-      + (t.id === "carecert" && certCount > 0 ? '<span class="tab-badge">' + certCount + "</span>" : "")
-      + (t.id === "instruction" && instCount > 0 ? '<span class="tab-badge">' + instCount + "</span>" : "")
-      + (t.id === "supplies" && orderCount > 0 ? '<span class="tab-badge">' + orderCount + "</span>" : "")
-      + (t.id === "health" && healthCount > 0 ? '<span class="tab-badge">' + healthCount + "</span>" : "")
-      + "</button>").join("");
+  const currentGroup = tabGroupOf(S.tab);
+  const groupsHtml = visibleGroups().map(g => {
+    const total = orderedGroupTabs(g.id).reduce((a, t) => a + tabBadgeCount(t.id), 0);
+    return '<button type="button" class="group-btn' + (g.id === currentGroup ? " active" : "")
+      + '" data-group="' + g.id + '" aria-pressed="' + (g.id === currentGroup) + '">'
+      + g.label + badgeHtml(total) + "</button>";
+  }).join("");
+  const tabsHtml = orderedGroupTabs(currentGroup)
+    .map(t => '<button type="button" class="tab-btn' + (S.tab === t.id ? " active" : "") + '" data-tab="' + t.id + '">'
+      + t.label + badgeHtml(tabBadgeCount(t.id)) + "</button>").join("");
+  bar.innerHTML = '<div class="tab-groups" aria-label="大きい括り">' + groupsHtml + "</div>"
+    + '<div class="tab-sub" aria-label="タブ">' + tabsHtml + "</div>";
+  $$("#tabbar .group-btn").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.group === tabGroupOf(S.tab)) return;
+    const first = orderedGroupTabs(b.dataset.group)[0];
+    if (first) switchTab(first.id);
+  }));
   $$("#tabbar .tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
-  bar.scrollLeft = keepScroll;
 }
 const tabSubs = {}; // タブごとの購読解除関数
 function switchTab(tab) {
@@ -1179,7 +1233,7 @@ function switchTab(tab) {
   if (!target || !tabVisible(target)) tab = "board";
   S.tab = tab;
   Object.keys(tabSubs).forEach(k => { if (k !== tab) { tabSubs[k].forEach(u => { try { u(); } catch (e) {} }); delete tabSubs[k]; } });
-  $$("#tabbar .tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  buildTabs(); // 括りが変わることもあるため、2段ナビを描き直す
   $$("section.tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + tab));
   initTab(tab);
 }
@@ -3106,8 +3160,8 @@ function openCareCertDeleteConfirm(rec) {
 /* ============================================================
    指示書期限（訪問看護指示書の有効期限）
    保存先は instructionSheets コレクション（利用者1人＝1件）。
-   登録・編集・削除は管理者のみ、スタッフは閲覧のみ
-   （Security Rulesでも同じ範囲）。
+   管理者だけが見て登録・編集・削除でき、スタッフにはタブ自体を
+   出さず、購読もしない（Security Rulesでも同じ範囲）。
    期限が近い順に並べ、30日前から黄色、期限切れは赤で警告する。
    期限30日以内（期限切れ含む）の人数はタブのバッジにも出すため、
    介護保険期限と同じく常時購読する。
@@ -3125,6 +3179,7 @@ function instructionBadgeCount() {
   return S.instruction.list.filter(c => c.expiryDate && instructionDaysLeft(c.expiryDate) <= 30).length;
 }
 function subscribeInstructionSheets() {
+  if (!isManager()) return; // スタッフは購読しない（ルールでも管理者のみ）
   if (S.instructionUnsub) { try { S.instructionUnsub(); } catch (e) {} S.instructionUnsub = null; }
   S.instruction.loaded = false;
   S.instructionUnsub = db.collection("instructionSheets").onSnapshot(snap => {
@@ -3153,11 +3208,11 @@ function initInstruction() {
 }
 function renderInstruction() {
   const el = $("#tab-instruction"); if (!el || S.tab !== "instruction") return;
+  if (!isManager()) { el.innerHTML = ""; return; }
   const mgr = isManager();
   let html = '<div class="toolbar"><span class="date-title">指示書期限</span><span class="spacer"></span>'
     + (mgr ? '<button type="button" class="btn primary small" id="instAdd">＋ 登録する</button>' : "") + "</div>"
-    + '<p class="note" style="margin-bottom:.8rem;">訪問看護指示書の有効期限が近い順の一覧です。期限の30日前から黄色、期限切れは赤で表示します。期限が切れる前に主治医へ再依頼してください。'
-    + (mgr ? "" : "登録・変更は管理者だけができます。") + "</p>";
+    + '<p class="note" style="margin-bottom:.8rem;">訪問看護指示書の有効期限が近い順の一覧です。期限の30日前から黄色、期限切れは赤で表示します。期限が切れる前に主治医へ再依頼してください。</p>';
   if (S.instruction.error) {
     html += '<div class="card"><div class="msg-error" style="margin-top:0;">' + esc(S.instruction.error) + "</div>"
       + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="instRetry">もう一度読み込む</button></div></div>';
@@ -3290,10 +3345,10 @@ function openInstructionDeleteConfirm(rec) {
 /* ============================================================
    物品・備品（物品管理／バイク管理／タブレット管理）と健康診断
    保存先は supplies / bikes / tablets / healthChecks コレクション。
-   物品・バイク・タブレットはスタッフ閲覧可。物品の残数の増減と
-   チェック日の更新はスタッフも可で、登録・編集・削除は管理者のみ。
-   健康診断は独立したタブで、管理者だけ表示・編集（スタッフには
-   タブ自体を出さず、購読もしない）。Security Rulesでも同じ範囲。
+   物品・バイク・タブレットは管理者だけが見て登録・編集・削除でき、
+   物品の残数の増減とチェック日の更新も管理者だけ。健康診断も
+   独立したタブで管理者だけ表示・編集する。スタッフにはどちらの
+   タブも出さず、購読もしない。Security Rulesでも同じ範囲。
    物品の要注文件数と健康診断の未提出・期限切れ・30日以内の件数は
    タブのバッジに出すため常時購読する。
    ============================================================ */
@@ -3319,6 +3374,7 @@ function suppliesOrderCount() {
   return S.supplies.list.filter(supplyNeedsOrder).length;
 }
 function subscribeSupplies() {
+  if (!isManager()) return; // スタッフは購読しない（ルールでも管理者のみ）
   if (S.suppliesUnsub) { try { S.suppliesUnsub(); } catch (e) {} S.suppliesUnsub = null; }
   S.supplies.loaded = false;
   S.suppliesUnsub = db.collection("supplies").onSnapshot(snap => {
@@ -3381,6 +3437,23 @@ function subscribeHealthChecks() {
   });
   sub(S.healthUnsub);
 }
+/* 管理者だけの常時購読（指示書期限・物品・健康診断）の開始／停止。
+   ログイン時と、自分の役割が管理タブで変更されたときに呼ぶ。
+   スタッフのときは購読を止めて、読み込んだ内容も消す。 */
+function syncManagerOnlySubscriptions() {
+  if (isManager()) {
+    subscribeInstructionSheets();
+    subscribeSupplies();
+    subscribeHealthChecks();
+    return;
+  }
+  if (S.instructionUnsub) { try { S.instructionUnsub(); } catch (e) {} S.instructionUnsub = null; }
+  S.instruction = { list: [], error: "", loaded: false };
+  if (S.suppliesUnsub) { try { S.suppliesUnsub(); } catch (e) {} S.suppliesUnsub = null; }
+  S.supplies = { list: [], error: "", loaded: false }; S.supplyBusy = {};
+  if (S.healthUnsub) { try { S.healthUnsub(); } catch (e) {} S.healthUnsub = null; }
+  S.assets.health = {}; S.assets.healthError = ""; S.assets.healthLoaded = false;
+}
 function initHealth() {
   // ルール更新後にタブを開き直したら読み込み直せるようにする
   if (S.assets.healthError) subscribeHealthChecks();
@@ -3402,6 +3475,7 @@ function initSupplies() {
 }
 function renderSupplies() {
   const el = $("#tab-supplies"); if (!el || S.tab !== "supplies") return;
+  if (!isManager()) { el.innerHTML = ""; return; }
   const mgr = isManager();
   el.innerHTML = suppliesCardHtml(mgr)
     + assetCardHtml("bikes", mgr)
@@ -3415,8 +3489,7 @@ function suppliesCardHtml(mgr) {
   let html = '<div class="card"><div class="toolbar"><span class="date-title">物品管理</span><span class="spacer"></span>'
     + (list.length ? '<button type="button" class="btn small" id="supplyCheckAll">全部チェック済みにする</button>' : "")
     + (mgr ? '<button type="button" class="btn primary small" id="supplyAdd">＋ 物品を追加</button>' : "") + "</div>"
-    + '<p class="note" style="margin-bottom:.8rem;">残数が注文ライン以下になると「要注文」と赤く表示します。残数は＋／－で増減できます。チェックは2週間に1回で、前回のチェックから14日以上たつと「チェック時期です」と表示します。'
-    + (mgr ? "" : "物品の登録・編集・削除は管理者だけができます。") + "</p>";
+    + '<p class="note" style="margin-bottom:.8rem;">残数が注文ライン以下になると「要注文」と赤く表示します。残数は＋／－で増減できます。チェックは2週間に1回で、前回のチェックから14日以上たつと「チェック時期です」と表示します。</p>';
   if (S.supplies.error) {
     html += '<div class="msg-error" style="margin-top:0;">' + esc(S.supplies.error) + "</div>"
       + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="supplyRetry">もう一度読み込む</button></div></div>';
@@ -3760,8 +3833,7 @@ function assetCardHtml(kind, mgr) {
   const cfg = ASSET_KINDS[kind], list = S.assets[kind];
   let html = '<div class="card"><div class="toolbar"><span class="date-title">' + cfg.title + '</span><span class="spacer"></span>'
     + (mgr ? '<button type="button" class="btn primary small" id="' + kind + 'Add">' + cfg.addLabel + "</button>" : "") + "</div>"
-    + '<p class="note" style="margin-bottom:.8rem;">' + cfg.note
-    + (mgr ? "" : "登録・変更は管理者だけができます。") + "</p>";
+    + '<p class="note" style="margin-bottom:.8rem;">' + cfg.note + "</p>";
   if (S.assets[kind + "Error"]) {
     html += '<div class="msg-error" style="margin-top:0;">' + esc(S.assets[kind + "Error"]) + "</div>"
       + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="' + kind + 'Retry">もう一度読み込む</button></div></div>';
@@ -4218,7 +4290,8 @@ function openReferralSourceDeleteConfirm(rec) {
 
 /* ============================================================
    設定（タブの順番）
-   各ユーザーが自分のタブの順番を上下ボタンで並び替えできる。
+   各ユーザーが、大きい括りの中のタブの順番を上下ボタンで
+   並び替えできる（括り自体の順番は変わらない）。
    順番は自分の users ドキュメントの tabOrder に保存され、
    次回ログイン時もその順番で表示される（Security Rulesでは
    本人が tabOrder だけを更新できる）。権限で見えないタブは
@@ -4229,16 +4302,19 @@ let tabOrderError = "";
 function initSettings() { renderSettings(); }
 function renderSettings() {
   const el = $("#tab-settings"); if (!el || S.tab !== "settings") return;
-  const tabs = orderedTabs();
   let html = '<div class="card"><h2>タブの順番</h2>'
-    + '<p class="note" style="margin-bottom:.6rem;">上下のボタンで、自分のタブの順番を並び替えできます。順番はあなたのアカウントに保存され、次回ログインしたときもこの順番で表示されます。他の人の画面には影響しません。</p>';
-  tabs.forEach((t, i) => {
-    html += '<div class="order-row"><span class="order-num">' + (i + 1) + "</span>"
-      + '<span class="order-label">' + esc(t.label) + "</span>"
-      + '<span class="order-btns">'
-      + '<button type="button" class="btn order-btn" data-tab-move="' + t.id + '|-1" aria-label="' + esc(t.label) + 'を上へ"' + (i === 0 || tabOrderSaving ? " disabled" : "") + ">↑</button>"
-      + '<button type="button" class="btn order-btn" data-tab-move="' + t.id + '|1" aria-label="' + esc(t.label) + 'を下へ"' + (i === tabs.length - 1 || tabOrderSaving ? " disabled" : "") + ">↓</button>"
-      + "</span></div>";
+    + '<p class="note" style="margin-bottom:.6rem;">上下のボタンで、大きい括りの中のタブの順番を並び替えできます。括り自体の順番（今日→利用者→労務→運営→設定）は変わりません。順番はあなたのアカウントに保存され、次回ログインしたときもこの順番で表示されます。他の人の画面には影響しません。</p>';
+  visibleGroups().forEach(g => {
+    const tabs = orderedGroupTabs(g.id);
+    html += "<h3>" + esc(g.label) + "</h3>";
+    tabs.forEach((t, i) => {
+      html += '<div class="order-row"><span class="order-num">' + (i + 1) + "</span>"
+        + '<span class="order-label">' + esc(t.label) + "</span>"
+        + '<span class="order-btns">'
+        + '<button type="button" class="btn order-btn" data-tab-move="' + t.id + '|-1" aria-label="' + esc(t.label) + 'を上へ"' + (i === 0 || tabOrderSaving ? " disabled" : "") + ">↑</button>"
+        + '<button type="button" class="btn order-btn" data-tab-move="' + t.id + '|1" aria-label="' + esc(t.label) + 'を下へ"' + (i === tabs.length - 1 || tabOrderSaving ? " disabled" : "") + ">↓</button>"
+        + "</span></div>";
+    });
   });
   html += '<div class="row-btns" style="margin-top:.8rem;">'
     + '<button type="button" class="btn" id="tabOrderReset"' + (tabOrderSaving ? " disabled" : "") + ">最初の順番に戻す</button></div>"
@@ -4255,10 +4331,18 @@ function renderSettings() {
 }
 function moveTab(id, dir) {
   if (tabOrderSaving) return;
-  const ids = orderedTabs().map(t => t.id);
-  const i = ids.indexOf(id), j = i + dir;
-  if (i < 0 || j < 0 || j >= ids.length) return;
-  const tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp;
+  const tab = TABS.find(t => t.id === id);
+  if (!tab || !tabVisible(tab)) return;
+  // 並び替えは同じ括りの中だけ。保存する tabOrder は全タブ分を括りの順でつないだもの
+  const groupIds = orderedGroupTabs(tab.group).map(t => t.id);
+  const i = groupIds.indexOf(id), j = i + dir;
+  if (i < 0 || j < 0 || j >= groupIds.length) return;
+  const tmp = groupIds[i]; groupIds[i] = groupIds[j]; groupIds[j] = tmp;
+  const ids = [];
+  visibleGroups().forEach(g => {
+    const list = g.id === tab.group ? groupIds : orderedGroupTabs(g.id).map(t => t.id);
+    list.forEach(x => ids.push(x));
+  });
   saveTabOrder(ids);
 }
 async function saveTabOrder(ids) {
@@ -5184,21 +5268,33 @@ function initAttendance() {
       if (S.tab === "attendance") renderAttendance();
     }, () => {}));
   }
-  if (isManager()) {
+  // 訪問時間・手当の見込み（手当チェックと同じデータ・同じ計算）。
+  // 管理者は月次集計で全員分、スタッフは「自分の今月」で自分の分だけを見る。
+  // visits / oncallAssignments はスタッフも読める範囲。nightVisits は
+  // スタッフは自分の記録だけ読めるため staffId で絞り、月は画面側で絞る。
+  // 手動修正（oncallAllowanceAmounts）は管理者だけ読めるため、
+  // スタッフの見込みには手動修正は反映されない。
+  if (isManager() || myId) {
     const q = col => db.collection(col).where("date", ">=", monthStart(m)).where("date", "<=", monthEnd(m));
-    tsub("attendance", q("attendance").onSnapshot(snap => {
-      onAttOk();
-      S.att.month = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
-      if (S.tab === "attendance") renderAttendance();
-    }, onAttErr));
-    // 月末手当の合計（手当チェックと同じデータ・同じ計算）
+    if (isManager()) {
+      tsub("attendance", q("attendance").onSnapshot(snap => {
+        onAttOk();
+        S.att.month = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+        if (S.tab === "attendance") renderAttendance();
+      }, onAttErr));
+    }
     tsub("attendance", q("visits").onSnapshot(snap => { S.att.visits = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); if (S.tab === "attendance") renderAttendance(); }, () => {}));
     tsub("attendance", q("oncallAssignments").onSnapshot(snap => { S.att.assigns = {}; snap.docs.forEach(d => S.att.assigns[d.data().date] = d.data()); if (S.tab === "attendance") renderAttendance(); }, () => {}));
-    tsub("attendance", q("nightVisits").onSnapshot(snap => { S.att.night = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); if (S.tab === "attendance") renderAttendance(); }, () => {}));
-    tsub("attendance", db.collection("oncallAllowanceAmounts").where("month", "==", m).onSnapshot(snap => {
-      S.att.overrides = {}; snap.docs.forEach(d => { const r = d.data(); S.att.overrides[r.staffId + "_" + r.kind] = Object.assign({ id: d.id }, r); });
-      if (S.tab === "attendance") renderAttendance();
-    }, () => {}));
+    if (isManager()) {
+      tsub("attendance", q("nightVisits").onSnapshot(snap => { S.att.night = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); if (S.tab === "attendance") renderAttendance(); }, () => {}));
+      tsub("attendance", db.collection("oncallAllowanceAmounts").where("month", "==", m).onSnapshot(snap => {
+        S.att.overrides = {}; snap.docs.forEach(d => { const r = d.data(); S.att.overrides[r.staffId + "_" + r.kind] = Object.assign({ id: d.id }, r); });
+        if (S.tab === "attendance") renderAttendance();
+      }, () => {}));
+    } else {
+      S.att.overrides = {};
+      tsub("attendance", db.collection("nightVisits").where("staffId", "==", myId).onSnapshot(snap => { S.att.night = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); if (S.tab === "attendance") renderAttendance(); }, () => {}));
+    }
   }
   renderAttendance();
 }
@@ -5417,6 +5513,50 @@ function attRecordNote(r) {
   if (r.memo) notes.push(esc(r.memo));
   return notes.join("｜");
 }
+/* 自分の訪問時間・件数と手当の見込み（勤怠タブ「自分の○月」の中）。
+   スタッフは自分の分だけ、管理者もここでは自分の分だけを見る
+   （全員分は労務の手当チェック）。計算は手当チェックと同じ
+   calcAllowance を使う。訪問時間・件数は予定ベースで、月次運営の
+   スタッフ別月間時間と同じく固定休みの曜日の訪問は含めない。
+   スタッフは手動修正（oncallAllowanceAmounts）を読めないため、
+   スタッフの見込みには手動修正は反映されない。 */
+function ownVisitAllowanceHtml(myId, m) {
+  const me = staffById(myId);
+  const mine = S.att.visits.filter(v => v.staffId === myId && v.status !== "cancelled"
+    && (v.kind === "visit" || v.kind === "emergency") && !(me && isFixedOffDay(me, v.date)));
+  const visitMin = mine.reduce((a, v) => a + (v.endMin - v.startMin), 0);
+  const data = {
+    visits: S.att.visits,
+    assigns: S.att.assigns,
+    night: S.att.night.filter(n => monthOf(n.date) === m),
+    overrides: S.att.overrides
+  };
+  const c = calcAllowance(myId, data);
+  const holidayEligible = c.isNurse || (me && (me.profession === "PT" || me.profession === "OT"));
+  const amount = (kind, applied, eligible) => {
+    if (!eligible) return "―";
+    return yen(applied) + (S.att.overrides[myId + "_" + kind] ? "（修正済）" : "");
+  };
+  let html = "<h3>訪問と手当の見込み</h3>"
+    + '<div class="stat-row">'
+    + '<span class="stat">訪問時間 <b>' + (Math.round(visitMin / 6) / 10) + "</b>時間</span>"
+    + '<span class="stat">訪問件数 <b>' + mine.length + "</b>件</span>"
+    + '<span class="stat">手当の見込み合計 <b>' + yen(c.total) + "</b></span>"
+    + "</div>"
+    + '<div class="req-table-wrap"><table class="grid">'
+    + "<tr><th>手当</th><th>内訳</th><th class=\"num\">金額</th></tr>"
+    + "<tr><td>オンコール手当</td><td>" + (c.isNurse ? "平日" + c.ocDays + "日・休日" + c.ocOff + "日" : "―") + '</td><td class="num">' + amount("oncall", c.applied.oncall, c.isNurse) + "</td></tr>"
+    + "<tr><td>休日出勤手当</td><td>" + (holidayEligible ? "休日出勤 " + (Math.round(c.holMin / 6) / 10) + "時間" : "―") + '</td><td class="num">' + amount("holiday", c.applied.holiday, holidayEligible) + "</td></tr>"
+    + "<tr><td>オンコール出動手当</td><td>" + (c.isNurse ? "出動" + c.dispatchCount + "件" : "―") + '</td><td class="num">' + amount("dispatch", c.applied.dispatch, c.isNurse) + "</td></tr>"
+    + '<tr><td style="font-weight:700;">合計</td><td></td><td class="num"><b>' + yen(c.total) + "</b></td></tr>"
+    + "</table></div>"
+    + '<p class="note" style="margin-top:.5rem;">訪問時間・件数は予定ベースの集計で、固定休みの曜日の訪問は含みません。手当は手当チェックと同じ計算の見込みです（オンコール手当・出動手当は看護師のみ、休日出勤手当は看護師・PT・OT、事務は対象外）。'
+    + (isManager()
+      ? "手動修正がある場合は修正後の金額を表示しています。全員分は労務の「手当チェック」で見られます。"
+      : "管理者が金額を手動修正した場合は、実際の金額と異なることがあります。")
+    + "月は上の月選択で切り替えられます。</p>";
+  return html;
+}
 function renderAttendance() {
   const el = $("#tab-attendance"); if (!el || S.tab !== "attendance") return;
   const m = S.attMonth, myId = myStaffId(), today = todayStr();
@@ -5472,6 +5612,7 @@ function renderAttendance() {
       + '<span class="stat">' + m.slice(0, 4) + '年の累計法定時間外 <b' + (ownYearLegalMin > 21600 ? ' class="att-over"' : "") + ">" + fmtHoursMin(Math.round(ownYearLegalMin)) + "</b></span>"
       + '<span class="stat">承認済み残業 <b>' + fmtHoursMin(ownApprovedMin) + "</b></span>"
       + "</div>";
+    html += ownVisitAllowanceHtml(myId, m);
     if (!isManager()) {
       if (ownMonth.length === 0) html += '<p class="note">この月の打刻はまだありません。</p>';
       else {
@@ -5817,8 +5958,9 @@ function downloadAttendanceCsv() {
 
 /* ============================================================
    研修記録（法定研修）
-   保存先は trainings コレクション。入力・編集・削除は管理者のみ、
-   スタッフは閲覧のみ（Security Rulesでも同じ範囲）。
+   保存先は trainings コレクション。管理者だけが見て入力・編集・
+   削除でき、スタッフにはタブ自体を出さず、購読もしない
+   （Security Rulesでも同じ範囲）。
    資料はファイル添付ではなく、Google Driveなどに置いた資料への
    リンク（URL）を貼る形。参加者は職員名簿のIDで保存し、あわせて
    氏名の控え（participantNames）も残す（名簿から外れた後も記録が読める）。
@@ -5873,6 +6015,7 @@ function trainingMaterialUrl(t) {
 }
 function initTraining() {
   if (tabSubs.training) { tabSubs.training.forEach(u => { try { u(); } catch (e) {} }); tabSubs.training = []; }
+  if (!isManager()) { renderTraining(); return; } // スタッフは購読しない（ルールでも管理者のみ）
   S.training.error = "";
   tsub("training", db.collection("trainings").onSnapshot(snap => {
     S.training.list = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
@@ -5894,13 +6037,13 @@ function initTraining() {
 }
 function renderTraining() {
   const el = $("#tab-training"); if (!el || S.tab !== "training") return;
+  if (!isManager()) { el.innerHTML = ""; return; }
   const year = S.trainingYear, thisYear = new Date().getFullYear();
   let html = '<div class="toolbar"><span class="date-title">研修記録</span><span class="spacer"></span>'
     + '<button type="button" class="btn small" id="trCsv">研修記録CSV</button>'
     + (isManager() ? '<button type="button" class="btn primary small" id="trAdd">＋ 記録を追加</button>' : "")
     + "</div>"
-    + '<p class="note" style="margin-bottom:.8rem;">法定研修の実施記録です。資料はGoogle Driveなどに置いて、リンクを貼ってください（ファイル添付はありません）。参加率は全職員（育休中を除く）に対する割合です。'
-    + (isManager() ? "" : "入力・編集は管理者だけができます。") + "</p>";
+    + '<p class="note" style="margin-bottom:.8rem;">法定研修の実施記録です。資料はGoogle Driveなどに置いて、リンクを貼ってください（ファイル添付はありません）。参加率は全職員（育休中を除く）に対する割合です。</p>';
   if (S.training.error) {
     html += '<div class="card"><div class="msg-error" style="margin-top:0;">' + esc(S.training.error) + "</div>"
       + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="trRetry">もう一度読み込む</button></div></div>';
@@ -6473,7 +6616,7 @@ function openUserForm(u) {
     try {
       const newStaffId = $("#ufStaff").value;
       await db.collection("users").doc(u.uid).update({ displayName: $("#ufName").value.trim(), role: newRole, staffId: newStaffId, active: $("#ufActive").value === "true" });
-      if (S.user && u.uid === S.user.uid) { S.profile.role = newRole; S.profile.staffId = newStaffId; S.profile.displayName = $("#ufName").value.trim(); $("#headRole").textContent = roleLabel(newRole); buildTabs(); switchTab("board"); }
+      if (S.user && u.uid === S.user.uid) { S.profile.role = newRole; S.profile.staffId = newStaffId; S.profile.displayName = $("#ufName").value.trim(); $("#headRole").textContent = roleLabel(newRole); syncManagerOnlySubscriptions(); buildTabs(); switchTab("board"); }
       closeModal(); toast("保存しました");
     } catch (e) { toast(errText(e)); }
   };
