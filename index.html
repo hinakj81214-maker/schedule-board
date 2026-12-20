@@ -571,7 +571,7 @@
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
             <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
-          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「指示書期限」「物品・備品」「健康診断」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限はスタッフ閲覧のみ、管理者が登録・編集できます。指示書期限・研修記録・物品・備品（物品・バイク・タブレット。在庫の増減とチェック日の更新も含みます）・健康診断・紹介元は管理者だけが見て読み書きでき、スタッフにはタブ自体が表示されません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます）。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。</p>
+          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「指示書期限」「物品・備品」「健康診断」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限はスタッフ閲覧のみ、管理者が登録・編集できます。指示書期限・研修記録・物品・備品（物品・バイク・タブレット。在庫の増減とチェック日の更新も含みます）・健康診断・紹介元は管理者だけが見て読み書きでき、スタッフにはタブ自体が表示されません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます。手当の手動修正額はスタッフも自分の分だけ閲覧でき、勤怠タブの自分の手当見込みに「修正済」として反映されます（修正額の書き込みは管理者のみです））。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。</p>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
         </div>
@@ -729,7 +729,11 @@ const SECURITY_RULES = [
 "    match /todos/{todoId} { allow read, write: if isManager(); }",
 "    match /holidays/{date} { allow read: if isInternal(); allow write: if isManager(); }",
 "    match /monthlyRecords/{id} { allow read, write: if isManager(); }",
-"    match /oncallAllowanceAmounts/{id} { allow read, write: if isManager(); }",
+"    // 手当の手動修正額：管理者は読み書き可、スタッフは自分の分だけ読み取り可（書き込みは管理者のみ）",
+"    match /oncallAllowanceAmounts/{id} {",
+"      allow read: if isManager() || isMine(resource.data.staffId);",
+"      allow write: if isManager();",
+"    }",
 "    match /dayMemos/{id} { allow read: if isInternal(); allow write: if isManager(); }",
 "    match /changeLog/{id} { allow read: if isManager(); allow create: if isInternal(); allow update, delete: if false; }",
 "    match /{document=**} { allow read, write: if false; }",
@@ -5272,8 +5276,9 @@ function initAttendance() {
   // 管理者は月次集計で全員分、スタッフは「自分の今月」で自分の分だけを見る。
   // visits / oncallAssignments はスタッフも読める範囲。nightVisits は
   // スタッフは自分の記録だけ読めるため staffId で絞り、月は画面側で絞る。
-  // 手動修正（oncallAllowanceAmounts）は管理者だけ読めるため、
-  // スタッフの見込みには手動修正は反映されない。
+  // 手動修正（oncallAllowanceAmounts）は、管理者は全員分、
+  // スタッフは自分の分だけ読める（Security Rulesでも同じ範囲）。
+  // スタッフのクエリは staffId が自分のものに絞り、月は画面側で絞る。
   if (isManager() || myId) {
     const q = col => db.collection(col).where("date", ">=", monthStart(m)).where("date", "<=", monthEnd(m));
     if (isManager()) {
@@ -5294,6 +5299,11 @@ function initAttendance() {
     } else {
       S.att.overrides = {};
       tsub("attendance", db.collection("nightVisits").where("staffId", "==", myId).onSnapshot(snap => { S.att.night = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); if (S.tab === "attendance") renderAttendance(); }, () => {}));
+      // 自分の手動修正額だけを購読する（staffId で絞るのでルールで弾かれない。月は画面側で絞る）
+      tsub("attendance", db.collection("oncallAllowanceAmounts").where("staffId", "==", myId).onSnapshot(snap => {
+        S.att.overrides = {}; snap.docs.forEach(d => { const r = d.data(); if (r.month === m) S.att.overrides[r.staffId + "_" + r.kind] = Object.assign({ id: d.id }, r); });
+        if (S.tab === "attendance") renderAttendance();
+      }, () => {}));
     }
   }
   renderAttendance();
@@ -5518,8 +5528,8 @@ function attRecordNote(r) {
    （全員分は労務の手当チェック）。計算は手当チェックと同じ
    calcAllowance を使う。訪問時間・件数は予定ベースで、月次運営の
    スタッフ別月間時間と同じく固定休みの曜日の訪問は含めない。
-   スタッフは手動修正（oncallAllowanceAmounts）を読めないため、
-   スタッフの見込みには手動修正は反映されない。 */
+   手動修正（oncallAllowanceAmounts）はスタッフも自分の分だけ読めるため、
+   スタッフの見込みにも修正後の金額が「修正済」として反映される。 */
 function ownVisitAllowanceHtml(myId, m) {
   const me = staffById(myId);
   const mine = S.att.visits.filter(v => v.staffId === myId && v.status !== "cancelled"
@@ -5537,23 +5547,27 @@ function ownVisitAllowanceHtml(myId, m) {
     if (!eligible) return "―";
     return yen(applied) + (S.att.overrides[myId + "_" + kind] ? "（修正済）" : "");
   };
+  // 対象外の手当の修正値は calcAllowance でも反映されないため、合計の「修正済」も対象の分だけで判定する
+  const hasOverride = (c.isNurse && (S.att.overrides[myId + "_oncall"] || S.att.overrides[myId + "_dispatch"]))
+    || (holidayEligible && S.att.overrides[myId + "_holiday"]);
+  const totalLabel = yen(c.total) + (hasOverride ? "（修正済）" : "");
   let html = "<h3>訪問と手当の見込み</h3>"
     + '<div class="stat-row">'
     + '<span class="stat">訪問時間 <b>' + (Math.round(visitMin / 6) / 10) + "</b>時間</span>"
     + '<span class="stat">訪問件数 <b>' + mine.length + "</b>件</span>"
-    + '<span class="stat">手当の見込み合計 <b>' + yen(c.total) + "</b></span>"
+    + '<span class="stat">手当の見込み合計 <b>' + totalLabel + "</b></span>"
     + "</div>"
     + '<div class="req-table-wrap"><table class="grid">'
     + "<tr><th>手当</th><th>内訳</th><th class=\"num\">金額</th></tr>"
     + "<tr><td>オンコール手当</td><td>" + (c.isNurse ? "平日" + c.ocDays + "日・休日" + c.ocOff + "日" : "―") + '</td><td class="num">' + amount("oncall", c.applied.oncall, c.isNurse) + "</td></tr>"
     + "<tr><td>休日出勤手当</td><td>" + (holidayEligible ? "休日出勤 " + (Math.round(c.holMin / 6) / 10) + "時間" : "―") + '</td><td class="num">' + amount("holiday", c.applied.holiday, holidayEligible) + "</td></tr>"
     + "<tr><td>オンコール出動手当</td><td>" + (c.isNurse ? "出動" + c.dispatchCount + "件" : "―") + '</td><td class="num">' + amount("dispatch", c.applied.dispatch, c.isNurse) + "</td></tr>"
-    + '<tr><td style="font-weight:700;">合計</td><td></td><td class="num"><b>' + yen(c.total) + "</b></td></tr>"
+    + '<tr><td style="font-weight:700;">合計</td><td></td><td class="num"><b>' + totalLabel + "</b></td></tr>"
     + "</table></div>"
     + '<p class="note" style="margin-top:.5rem;">訪問時間・件数は予定ベースの集計で、固定休みの曜日の訪問は含みません。手当は手当チェックと同じ計算の見込みです（オンコール手当・出動手当は看護師のみ、休日出勤手当は看護師・PT・OT、事務は対象外）。'
     + (isManager()
       ? "手動修正がある場合は修正後の金額を表示しています。全員分は労務の「手当チェック」で見られます。"
-      : "管理者が金額を手動修正した場合は、実際の金額と異なることがあります。")
+      : "管理者が金額を手動修正した場合は、修正後の金額を表示し「修正済」と付けています。")
     + "月は上の月選択で切り替えられます。</p>";
   return html;
 }
