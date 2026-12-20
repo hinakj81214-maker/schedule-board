@@ -557,7 +557,7 @@
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
             <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
-          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「指示書期限」「物品・備品」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限・指示書期限はスタッフ閲覧のみ、管理者が登録・編集できます。物品・備品タブの物品・バイク・タブレットはスタッフも閲覧でき、物品の残数の増減とチェック日の更新はスタッフもできますが、登録・編集・削除は管理者だけです。健康診断は管理者だけが見て入力・編集でき、スタッフには表示されません。紹介元は管理者だけが見て読み書きでき、スタッフは使えません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます。研修記録はスタッフ閲覧のみ、管理者が入力・編集できます）。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。</p>
+          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「指示書期限」「物品・備品」「健康診断」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限・指示書期限はスタッフ閲覧のみ、管理者が登録・編集できます。物品・備品タブの物品・バイク・タブレットはスタッフも閲覧でき、物品の残数の増減とチェック日の更新はスタッフもできますが、登録・編集・削除は管理者だけです。健康診断タブは管理者だけが見て入力・編集でき、スタッフにはタブ自体が表示されません。紹介元は管理者だけが見て読み書きでき、スタッフは使えません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます。研修記録はスタッフ閲覧のみ、管理者が入力・編集できます）。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。</p>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
         </div>
@@ -599,6 +599,7 @@
         <section class="tab" id="tab-carecert"></section>
         <section class="tab" id="tab-instruction"></section>
         <section class="tab" id="tab-supplies"></section>
+        <section class="tab" id="tab-health"></section>
         <section class="tab" id="tab-tomorrow"></section>
         <section class="tab" id="tab-avail"></section>
         <section class="tab" id="tab-ops"></section>
@@ -813,7 +814,7 @@ const S = {
   careCert: { list: [], error: "", loaded: false }, careCertUnsub: null,
   instruction: { list: [], error: "", loaded: false }, instructionUnsub: null,
   supplies: { list: [], error: "", loaded: false }, suppliesUnsub: null, supplyBusy: {},
-  assets: { bikes: [], tablets: [], health: {}, bikesError: "", tabletsError: "", healthError: "", bikesLoaded: false, tabletsLoaded: false, healthLoaded: false },
+  assets: { bikes: [], tablets: [], health: {}, bikesError: "", tabletsError: "", healthError: "", bikesLoaded: false, tabletsLoaded: false, healthLoaded: false }, healthUnsub: null,
   referral: { careList: [], sources: [], month: monthOf(todayStr()), careError: "", salesError: "", careLoaded: false, salesLoaded: false },
   specialMonth: monthOf(todayStr()),
   opsMonth: monthOf(todayStr()),
@@ -1011,7 +1012,7 @@ function showLogin() {
   S.addons = { list: [], error: "", loaded: false };
   S.careCert = { list: [], error: "", loaded: false }; S.careCertUnsub = null;
   S.supplies = { list: [], error: "", loaded: false }; S.suppliesUnsub = null; S.supplyBusy = {};
-  S.assets = { bikes: [], tablets: [], health: {}, bikesError: "", tabletsError: "", healthError: "", bikesLoaded: false, tabletsLoaded: false, healthLoaded: false };
+  S.assets = { bikes: [], tablets: [], health: {}, bikesError: "", tabletsError: "", healthError: "", bikesLoaded: false, tabletsLoaded: false, healthLoaded: false }; S.healthUnsub = null;
   S.att = { own: [], month: [], statuses: [], visits: [], assigns: {}, night: [], overrides: {}, error: "", filterStaff: "", applications: [], appError: "", yearRecs: [], rejectConfirmId: "", deleteConfirmId: "" };
   S.pendingAppCount = 0;
   S.training = { list: [], error: "", loaded: false };
@@ -1089,6 +1090,7 @@ function enterApp() {
   sub(db.collection("staff").orderBy("sortOrder").onSnapshot(snap => {
     S.staff = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
     S.staffMap = {}; S.staff.forEach(s => S.staffMap[s.id] = s);
+    buildTabs(); // 健康診断バッジの未提出件数は職員名簿で決まるため
     renderActive();
   }, e => toast(errText(e))));
   sub(db.collection("holidays").onSnapshot(snap => {
@@ -1110,6 +1112,8 @@ function enterApp() {
   subscribeInstructionSheets();
   // 物品の要注文件数バッジのため常時購読する
   subscribeSupplies();
+  // 健康診断は管理者だけ。未提出・期限切れ・30日以内の件数バッジのため常時購読する
+  subscribeHealthChecks();
   switchTab("board");
 }
 
@@ -1130,6 +1134,7 @@ const TABS = [
   { id: "carecert", label: "介護保険期限" },
   { id: "instruction", label: "指示書期限" },
   { id: "supplies", label: "物品・備品" },
+  { id: "health", label: "健康診断", manager: true },
   { id: "tomorrow", label: "明日の確認" },
   { id: "avail", label: "空き枠", manager: true },
   { id: "ops", label: "月次運営", manager: true },
@@ -1159,12 +1164,14 @@ function buildTabs() {
   const certCount = careCertBadgeCount();
   const instCount = instructionBadgeCount();
   const orderCount = suppliesOrderCount();
+  const healthCount = healthBadgeCount();
   bar.innerHTML = orderedTabs()
     .map(t => '<button type="button" class="tab-btn' + (S.tab === t.id ? " active" : "") + '" data-tab="' + t.id + '">' + t.label
       + (t.id === "attendance" && isManager() && S.pendingAppCount > 0 ? '<span class="tab-badge">' + S.pendingAppCount + "</span>" : "")
       + (t.id === "carecert" && certCount > 0 ? '<span class="tab-badge">' + certCount + "</span>" : "")
       + (t.id === "instruction" && instCount > 0 ? '<span class="tab-badge">' + instCount + "</span>" : "")
       + (t.id === "supplies" && orderCount > 0 ? '<span class="tab-badge">' + orderCount + "</span>" : "")
+      + (t.id === "health" && healthCount > 0 ? '<span class="tab-badge">' + healthCount + "</span>" : "")
       + "</button>").join("");
   $$("#tabbar .tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
   bar.scrollLeft = keepScroll;
@@ -1182,13 +1189,13 @@ function switchTab(tab) {
 function tsub(tab, unsub) { (tabSubs[tab] = tabSubs[tab] || []).push(unsub); }
 function initTab(tab) {
   ({ board: initBoard, attendance: initAttendance, training: initTraining, oncall: initOncall, care: initCare, cap: initCap, special: initSpecial,
-     hospital: initHospital, addons: initAddons, carecert: initCareCert, instruction: initInstruction, supplies: initSupplies, referral: initReferral,
+     hospital: initHospital, addons: initAddons, carecert: initCareCert, instruction: initInstruction, supplies: initSupplies, health: initHealth, referral: initReferral,
      tomorrow: initTomorrow, avail: initAvail, ops: initOps, allowance: initAllowance,
      todo: initTodo, admin: initAdmin, settings: initSettings })[tab]();
 }
 function renderActive() {
   ({ board: renderBoard, attendance: renderAttendance, training: renderTraining, oncall: renderOncall, care: renderCare, cap: renderCap, special: renderSpecial,
-     hospital: renderHospital, addons: renderAddons, carecert: renderCareCert, instruction: renderInstruction, supplies: renderSupplies, referral: renderReferral,
+     hospital: renderHospital, addons: renderAddons, carecert: renderCareCert, instruction: renderInstruction, supplies: renderSupplies, health: renderHealth, referral: renderReferral,
      tomorrow: renderTomorrow, avail: renderAvail, ops: renderOps, allowance: renderAllowance,
      todo: renderTodo, admin: renderAdmin, settings: renderSettings })[S.tab]();
 }
@@ -3284,13 +3291,14 @@ function openInstructionDeleteConfirm(rec) {
 }
 
 /* ============================================================
-   物品・備品（物品管理／健康診断管理／バイク管理／タブレット管理）
-   保存先は supplies / healthChecks / bikes / tablets コレクション。
+   物品・備品（物品管理／バイク管理／タブレット管理）と健康診断
+   保存先は supplies / bikes / tablets / healthChecks コレクション。
    物品・バイク・タブレットはスタッフ閲覧可。物品の残数の増減と
    チェック日の更新はスタッフも可で、登録・編集・削除は管理者のみ。
-   健康診断は管理者だけ表示・編集（スタッフにはセクション自体を
-   出さず、購読もしない）。Security Rulesでも同じ範囲。
-   物品の要注文件数はタブのバッジに出すため常時購読する。
+   健康診断は独立したタブで、管理者だけ表示・編集（スタッフには
+   タブ自体を出さず、購読もしない）。Security Rulesでも同じ範囲。
+   物品の要注文件数と健康診断の未提出・期限切れ・30日以内の件数は
+   タブのバッジに出すため常時購読する。
    ============================================================ */
 const SUPPLY_CHECK_DAYS = 14; // 2週間に1回のチェック
 function suppliesErrText(e, coll, what) {
@@ -3347,21 +3355,45 @@ function subscribeAssetList(kind) {
     if (S.tab === "supplies") renderSupplies();
   }));
 }
+function healthBadgeCount() {
+  // 未提出＋期限切れ＋30日以内（期限切れは30日以内に含まれる）
+  if (!isManager() || !S.assets.healthLoaded) return 0;
+  return S.staff.filter(s => {
+    const deadline = healthDeadline(S.assets.health[s.id] || null);
+    return !deadline || daysBetween(todayStr(), deadline) <= 30;
+  }).length;
+}
 function subscribeHealthChecks() {
   if (!isManager()) return; // スタッフは購読しない（ルールでも管理者のみ）
+  if (S.healthUnsub) { try { S.healthUnsub(); } catch (e) {} S.healthUnsub = null; }
   S.assets.healthLoaded = false;
-  tsub("supplies", db.collection("healthChecks").onSnapshot(snap => {
+  S.healthUnsub = db.collection("healthChecks").onSnapshot(snap => {
     const map = {};
     snap.docs.forEach(d => { const rec = Object.assign({ id: d.id }, d.data()); map[rec.staffId || d.id] = rec; });
     S.assets.health = map;
     S.assets.healthError = "";
     S.assets.healthLoaded = true;
-    if (S.tab === "supplies") renderSupplies();
+    buildTabs(); // 未提出・期限切れ・30日以内の件数バッジを更新する
+    if (S.tab === "health") renderHealth();
   }, e => {
+    // ルール未更新でも他のタブは使えるように、ここではトーストを出さず健康診断タブに表示する
     S.assets.healthError = suppliesErrText(e, "healthChecks", "健康診断の提出日");
     S.assets.healthLoaded = false;
-    if (S.tab === "supplies") renderSupplies();
-  }));
+    buildTabs();
+    if (S.tab === "health") renderHealth();
+  });
+  sub(S.healthUnsub);
+}
+function initHealth() {
+  // ルール更新後にタブを開き直したら読み込み直せるようにする
+  if (S.assets.healthError) subscribeHealthChecks();
+  renderHealth();
+}
+function renderHealth() {
+  const el = $("#tab-health"); if (!el || S.tab !== "health") return;
+  if (!isManager()) { el.innerHTML = ""; return; }
+  el.innerHTML = healthCardHtml();
+  bindHealthCard(el);
 }
 function initSupplies() {
   if (tabSubs.supplies) { tabSubs.supplies.forEach(u => { try { u(); } catch (e) {} }); tabSubs.supplies = []; }
@@ -3369,18 +3401,15 @@ function initSupplies() {
   if (S.supplies.error) subscribeSupplies();
   subscribeAssetList("bikes");
   subscribeAssetList("tablets");
-  subscribeHealthChecks();
   renderSupplies();
 }
 function renderSupplies() {
   const el = $("#tab-supplies"); if (!el || S.tab !== "supplies") return;
   const mgr = isManager();
   el.innerHTML = suppliesCardHtml(mgr)
-    + (mgr ? healthCardHtml() : "")
     + assetCardHtml("bikes", mgr)
     + assetCardHtml("tablets", mgr);
   bindSuppliesCard(el, mgr);
-  if (mgr) bindHealthCard(el);
   bindAssetCard(el, "bikes", mgr);
   bindAssetCard(el, "tablets", mgr);
 }
@@ -3589,7 +3618,7 @@ function healthDeadline(rec) {
 }
 function healthCardHtml() {
   let html = '<div class="card"><div class="toolbar"><span class="date-title">健康診断管理</span></div>'
-    + '<p class="note" style="margin-bottom:.8rem;">健康診断は1年に1回提出です。提出したら提出日を入れてください。次回期限は提出日の1年後で、30日前から黄色、期限切れと未提出は赤で表示します。この欄は管理者だけが見られます。</p>';
+    + '<p class="note" style="margin-bottom:.8rem;">健康診断は1年に1回提出です。提出したら提出日を入れてください。次回期限は提出日の1年後で、30日前から黄色、期限切れと未提出は赤で表示します。このタブは管理者だけが見られます。</p>';
   if (S.assets.healthError) {
     html += '<div class="msg-error" style="margin-top:0;">' + esc(S.assets.healthError) + "</div>"
       + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="healthRetry">もう一度読み込む</button></div></div>';
@@ -3640,7 +3669,7 @@ function healthCardHtml() {
 }
 function bindHealthCard(el) {
   const retry = $("#healthRetry", el);
-  if (retry) retry.onclick = () => initSupplies();
+  if (retry) retry.onclick = () => { subscribeHealthChecks(); renderHealth(); };
   $$("[data-health-edit]", el).forEach(b => b.addEventListener("click", () =>
     openHealthDatePicker(b.dataset.healthEdit)));
 }
