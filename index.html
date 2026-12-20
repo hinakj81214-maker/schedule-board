@@ -378,6 +378,8 @@
       .avail-free { color: var(--accent); font-weight: 800; }
       .avail-busy { color: var(--warn); font-weight: 700; }
       .avail-full { color: var(--danger); font-weight: 700; }
+      .avail-gap { display: inline-block; margin-top: .3rem; padding: .15rem .5rem; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-weight: 800; white-space: nowrap; }
+      .avail-total { display: inline-block; margin-top: .3rem; color: var(--ink-soft); font-size: .72rem; white-space: nowrap; }
       /* 特指示カレンダー：確定版と同じ一本帯（レーン固定） */
       .spcell { min-height: 3.6rem; }
       .spcell.dim { background: var(--surface-2); }
@@ -1132,7 +1134,7 @@ function enterApp() {
    上段に括り（今日／利用者／労務／運営／設定）を出し、括りを選ぶと
    その中のタブが下段に出る。括りの中身が空になる人には括り自体を
    出さない（スタッフに労務・運営は出ない）。
-   スタッフに見えるのは 今日（1日ボード・勤怠・オンコール予定表・新規）、
+   スタッフに見えるのは 今日（1日ボード・勤怠・オンコール・新規）、
    利用者（特指示・上限管理・入院中・加算・介護保険期限）、設定 の10タブ。
    管理者は全部で20タブ・5括り。
    ============================================================ */
@@ -1146,7 +1148,7 @@ const TAB_GROUPS = [
 const TABS = [
   { id: "board", label: "1日ボード", group: "today" },
   { id: "attendance", label: "勤怠", group: "today" },
-  { id: "oncall", label: "オンコール予定表", group: "today" },
+  { id: "oncall", label: "オンコール", group: "today" },
   { id: "care", label: "新規", group: "today" },
   { id: "special", label: "特指示", group: "patients" },
   { id: "cap", label: "上限管理", group: "patients" },
@@ -1612,7 +1614,7 @@ function openVisitDetail(id) {
 }
 
 /* ============================================================
-   オンコール予定表
+   オンコール
    ============================================================ */
 function weekMonday(ds) { const d = parseYmd(ds); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return ymd(d); }
 function initOncall() {
@@ -4379,7 +4381,7 @@ function renderAvail() {
   let html = '<div class="toolbar"><button type="button" class="btn small" id="avPrev">← 前の週</button>'
     + '<span class="date-title">空き枠 ' + fmtDateJP(w0) + ' の週</span>'
     + '<button type="button" class="btn small" id="avNext">次の週 →</button></div>'
-    + '<p class="note" style="margin-bottom:.8rem;">ケアマネ共有用の空き状況です（午前 8:00–12:00／午後 12:00–18:00）。予定が入っていない枠を「空き」と表示します。固定休みの曜日は「休み」と表示し、空き枠には含みません。職員の個別スケジュールは含みません。</p>'
+    + '<p class="note" style="margin-bottom:.8rem;">ケアマネ共有用の空き状況です（午前 8:00–12:00／午後 12:00–18:00）。予定が入っていない枠を「空き」と表示します。1日の訪問が5時間未満の日は、5時間までの差を表示します。固定休みの曜日は「休み」と表示し、空き枠には含みません。職員の個別スケジュールは含みません。</p>'
     + '<div id="availBody"><p class="note">読み込み中…</p></div>';
   el.innerHTML = html;
   $("#avPrev").onclick = () => { S.oncallWeekStart = addDays(w0, -7); renderAvail(); };
@@ -4400,7 +4402,13 @@ function renderAvail() {
         const dayVs = vs.filter(v => v.staffId === s.id && v.date === ds);
         const am = dayVs.filter(v => v.startMin < 720).length, pm = dayVs.filter(v => v.startMin >= 720).length;
         const cell = (n, label) => n === 0 ? '<span class="avail-free">' + label + " 空き</span>" : n <= 1 ? '<span class="avail-busy">' + label + " " + n + "件</span>" : '<span class="avail-full">' + label + " " + n + "件</span>";
-        t += '<td class="avail-cell">' + cell(am, "午前") + "<br />" + cell(pm, "午後") + "</td>";
+        // その日の訪問時間合計（キャンセル除く、訪問と緊急訪問のみ。vs で絞り込み済み）
+        const totalMin = dayVs.reduce((a, v) => a + Math.max(0, (v.endMin || 0) - (v.startMin || 0)), 0);
+        const fmtMin = m => { const h = Math.floor(m / 60), mm = m % 60; return h && mm ? h + "時間" + mm + "分" : h ? h + "時間" : mm + "分"; };
+        const gap = totalMin < 300
+          ? '<br /><span class="avail-gap">5時間まであと' + fmtMin(300 - totalMin) + "</span>"
+          : '<br /><span class="avail-total">訪問 ' + fmtMin(totalMin) + "</span>";
+        t += '<td class="avail-cell">' + cell(am, "午前") + "<br />" + cell(pm, "午後") + gap + "</td>";
       }
       t += "</tr>";
     });
