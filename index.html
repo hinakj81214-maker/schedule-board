@@ -315,7 +315,8 @@
       .bulk-mode.active-no { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
       .bulk-mode.active-unset { background: var(--surface-2); }
       .bcell { min-height: 4.4rem; padding: .35rem .25rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; width: 100%; font: inherit; color: var(--ink); }
-      .bcell:nth-child(7n) { border-right: none; }
+      /* 土曜日（右端）も他列と同じ1pxの右境界線を持たせる。消すとその列だけ中身が1px広くなり、帯の長さ・右端位置がずれてガタつく。色だけ透明にして外枠と二重線にしない */
+      .bcell:nth-child(7n) { border-right-color: transparent; }
       .bcell .dnum { font-weight: 800; font-size: .95rem; }
       .bcell.today { box-shadow: inset 0 0 0 2px var(--accent); }
       .bcell.holiday { background: var(--danger-soft); }
@@ -1105,7 +1106,7 @@ function enterApp() {
   sub(db.collection("staff").orderBy("sortOrder").onSnapshot(snap => {
     S.staff = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
     S.staffMap = {}; S.staff.forEach(s => S.staffMap[s.id] = s);
-    buildTabs(); // 健康診断バッジの未提出件数は職員名簿で決まるため
+    buildTabs();
     renderActive();
   }, e => toast(errText(e))));
   sub(db.collection("holidays").onSnapshot(snap => {
@@ -1123,8 +1124,9 @@ function enterApp() {
   subscribeHospitalizations();
   // 介護保険期限はタブの件数バッジのため常時購読する
   subscribeCareCertifications();
-  // 指示書期限・物品・健康診断は管理者だけ。件数バッジのため常時購読し、
-  // スタッフはタブ自体が見えず、購読もしない
+  // 指示書期限・物品・健康診断は管理者だけ。常時購読し（指示書期限・物品は
+  // 件数バッジのため、健康診断はタブ表示のため）、スタッフはタブ自体が
+  // 見えず、購読もしない
   syncManagerOnlySubscriptions();
   switchTab("board");
 }
@@ -1199,13 +1201,14 @@ function orderedTabs() {
   return out;
 }
 /* タブのバッジ件数（未対応・期限・申請・要注文など）。
-   管理者だけのタブの件数はスタッフには出さない（購読もしていない）。 */
+   管理者だけのタブの件数はスタッフには出さない（購読もしていない）。
+   健康診断は通知バッジを出さない（タブの中の赤・黄色表示だけ）。
+   上段の括りの合計もこの関数の合計なので、労務にも健康診断は入らない。 */
 function tabBadgeCount(tabId) {
   if (tabId === "attendance") return isManager() ? S.pendingAppCount : 0;
   if (tabId === "carecert") return careCertBadgeCount();
   if (tabId === "instruction") return isManager() ? instructionBadgeCount() : 0;
   if (tabId === "supplies") return isManager() ? suppliesOrderCount() : 0;
-  if (tabId === "health") return healthBadgeCount();
   return 0;
 }
 function badgeHtml(n) {
@@ -3355,8 +3358,9 @@ function openInstructionDeleteConfirm(rec) {
    物品の残数の増減とチェック日の更新も管理者だけ。健康診断も
    独立したタブで管理者だけ表示・編集する。スタッフにはどちらの
    タブも出さず、購読もしない。Security Rulesでも同じ範囲。
-   物品の要注文件数と健康診断の未提出・期限切れ・30日以内の件数は
-   タブのバッジに出すため常時購読する。
+   物品の要注文件数はタブのバッジに出すため常時購読する。
+   健康診断はバッジを出さないが、タブを開いたときにすぐ表示できる
+   よう常時購読する（未提出・期限切れ・30日以内はタブの中で色表示）。
    ============================================================ */
 const SUPPLY_CHECK_DAYS = 14; // 2週間に1回のチェック
 function suppliesErrText(e, coll, what) {
@@ -3414,14 +3418,6 @@ function subscribeAssetList(kind) {
     if (S.tab === "supplies") renderSupplies();
   }));
 }
-function healthBadgeCount() {
-  // 未提出＋期限切れ＋30日以内（期限切れは30日以内に含まれる）
-  if (!isManager() || !S.assets.healthLoaded) return 0;
-  return S.staff.filter(s => {
-    const deadline = healthDeadline(S.assets.health[s.id] || null);
-    return !deadline || daysBetween(todayStr(), deadline) <= 30;
-  }).length;
-}
 function subscribeHealthChecks() {
   if (!isManager()) return; // スタッフは購読しない（ルールでも管理者のみ）
   if (S.healthUnsub) { try { S.healthUnsub(); } catch (e) {} S.healthUnsub = null; }
@@ -3432,13 +3428,11 @@ function subscribeHealthChecks() {
     S.assets.health = map;
     S.assets.healthError = "";
     S.assets.healthLoaded = true;
-    buildTabs(); // 未提出・期限切れ・30日以内の件数バッジを更新する
     if (S.tab === "health") renderHealth();
   }, e => {
     // ルール未更新でも他のタブは使えるように、ここではトーストを出さず健康診断タブに表示する
     S.assets.healthError = suppliesErrText(e, "healthChecks", "健康診断の提出日");
     S.assets.healthLoaded = false;
-    buildTabs();
     if (S.tab === "health") renderHealth();
   });
   sub(S.healthUnsub);
@@ -5152,8 +5146,8 @@ function downloadAllowancePdf() {
    作成・閲覧、管理者は全件読み書き）。承認で
    休暇は staffDayStatus、打刻修正は attendance に反映し、残業は
    承認済み残業として月次集計に表示する。
-   法定時間外は1ヶ月単位の変形労働時間制で判定する（総枠＝
-   40時間×暦日数÷7、月45時間超・年360時間超で警告）。
+   法定時間外の計算（1ヶ月単位の変形労働時間制、総枠＝
+   40時間×暦日数÷7）は残してあるが、画面・CSVには表示しない。
    有給の付与日数は職員名簿（staff.paidLeaveGrantDays / paidLeaveGrantDate）に
    管理者が登録し、付与日以降の取得分（半休は0.5日）を引いて残りを出す。
    ============================================================ */
@@ -5318,7 +5312,7 @@ function initAttendance() {
 }
 /* ---------- 変形労働時間制（1ヶ月単位）の法定時間外 ----------
    その月の法定労働時間の総枠は 40時間×暦日数÷7。実労働時間が
-   総枠を超えた分を法定時間外とする。月45時間超・年360時間超で警告。 */
+   総枠を超えた分を法定時間外とする。計算は残すが画面には出さない。 */
 function legalCapMin(m) { return 2400 * daysInMonth(m) / 7; }
 function legalOverMin(workMin, m) { return Math.max(0, workMin - legalCapMin(m)); }
 /* 表示月の年の1月〜表示月までの法定時間外の累計（records は打刻一覧） */
@@ -5621,8 +5615,6 @@ function renderAttendance() {
     const sum = attSummary(ownMonth, me);
     const leave = leaveCounts(myId, monthStart(m), monthEnd(m));
     const bal = paidLeaveBalance(me);
-    const ownLegalMin = legalOverMin(sum.workMin, m);
-    const ownYearLegalMin = legalYearOverMin(myId, m, S.att.own);
     const ownApprovedMin = approvedOvertimeMin(myId, m);
     html += '<div class="card no-print"><h2>自分の' + fmtMonthJP(m) + '</h2><div class="stat-row">'
       + '<span class="stat">出勤日数 <b>' + sum.workDays + "</b>日</span>"
@@ -5630,8 +5622,6 @@ function renderAttendance() {
       + '<span class="stat">残業 <b' + (sum.overtimeMin > 2700 ? ' class="att-over"' : "") + ">" + fmtHoursMin(sum.overtimeMin) + "</b></span>"
       + '<span class="stat">有給取得 <b>' + leave.paid + "</b>日・半休 <b>" + leave.half + "</b>回</span>"
       + '<span class="stat">有給残 <b>' + (bal ? fmtDays(bal.remain) : "未登録") + "</b>" + (bal ? "（付与" + fmtDays(bal.grant) + "）" : "") + "</span>"
-      + '<span class="stat">法定時間外 <b' + (ownLegalMin > 2700 ? ' class="att-over"' : "") + ">" + fmtHoursMin(Math.round(ownLegalMin)) + "</b></span>"
-      + '<span class="stat">' + m.slice(0, 4) + '年の累計法定時間外 <b' + (ownYearLegalMin > 21600 ? ' class="att-over"' : "") + ">" + fmtHoursMin(Math.round(ownYearLegalMin)) + "</b></span>"
       + '<span class="stat">承認済み残業 <b>' + fmtHoursMin(ownApprovedMin) + "</b></span>"
       + "</div>";
     html += ownVisitAllowanceHtml(myId, m);
@@ -5652,30 +5642,26 @@ function renderAttendance() {
   // --- 管理者：月次集計＋全員の打刻 ---
   if (isManager()) {
     html += '<div class="card att-sum-card"><h2>勤怠 月次集計（' + fmtMonthJP(m) + '）</h2>'
-      + '<div class="att-sum-wrap"><table class="att-sum"><colgroup><col style="width:19%"><col style="width:8%"><col style="width:12.5%"><col style="width:13.5%"><col style="width:13.5%"><col style="width:10%"><col style="width:11%"><col style="width:12.5%"></colgroup>'
-      + '<tr><th>スタッフ</th><th>出勤<br>日数</th><th>労働<br>時間</th><th>残業<br>時間</th><th>法定<br>時間外</th><th>有給<br>半休</th><th>有給残</th><th>月末<br>手当（円）</th></tr>';
+      + '<div class="att-sum-wrap"><table class="att-sum"><colgroup><col style="width:22%"><col style="width:9%"><col style="width:14%"><col style="width:15%"><col style="width:11%"><col style="width:14%"><col style="width:15%"></colgroup>'
+      + '<tr><th>スタッフ</th><th>出勤<br>日数</th><th>労働<br>時間</th><th>残業<br>時間</th><th>有給<br>半休</th><th>有給残</th><th>月末<br>手当（円）</th></tr>';
     boardStaffRows().forEach(s => {
       const sum = attSummary(attMonthRecords(s.id), s);
       const leave = leaveCounts(s.id, monthStart(m), monthEnd(m));
       const bal = paidLeaveBalance(s);
-      const legalMin = legalOverMin(sum.workMin, m);
-      const yearLegalMin = legalYearOverMin(s.id, m, S.att.yearRecs);
       const approvedMin = approvedOvertimeMin(s.id, m);
-      const over = sum.overtimeMin > 2700 || legalMin > 2700 || yearLegalMin > 21600; // 月45時間超・年360時間超（36協定の目安）
+      const over = sum.overtimeMin > 2700; // 残業が月45時間超（36協定の目安）
       html += '<tr' + (over ? ' class="att-over-row"' : "") + '><td><span class="att-staff-name">' + esc(s.name) + "</span>"
         + '<span class="att-staff-sub">' + esc(PROF_LABEL[s.profession] || s.profession) + "・" + esc(EMP_SHORT[empType(s)] || empLabel(s)) + "</span></td>"
         + '<td class="ctr">' + sum.workDays + '</td><td class="num">' + fmtHoursShort(sum.workMin) + "</td>"
         + '<td class="num">' + (sum.overtimeMin > 2700 ? '<span class="att-over">' + fmtHoursShort(sum.overtimeMin) + '<span class="att-over-mark">超</span></span>' : fmtHoursShort(sum.overtimeMin))
         + '<span class="att-sub-line">承 ' + fmtHoursShort(approvedMin) + "</span></td>"
-        + '<td class="num">' + (legalMin > 2700 ? '<span class="att-over">' + fmtHoursShort(Math.round(legalMin)) + '<span class="att-over-mark">超</span></span>' : fmtHoursShort(Math.round(legalMin)))
-        + '<span class="att-sub-line' + (yearLegalMin > 21600 ? " att-over" : "") + '">年 ' + fmtHoursShort(Math.round(yearLegalMin)) + "</span></td>"
         + '<td class="ctr"><span class="att-stack">' + leave.paid + '日</span><span class="att-stack">' + leave.half + "回</span></td>"
         + '<td class="ctr"><span class="att-remain">' + (bal ? fmtDays(bal.remain) + ' <span class="att-grant-sub">（付与' + fmtDays(bal.grant) + "）</span>" : "未登録") + "</span>"
         + '<button type="button" class="btn small no-print att-grant-btn" data-att-grant="' + s.id + '">' + (bal ? "変更" : "付与") + "</button></td>"
         + '<td class="num att-amt">' + (s.profession === "admin" ? "―" : Math.round(calcAllowance(s.id, S.att).total).toLocaleString("ja-JP")) + "</td></tr>";
     });
     html += "</table></div>"
-      + '<p class="note" style="margin-top:.6rem;">労働・残業の時間は「時:分」で表示しています（例：160:00は160時間）。休憩は契約書どおり、拘束6時間以下は引かず、8時間45分までは45分、それを超えたら60分引いて計算しています。労働時間は、拘束時間（退勤−出勤）からその休憩を引いたもので（例：9時〜18時は8時間、9時〜17時は7時間15分、9時〜15時は6時間、9時〜13時は4時間）、残業時間は、その労働時間が所定労働時間（勤務形態の拘束時間にも同じ休憩ルールを当てたもの）を超えた分の合計です。残業時間が月45時間を超えた人は赤く表示します（36協定の目安）。残業時間の下の「承」は承認済み残業申請の合計です。法定時間外は1ヶ月単位の変形労働時間制の判定で、その月の法定労働時間の総枠（40時間×暦日数÷7、今月は' + fmtHoursShort(Math.round(legalCapMin(m))) + '）を実労働時間が超えた分です。法定時間外が月45時間を超えた人と、下の「年」（1月〜表示月の累計）が360時間を超えた人は赤く表示します。出勤・退勤のどちらかが未打刻の日は労働時間・残業時間に含みません。有給残は、付与日以降に取得した分（半休は0.5日）を付与日数から引いたものです。月末手当は手当チェックと同じ計算です（事務は対象外）。本社送付用には上の「月次集計CSV」をダウンロードしてください。印刷・PDFはブラウザの印刷を使うと、この月次集計の表だけが出ます。</p></div>'
+      + '<p class="note" style="margin-top:.6rem;">労働・残業の時間は「時:分」で表示しています（例：160:00は160時間）。休憩は契約書どおり、拘束6時間以下は引かず、8時間45分までは45分、それを超えたら60分引いて計算しています。労働時間は、拘束時間（退勤−出勤）からその休憩を引いたもので（例：9時〜18時は8時間、9時〜17時は7時間15分、9時〜15時は6時間、9時〜13時は4時間）、残業時間は、その労働時間が所定労働時間（勤務形態の拘束時間にも同じ休憩ルールを当てたもの）を超えた分の合計です。残業時間が月45時間を超えた人は赤く表示します（36協定の目安）。残業時間の下の「承」は承認済み残業申請の合計です。出勤・退勤のどちらかが未打刻の日は労働時間・残業時間に含みません。有給残は、付与日以降に取得した分（半休は0.5日）を付与日数から引いたものです。月末手当は手当チェックと同じ計算です（事務は対象外）。本社送付用には上の「月次集計CSV」をダウンロードしてください。印刷・PDFはブラウザの印刷を使うと、この月次集計の表だけが出ます。</p></div>'
       + paidLeaveAlertHtml() + punchMissingHtml();
     // 全員の打刻一覧（修正用）
     const filterStaff = S.att.filterStaff;
