@@ -600,7 +600,6 @@
         <section class="tab" id="tab-instruction"></section>
         <section class="tab" id="tab-supplies"></section>
         <section class="tab" id="tab-health"></section>
-        <section class="tab" id="tab-tomorrow"></section>
         <section class="tab" id="tab-avail"></section>
         <section class="tab" id="tab-ops"></section>
         <section class="tab" id="tab-allowance"></section>
@@ -803,7 +802,6 @@ const S = {
   tab: "board",
   boardDate: todayStr(),
   board: { visits: [], statuses: {}, confirms: {}, memo: "", oncall: null },
-  tomorrow: { visits: [], confirms: {} },
   oncallWeekStart: null, // 月曜
   oncall: { assigns: {}, requests: {}, reqMonth: null, fixMonth: null, night: [], monthAssigns: {}, fixStaff: null },
   care: { list: [], checklists: {} },
@@ -1123,25 +1121,24 @@ function enterApp() {
 const TABS = [
   { id: "board", label: "1日ボード" },
   { id: "attendance", label: "勤怠" },
-  { id: "training", label: "研修記録" },
   { id: "oncall", label: "オンコール予定表" },
   { id: "care", label: "新規" },
-  { id: "referral", label: "紹介元", manager: true },
-  { id: "cap", label: "上限管理" },
   { id: "special", label: "特指示" },
+  { id: "cap", label: "上限管理" },
   { id: "hospital", label: "入院中" },
   { id: "addons", label: "加算" },
   { id: "carecert", label: "介護保険期限" },
+  { id: "settings", label: "設定" },
   { id: "instruction", label: "指示書期限" },
-  { id: "supplies", label: "物品・備品" },
-  { id: "health", label: "健康診断", manager: true },
-  { id: "tomorrow", label: "明日の確認" },
+  { id: "referral", label: "紹介元", manager: true },
   { id: "avail", label: "空き枠", manager: true },
   { id: "ops", label: "月次運営", manager: true },
   { id: "allowance", label: "手当チェック", manager: true },
-  { id: "todo", label: "TODO", manager: true },
+  { id: "training", label: "研修記録" },
+  { id: "supplies", label: "物品・備品" },
+  { id: "health", label: "健康診断", manager: true },
   { id: "admin", label: "管理", manager: true },
-  { id: "settings", label: "設定" }
+  { id: "todo", label: "TODO", manager: true }
 ];
 function tabVisible(t) {
   return !t.manager || isManager();
@@ -1190,13 +1187,13 @@ function tsub(tab, unsub) { (tabSubs[tab] = tabSubs[tab] || []).push(unsub); }
 function initTab(tab) {
   ({ board: initBoard, attendance: initAttendance, training: initTraining, oncall: initOncall, care: initCare, cap: initCap, special: initSpecial,
      hospital: initHospital, addons: initAddons, carecert: initCareCert, instruction: initInstruction, supplies: initSupplies, health: initHealth, referral: initReferral,
-     tomorrow: initTomorrow, avail: initAvail, ops: initOps, allowance: initAllowance,
+     avail: initAvail, ops: initOps, allowance: initAllowance,
      todo: initTodo, admin: initAdmin, settings: initSettings })[tab]();
 }
 function renderActive() {
   ({ board: renderBoard, attendance: renderAttendance, training: renderTraining, oncall: renderOncall, care: renderCare, cap: renderCap, special: renderSpecial,
      hospital: renderHospital, addons: renderAddons, carecert: renderCareCert, instruction: renderInstruction, supplies: renderSupplies, health: renderHealth, referral: renderReferral,
-     tomorrow: renderTomorrow, avail: renderAvail, ops: renderOps, allowance: renderAllowance,
+     avail: renderAvail, ops: renderOps, allowance: renderAllowance,
      todo: renderTodo, admin: renderAdmin, settings: renderSettings })[S.tab]();
 }
 
@@ -1524,7 +1521,7 @@ async function setVisitCancel(v, reason) {
   }
 }
 function openVisitDetail(id) {
-  const v = S.board.visits.find(x => x.id === id) || S.tomorrow.visits.find(x => x.id === id);
+  const v = S.board.visits.find(x => x.id === id);
   if (!v) return;
   const canEdit = isManager() || v.staffId === myStaffId();
   if (!canEdit) {
@@ -4282,44 +4279,6 @@ async function saveTabOrder(ids) {
   tabOrderSaving = false;
   buildTabs();
   if (S.tab === "settings") renderSettings();
-}
-
-/* ============================================================
-   明日の確認
-   ============================================================ */
-function initTomorrow() {
-  const tm = addDays(todayStr(), 1);
-  if (tabSubs.tomorrow) { tabSubs.tomorrow.forEach(u => { try { u(); } catch (e) {} }); tabSubs.tomorrow = []; }
-  tsub("tomorrow", db.collection("visits").where("date", "==", tm).onSnapshot(snap => {
-    S.tomorrow.visits = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
-    if (S.tab === "tomorrow") renderTomorrow();
-  }, e => toast(errText(e))));
-  tsub("tomorrow", db.collection("dayConfirmations").where("date", "==", tm).onSnapshot(snap => {
-    S.tomorrow.confirms = {}; snap.docs.forEach(d => { S.tomorrow.confirms[d.data().staffId] = d.data(); });
-    if (S.tab === "tomorrow") renderTomorrow();
-  }, () => {}));
-  renderTomorrow();
-}
-function renderTomorrow() {
-  const el = $("#tab-tomorrow"); if (!el || S.tab !== "tomorrow") return;
-  const tm = addDays(todayStr(), 1), myId = myStaffId();
-  let html = '<div class="toolbar"><span class="date-title">明日 ' + fmtDateJP(tm) + ' の予定</span><span class="spacer"></span>'
-    + '<button type="button" class="btn small" id="tmOpen">明日のボードを開く</button></div>';
-  const groups = {};
-  S.tomorrow.visits.filter(v => v.status !== "cancelled").forEach(v => { (groups[v.staffId] = groups[v.staffId] || []).push(v); });
-  const rows = isManager() ? boardStaffRows() : S.staff.filter(s => s.id === myId);
-  if (rows.length === 0) html += '<div class="card"><p class="note">職員IDが未連携です。</p></div>';
-  rows.forEach(s => {
-    const list = (groups[s.id] || []).sort((a, b) => a.startMin - b.startMin);
-    html += '<div class="item"><span class="ttl">' + esc(s.name) + '</span> <span class="meta">' + list.length + "件</span> "
-      + (S.tomorrow.confirms[s.id] ? '<span class="badge ok">確認済み</span>' : "")
-      + (list.length ? list.map(v => '<p class="meta" style="margin-top:.25rem;">' + fmtMin(v.startMin) + "–" + fmtMin(v.endMin) + "　" + esc(v.patientName) + (v.kind === "emergency" ? "（緊急）" : v.kind === "meeting" ? "（会議）" : v.kind === "contract" ? "（契約）" : "") + "</p>").join("") : '<p class="meta" style="margin-top:.25rem;">訪問はありません。</p>')
-      + "</div>";
-  });
-  const canc = S.tomorrow.visits.filter(v => v.status === "cancelled");
-  if (canc.length) html += '<div class="card"><h2>明日のキャンセル</h2>' + canc.map(v => '<p class="meta">' + esc(staffName(v.staffId)) + "／" + esc(v.patientName) + "（" + esc(REASON_LABEL[v.cancelReason] || "") + "）</p>").join("") + "</div>";
-  el.innerHTML = html;
-  $("#tmOpen").onclick = () => { S.boardDate = tm; switchTab("board"); };
 }
 
 /* ============================================================
