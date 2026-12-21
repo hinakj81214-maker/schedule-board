@@ -383,6 +383,7 @@
       .item { border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem .9rem; margin-bottom: .6rem; background: var(--surface); }
       .item .ttl { font-weight: 700; }
       .item .meta { font-size: .82rem; color: var(--ink-soft); }
+      .meta { font-size: .82rem; color: var(--ink-soft); }
       .badge { display: inline-block; font-size: .72rem; font-weight: 700; border-radius: 999px; padding: .05rem .55rem; border: 1px solid var(--line); background: var(--surface-2); }
       .badge.ok { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
       .badge.wait { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
@@ -543,6 +544,12 @@
       .addon-add-row input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: .45rem .65rem; min-height: 2.6rem; }
       .item.cert-warn { background: var(--warn-soft); border-color: var(--warn); }
       .item.cert-expired { background: var(--danger-soft); border-color: var(--danger); }
+      /* ---------- 指示書期限：依頼の進み具合 ---------- */
+      .inst-req-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .55rem; }
+      .inst-req-row label { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; font-size: .9rem; }
+      .inst-req-row input[type="date"] { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: .35rem .5rem; min-height: 2.5rem; font: inherit; }
+      .inst-req-row input[type="checkbox"] { width: 1.3rem; height: 1.3rem; accent-color: var(--accent); flex: none; }
+      .inst-req-stale { color: var(--danger); font-weight: 800; }
       .order-row { display: flex; align-items: center; gap: .6rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
       .order-row:last-of-type { border-bottom: none; }
       .order-num { flex: 0 0 1.6rem; text-align: center; font-weight: 800; color: var(--ink-soft); }
@@ -3816,10 +3823,43 @@ function openAssignmentDeleteConfirm(rec) {
    保存先は instructionSheets コレクション（利用者1人＝1件）。
    管理者だけが見て登録・編集・削除でき、スタッフにはタブ自体を
    出さず、購読もしない（Security Rulesでも同じ範囲）。
-   期限が近い順に並べ、30日前から黄色、期限切れは赤で警告する。
-   期限30日以内（期限切れ含む）の人数はタブのバッジにも出すため、
-   介護保険期限と同じく常時購読する。
+   期限が近い順に並べ、45日前（1か月半前）から黄色、期限切れは赤で
+   警告する。期限45日以内（期限切れ含む）の人数はタブのバッジにも
+   出すため、介護保険期限と同じく常時購読する（介護保険期限は
+   30日前からのまま変えない）。
+   依頼の進み具合も同じドキュメントに持つ：
+     requestDate（依頼した日）／requestedBy・requestedAt（「依頼済」を
+     タップした人の名前と日時）／received（届いたチェック）／
+     receivedBy・receivedAt（「届いた」をタップした人の名前と日時）。
+   依頼して7日以上届いていない人は赤い「依頼して◯日・未着」で目立たせる。
+   新しい指示書の期限に更新するときは、編集フォームで依頼日・依頼済・
+   届いたがリセットされる（保存前に見て直せる）。
    ============================================================ */
+const INSTRUCTION_WARN_DAYS = 45; // 期限の45日前（1か月半前）から黄色
+const INSTRUCTION_STALE_DAYS = 7; // 依頼して7日以上未着で目立たせる
+function myDisplayName() {
+  const me = myStaffId() ? staffName(myStaffId()) : "";
+  return (S.profile && S.profile.displayName) || (me && me !== "（未登録）" ? me : "") || (S.user ? S.user.email : "");
+}
+/* ISO日時 → 「12/21 14:30」 */
+function fmtDateTimeShort(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const p = n => String(n).padStart(2, "0");
+  return (d.getMonth() + 1) + "/" + d.getDate() + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+/* 依頼してから今日まで何日たったか（未依頼・日付なしは null） */
+function instructionRequestElapsed(c) {
+  const base = c.requestDate || (c.requestedAt ? String(c.requestedAt).slice(0, 10) : "");
+  if (!base) return null;
+  return Math.round((parseYmd(todayStr()) - parseYmd(base)) / 86400000);
+}
+function instructionIsStale(c) {
+  if (!c.requestedAt || c.received) return false;
+  const e = instructionRequestElapsed(c);
+  return e != null && e >= INSTRUCTION_STALE_DAYS;
+}
 function instructionErrText(e) {
   if (e && e.code === "permission-denied") {
     return "指示書の期限を保存・表示できませんでした。FirebaseのSecurity Rulesに instructionSheets のルールがまだ追加されていない可能性があります。"
@@ -3830,7 +3870,7 @@ function instructionErrText(e) {
 }
 function instructionDaysLeft(expiryDate) { return careCertDaysLeft(expiryDate); }
 function instructionBadgeCount() {
-  return S.instruction.list.filter(c => c.expiryDate && instructionDaysLeft(c.expiryDate) <= 30).length;
+  return S.instruction.list.filter(c => c.expiryDate && instructionDaysLeft(c.expiryDate) <= INSTRUCTION_WARN_DAYS).length;
 }
 function subscribeInstructionSheets() {
   if (!isManager()) return; // スタッフは購読しない（ルールでも管理者のみ）
@@ -3845,7 +3885,7 @@ function subscribeInstructionSheets() {
       });
     S.instruction.error = "";
     S.instruction.loaded = true;
-    buildTabs(); // 期限30日以内の件数バッジを更新する
+    buildTabs(); // 期限45日以内の件数バッジを更新する
     if (S.tab === "instruction") renderInstruction();
   }, e => {
     // ルール未更新でも他のタブは使えるように、ここではトーストを出さず指示書期限タブに表示する
@@ -3866,7 +3906,7 @@ function renderInstruction() {
   const mgr = isManager();
   let html = '<div class="toolbar"><span class="date-title">指示書期限</span><span class="spacer"></span>'
     + (mgr ? '<button type="button" class="btn primary small" id="instAdd">＋ 登録する</button>' : "") + "</div>"
-    + '<p class="note" style="margin-bottom:.8rem;">訪問看護指示書の有効期限が近い順の一覧です。期限の30日前から黄色、期限切れは赤で表示します。期限が切れる前に主治医へ再依頼してください。</p>';
+    + '<p class="note" style="margin-bottom:.8rem;">訪問看護指示書の有効期限が近い順の一覧です。期限の45日前（1か月半前）から黄色、期限切れは赤で表示します。主治医へ依頼したら「依頼済」にチェックして依頼した日を入れ、届いたら「届いた」にチェックしてください。依頼して7日以上届いていない人は赤く表示します。</p>';
   if (S.instruction.error) {
     html += '<div class="card"><div class="msg-error" style="margin-top:0;">' + esc(S.instruction.error) + "</div>"
       + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="instRetry">もう一度読み込む</button></div></div>';
@@ -3881,28 +3921,59 @@ function renderInstruction() {
   }
   const list = S.instruction.list;
   const expired = list.filter(c => c.expiryDate && instructionDaysLeft(c.expiryDate) < 0).length;
-  const soon = list.filter(c => c.expiryDate && instructionDaysLeft(c.expiryDate) >= 0 && instructionDaysLeft(c.expiryDate) <= 30).length;
+  const soon = list.filter(c => c.expiryDate && instructionDaysLeft(c.expiryDate) >= 0 && instructionDaysLeft(c.expiryDate) <= INSTRUCTION_WARN_DAYS).length;
+  const stale = list.filter(c => instructionIsStale(c)).length;
   html += '<div class="stat-row">'
     + '<span class="stat">登録 <b>' + list.length + "</b>人</span>"
-    + '<span class="stat">30日以内 <b>' + soon + "</b>人</span>"
-    + '<span class="stat">期限切れ <b>' + expired + "</b>人</span></div>";
+    + '<span class="stat">45日以内 <b>' + soon + "</b>人</span>"
+    + '<span class="stat">期限切れ <b>' + expired + "</b>人</span>"
+    + '<span class="stat">依頼して7日以上未着 <b>' + stale + "</b>人</span></div>";
   if (list.length === 0) {
     html += '<div class="card"><p class="note">指示書の期限はまだ登録されていません。'
       + (mgr ? "「＋ 登録する」から、利用者ごとの訪問看護指示書の有効期限日を入れてください。" : "") + "</p></div>";
   }
   list.forEach(c => {
     const days = c.expiryDate ? instructionDaysLeft(c.expiryDate) : null;
-    const cls = days == null ? "" : days < 0 ? " cert-expired" : days <= 30 ? " cert-warn" : "";
+    const elapsed = instructionRequestElapsed(c);
+    const staleReq = instructionIsStale(c);
+    const cls = days != null && days < 0 ? " cert-expired"
+      : (days != null && days <= INSTRUCTION_WARN_DAYS) || staleReq ? " cert-warn" : "";
     const badge = days == null ? '<span class="badge">期限日未入力</span>'
       : days < 0 ? '<span class="badge hol">期限切れ（' + (-days) + "日過ぎ）</span>"
       : days === 0 ? '<span class="badge wait">今日が期限日</span>'
-      : days <= 30 ? '<span class="badge wait">あと' + days + "日</span>"
+      : days <= INSTRUCTION_WARN_DAYS ? '<span class="badge wait">あと' + days + "日</span>"
       : '<span class="badge ok">あと' + days + "日</span>";
-    html += '<div class="item' + cls + '"><span class="ttl">' + esc(c.patientName) + "</span> " + badge
+    /* 依頼の進み具合バッジ：届いた／依頼して◯日・未着／未依頼 */
+    let reqBadge = "";
+    if (c.received) reqBadge = ' <span class="badge ok">届いた</span>';
+    else if (c.requestedAt && elapsed != null && elapsed >= INSTRUCTION_STALE_DAYS)
+      reqBadge = ' <span class="badge hol">依頼して' + elapsed + "日・未着</span>";
+    else if (c.requestedAt && elapsed != null && elapsed >= 0)
+      reqBadge = ' <span class="badge">依頼して' + elapsed + "日・未着</span>";
+    else if (c.requestedAt) reqBadge = ' <span class="badge">依頼済・未着</span>';
+    else if (days != null && days <= INSTRUCTION_WARN_DAYS) reqBadge = ' <span class="badge wait">未依頼</span>';
+    /* 誰が・いつタップしたかの小表示 */
+    const reqLog = c.requestedAt
+      ? '<p class="meta" style="margin-top:.25rem;">依頼済 ' + esc(fmtDateTimeShort(c.requestedAt))
+        + (c.requestedBy ? " " + esc(c.requestedBy) : "")
+        + (c.requestDate ? "（依頼した日：" + esc(fmtDateJPFull(c.requestDate)) + "）" : "") + "</p>"
+      : "";
+    const recvLog = c.received && c.receivedAt
+      ? '<p class="meta" style="margin-top:.25rem;">届いた ' + esc(fmtDateTimeShort(c.receivedAt))
+        + (c.receivedBy ? " " + esc(c.receivedBy) : "") + "</p>"
+      : "";
+    html += '<div class="item' + cls + '"><span class="ttl">' + esc(c.patientName) + "</span> " + badge + reqBadge
       + '<p class="meta">指示書の有効期限日：' + (c.expiryDate ? fmtDateJPFull(c.expiryDate) : "未入力") + "</p>"
+      + reqLog + recvLog
+      + (staleReq ? '<p class="meta inst-req-stale" style="margin-top:.25rem;">依頼して' + elapsed + "日たっても届いていません。主治医へ催促してください。</p>" : "")
       + (c.memo ? '<p class="meta" style="white-space:pre-wrap;margin-top:.25rem;">' + esc(c.memo) + "</p>" : "")
       + (mgr
-        ? '<div class="row-btns" style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap;">'
+        ? '<div class="inst-req-row">'
+          + '<label><input type="checkbox" data-inst-requested="' + c.id + '"' + (c.requestedAt ? " checked" : "") + " />依頼済</label>"
+          + '<label>依頼した日 <input type="date" data-inst-reqdate="' + c.id + '" value="' + esc(c.requestDate || "") + '" /></label>'
+          + '<label><input type="checkbox" data-inst-received="' + c.id + '"' + (c.received ? " checked" : "") + " />届いた</label>"
+          + "</div>"
+          + '<div class="row-btns" style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap;">'
           + '<button type="button" class="btn small" data-inst-edit="' + c.id + '">編集</button>'
           + '<button type="button" class="btn small danger" data-inst-del="' + c.id + '">削除</button></div>'
         : "")
@@ -3916,6 +3987,59 @@ function renderInstruction() {
     const c = S.instruction.list.find(x => x.id === b.dataset.instDel);
     if (c) openInstructionDeleteConfirm(c);
   }));
+  /* 依頼済／依頼した日／届いたのその場保存（誰が・いつを記録し、変更履歴にも残す） */
+  const saveReq = async (c, patch, logAction, logDetail, toastMsg) => {
+    try {
+      await db.collection("instructionSheets").doc(c.id).update(Object.assign({}, patch, {
+        updatedAt: new Date().toISOString(), updatedBy: S.user.uid
+      }));
+      logChange(logAction, c.id, logDetail);
+      toast(toastMsg);
+    } catch (e) {
+      toast(instructionErrText(e));
+      renderInstruction(); // チェックを元の状態に戻す
+    }
+  };
+  $$("[data-inst-requested]", el).forEach(chk => chk.addEventListener("change", () => {
+    const c = S.instruction.list.find(x => x.id === chk.dataset.instRequested);
+    if (!c) return;
+    if (chk.checked) {
+      const reqDate = c.requestDate || todayStr();
+      saveReq(c, { requestDate: reqDate, requestedBy: myDisplayName(), requestedAt: new Date().toISOString() },
+        "instruction.request", c.patientName + "／依頼済（依頼した日 " + reqDate + "／" + myDisplayName() + "）",
+        c.patientName + " さんを依頼済にしました");
+    } else {
+      saveReq(c, { requestedBy: "", requestedAt: "" },
+        "instruction.request.cancel", c.patientName + "／依頼済を取り消し（" + myDisplayName() + "）",
+        c.patientName + " さんの依頼済を取り消しました");
+    }
+  }));
+  $$("[data-inst-reqdate]", el).forEach(inp => inp.addEventListener("change", () => {
+    const c = S.instruction.list.find(x => x.id === inp.dataset.instReqdate);
+    if (!c) return;
+    const patch = { requestDate: inp.value || "" };
+    /* 日付だけ入れて依頼済がまだなら、依頼済として誰が・いつも一緒に記録する */
+    if (inp.value && !c.requestedAt) {
+      patch.requestedBy = myDisplayName();
+      patch.requestedAt = new Date().toISOString();
+    }
+    saveReq(c, patch, "instruction.requestDate",
+      c.patientName + "／依頼した日 " + (inp.value || "（消去）") + "（" + myDisplayName() + "）",
+      c.patientName + " さんの依頼した日を保存しました");
+  }));
+  $$("[data-inst-received]", el).forEach(chk => chk.addEventListener("change", () => {
+    const c = S.instruction.list.find(x => x.id === chk.dataset.instReceived);
+    if (!c) return;
+    if (chk.checked) {
+      saveReq(c, { received: true, receivedBy: myDisplayName(), receivedAt: new Date().toISOString() },
+        "instruction.received", c.patientName + "／届いた（" + myDisplayName() + "）",
+        c.patientName + " さんの指示書を「届いた」にしました");
+    } else {
+      saveReq(c, { received: false, receivedBy: "", receivedAt: "" },
+        "instruction.received.cancel", c.patientName + "／届いたを取り消し（" + myDisplayName() + "）",
+        c.patientName + " さんの「届いた」を取り消しました");
+    }
+  }));
 }
 function openInstructionForm(rec) {
   if (!isManager()) return;
@@ -3927,6 +4051,15 @@ function openInstructionForm(rec) {
     + '<datalist id="instNameList"></datalist></div>'
     + '<div class="field full"><label for="instExpiry">訪問看護指示書の有効期限日</label>'
     + '<input type="date" id="instExpiry" value="' + esc(rec ? (rec.expiryDate || "") : "") + '" /></div>'
+    + '<div class="field full"><label for="instReqDate">依頼した日（主治医へ更新を依頼した日・任意）</label>'
+    + '<input type="date" id="instReqDate" value="' + esc(rec ? (rec.requestDate || "") : "") + '" /></div>'
+    + '<div class="field full">'
+    + '<label class="ev-also" style="margin-top:0;"><input type="checkbox" id="instRequested"' + (rec && rec.requestedAt ? " checked" : "") + " />依頼済（主治医へ依頼をかけた）</label>"
+    + (rec && rec.requestedAt ? '<p class="meta" style="margin-top:.2rem;">依頼済 ' + esc(fmtDateTimeShort(rec.requestedAt)) + (rec.requestedBy ? " " + esc(rec.requestedBy) : "") + "</p>" : "")
+    + '<label class="ev-also"><input type="checkbox" id="instReceived"' + (rec && rec.received ? " checked" : "") + " />届いた（新しい指示書が届いた）</label>"
+    + (rec && rec.received && rec.receivedAt ? '<p class="meta" style="margin-top:.2rem;">届いた ' + esc(fmtDateTimeShort(rec.receivedAt)) + (rec.receivedBy ? " " + esc(rec.receivedBy) : "") + "</p>" : "")
+    + '<p class="meta hidden" id="instResetNote" style="margin-top:.4rem;">期限日を変えたので、依頼した日・依頼済・届いたをリセットしました。保存する前に確認してください。</p>'
+    + "</div>"
     + '<div class="field full"><label for="instMemo">メモ</label>'
     + '<textarea id="instMemo" placeholder="主治医・更新依頼の状況など（任意）">' + esc(rec ? (rec.memo || "") : "") + "</textarea></div>"
     + "</div>"
@@ -3934,6 +4067,18 @@ function openInstructionForm(rec) {
     + '<div class="row-btns"><button type="button" class="btn primary" id="instSave">保存する</button>'
     + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
   loadPatientNameOptions("instNameList");
+  /* 新しい指示書の期限に更新したら、依頼まわりは次の更新用にリセットする
+     （保存前に画面で見える形。必要なら入れ直してから保存できる） */
+  if (!isNew) {
+    $("#instExpiry").addEventListener("change", () => {
+      if ($("#instExpiry").value && $("#instExpiry").value !== (rec.expiryDate || "")) {
+        $("#instReqDate").value = "";
+        $("#instRequested").checked = false;
+        $("#instReceived").checked = false;
+        $("#instResetNote").classList.remove("hidden");
+      }
+    });
+  }
   const showFormError = msg => {
     const e = $("#instFormError");
     if (e) { e.textContent = msg; e.classList.remove("hidden"); }
@@ -3949,8 +4094,19 @@ function openInstructionForm(rec) {
       return;
     }
     const nowIso = new Date().toISOString();
+    /* 依頼済・届いたは、チェックを付け外ししたときだけ誰が・いつを書き換える。
+       付けたまま保存した場合は、最初にタップした人と日時をそのまま残す。 */
+    const reqChecked = $("#instRequested").checked;
+    const recvChecked = $("#instReceived").checked;
+    const reqDate = $("#instReqDate").value || (reqChecked ? todayStr() : "");
     const data = {
       patientName: name, expiryDate: expiry, memo: $("#instMemo").value.trim(),
+      requestDate: reqDate,
+      requestedBy: reqChecked ? ((rec && rec.requestedAt) ? (rec.requestedBy || "") : myDisplayName()) : "",
+      requestedAt: reqChecked ? ((rec && rec.requestedAt) ? rec.requestedAt : nowIso) : "",
+      received: recvChecked,
+      receivedBy: recvChecked ? ((rec && rec.received && rec.receivedAt) ? (rec.receivedBy || "") : myDisplayName()) : "",
+      receivedAt: recvChecked ? ((rec && rec.received && rec.receivedAt) ? rec.receivedAt : nowIso) : "",
       updatedAt: nowIso, updatedBy: S.user.uid
     };
     const btn = $("#instSave");
@@ -3964,7 +4120,9 @@ function openInstructionForm(rec) {
         await db.collection("instructionSheets").doc(rec.id).update(data);
       }
       logChange(isNew ? "instruction.create" : "instruction.update",
-        isNew ? name : rec.id, name + "／期限" + expiry);
+        isNew ? name : rec.id, name + "／期限" + expiry
+        + (data.requestedAt ? "／依頼済（依頼した日 " + data.requestDate + "／" + data.requestedBy + "）" : "／未依頼")
+        + (data.received ? "／届いた（" + data.receivedBy + "）" : ""));
       closeModal();
       toast(name + " さんの指示書の期限を保存しました");
     } catch (e) {
