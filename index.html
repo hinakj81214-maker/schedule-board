@@ -572,6 +572,33 @@
       .qty-label { font-size: .8rem; font-weight: 700; color: var(--ink-soft); }
       .asset-num { font-size: 1.12rem; font-weight: 800; font-variant-numeric: tabular-nums; }
       .asset-num-label { font-size: .78rem; font-weight: 700; color: var(--ink-soft); margin-right: .35rem; }
+      /* ---------- 担当表（計画書・報告書・情報提供書チェック） ---------- */
+      .assign-filter { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .8rem; }
+      .assign-chip {
+        border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft);
+        border-radius: 999px; padding: .35rem .8rem; font-weight: 700; font-size: .9rem;
+        min-height: 2.6rem; white-space: nowrap;
+      }
+      .assign-chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .assign-chip .prof { font-size: .7rem; opacity: .75; margin-left: .3rem; }
+      .assign-chip .cnt { font-size: .78rem; font-weight: 800; margin-left: .35rem; opacity: .85; font-variant-numeric: tabular-nums; }
+      .stat.stat-done { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+      .item.assignment-done { background: var(--accent-soft); border-color: var(--accent); }
+      .assignee-badges { display: flex; gap: .35rem; flex-wrap: wrap; margin-top: .4rem; }
+      .assignee-badges .badge .prof { opacity: .75; margin-left: .25rem; }
+      .doc-check-row { display: flex; gap: .45rem; margin-top: .65rem; }
+      .doc-check {
+        flex: 1 1 0; min-width: 0; min-height: 3.1rem; display: inline-flex; align-items: center; justify-content: center;
+        gap: .4rem; border: 1.5px solid var(--line); border-radius: 9px; background: var(--surface);
+        color: var(--ink-soft); font-weight: 700; font-size: .95rem; padding: .4rem .15rem; white-space: nowrap;
+      }
+      .doc-check .box {
+        width: 1.25rem; height: 1.25rem; flex: 0 0 auto; border: 1.5px solid var(--ink-soft); border-radius: .3rem;
+        display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; font-weight: 800; line-height: 1;
+      }
+      .doc-check.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .doc-check.on .box { background: var(--accent-ink); border-color: var(--accent-ink); color: var(--accent); }
+      .doc-check:disabled { opacity: .55; cursor: default; }
       @media print {
         .app-head, .tabbar, .no-print { display: none !important; }
         body { background: #fff; }
@@ -618,7 +645,7 @@
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
             <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
-          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「指示書期限」「物品・備品」「健康診断」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限はスタッフ閲覧のみ、管理者が登録・編集できます。指示書期限・研修記録・物品・備品（物品・バイク・タブレット。在庫の増減とチェック日の更新も含みます）・健康診断・紹介元は管理者だけが見て読み書きでき、スタッフにはタブ自体が表示されません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます。手当の手動修正額はスタッフも自分の分だけ閲覧でき、勤怠タブの自分の手当見込みに「修正済」として反映されます（修正額の書き込みは管理者のみです））。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。管理タブの「アカウント一覧」で退職したスタッフを無効化する機能も、最新のルール全文への貼り替えが必要です。貼り替えるまでは、無効化してもログイン画面で止まるだけで、データ自体の読み書きまでは止まりません。</p>
+          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「担当表」「指示書期限」「物品・備品」「健康診断」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限はスタッフ閲覧のみ、管理者が登録・編集できます。担当表はスタッフ・管理者とも閲覧でき、名簿の登録・編集・削除は管理者のみ、計画書・報告書・情報提供書のチェックは担当本人と管理者が付け外しできます。指示書期限・研修記録・物品・備品（物品・バイク・タブレット。在庫の増減とチェック日の更新も含みます）・健康診断・紹介元は管理者だけが見て読み書きでき、スタッフにはタブ自体が表示されません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます。手当の手動修正額はスタッフも自分の分だけ閲覧でき、勤怠タブの自分の手当見込みに「修正済」として反映されます（修正額の書き込みは管理者のみです））。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。管理タブの「アカウント一覧」で退職したスタッフを無効化する機能も、最新のルール全文への貼り替えが必要です。貼り替えるまでは、無効化してもログイン画面で止まるだけで、データ自体の読み書きまでは止まりません。</p>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
         </div>
@@ -658,6 +685,7 @@
         <section class="tab" id="tab-hospital"></section>
         <section class="tab" id="tab-addons"></section>
         <section class="tab" id="tab-carecert"></section>
+        <section class="tab" id="tab-assignment"></section>
         <section class="tab" id="tab-instruction"></section>
         <section class="tab" id="tab-supplies"></section>
         <section class="tab" id="tab-health"></section>
@@ -706,6 +734,9 @@ const SECURITY_RULES = [
 "    function isInternal() { return isActive() && (myRole() == 'manager' || myRole() == 'staff'); }",
 "    function isMine(staffId) { return isInternal() && myData().staffId == staffId; }",
 "    function creatingAs(staffId) { return isInternal() && request.resource.data.staffId == myData().staffId; }",
+"    // 担当表：名簿ドキュメントを引いて、その利用者の担当本人かどうかを判定する",
+"    function assignmentData(assignmentId) { return get(/databases/$(database)/documents/patientAssignments/$(assignmentId)).data; }",
+"    function isAssignedTo(assignmentId) { return isInternal() && myData().staffId in assignmentData(assignmentId).staffIds; }",
 "    // users の読み書きは管理者のみ。ただしログイン時の役割・無効化の確認のため、自分のドキュメントだけは読み取り可",
 "    // 本人はタブの順番（tabOrder）だけを更新できる（有効なアカウントのみ）。役割・連携・有効／無効の変更は管理者のみ",
 "    match /users/{uid} {",
@@ -750,6 +781,22 @@ const SECURITY_RULES = [
 "    match /addons/{id} { allow read: if isInternal(); allow write: if isManager(); }",
 "    // 介護保険期限（要介護認定の有効期限）：スタッフは閲覧のみ、管理者は読み書き可",
 "    match /careCertifications/{id} { allow read: if isInternal(); allow write: if isManager(); }",
+"    // 担当表の名簿（利用者ごとの担当スタッフ）：有効なスタッフ・管理者は読み取り可、登録・編集・削除は管理者のみ",
+"    match /patientAssignments/{id} { allow read: if isInternal(); allow write: if isManager(); }",
+"    // 担当表の月別チェック（計画書・報告書・情報提供書）：読み取りは有効なスタッフ・管理者。",
+"    // 書き込みは管理者か、その利用者の担当本人だけ。担当でないスタッフが自分のIDを",
+"    // staffIds に混ぜて書き込むのを防ぐため、staffIds は名簿の担当と一致させる。",
+"    // 更新では対象の利用者（assignmentId）と月（month）の付け替えも認めない",
+"    match /documentChecks/{id} {",
+"      allow read: if isInternal();",
+"      allow create: if isManager() || (isAssignedTo(request.resource.data.assignmentId)",
+"        && request.resource.data.staffIds == assignmentData(request.resource.data.assignmentId).staffIds);",
+"      allow update: if isManager() || (isAssignedTo(resource.data.assignmentId)",
+"        && request.resource.data.assignmentId == resource.data.assignmentId",
+"        && request.resource.data.month == resource.data.month",
+"        && request.resource.data.staffIds == assignmentData(resource.data.assignmentId).staffIds);",
+"      allow delete: if isManager() || isAssignedTo(resource.data.assignmentId);",
+"    }",
 "    // 指示書期限（訪問看護指示書の有効期限）：管理者だけ読み書き可。スタッフは不可",
 "    match /instructionSheets/{id} { allow read, write: if isManager(); }",
 "    // 紹介元（営業先リスト）：管理者だけ読み書き可。スタッフ・居宅は不可",
@@ -874,6 +921,7 @@ const S = {
   hospital: [], hospitalError: "", hospitalLoaded: false, hospitalUnsub: null,
   addons: { list: [], error: "", loaded: false },
   careCert: { list: [], error: "", loaded: false }, careCertUnsub: null,
+  assignment: { list: [], checks: {}, month: monthOf(todayStr()), checksMonth: null, filterStaff: null, error: "", checkError: "", loaded: false, checksLoaded: false, busy: {} },
   instruction: { list: [], error: "", loaded: false }, instructionUnsub: null,
   supplies: { list: [], error: "", loaded: false }, suppliesUnsub: null, supplyBusy: {},
   assets: { bikes: [], tablets: [], health: {}, bikesError: "", tabletsError: "", healthError: "", bikesLoaded: false, tabletsLoaded: false, healthLoaded: false }, healthUnsub: null,
@@ -1073,6 +1121,7 @@ function showLogin() {
   S.hospital = []; S.hospitalError = ""; S.hospitalLoaded = false; S.hospitalUnsub = null;
   S.addons = { list: [], error: "", loaded: false };
   S.careCert = { list: [], error: "", loaded: false }; S.careCertUnsub = null;
+  S.assignment = { list: [], checks: {}, month: monthOf(todayStr()), checksMonth: null, filterStaff: null, error: "", checkError: "", loaded: false, checksLoaded: false, busy: {} };
   S.instruction = { list: [], error: "", loaded: false }; S.instructionUnsub = null;
   S.supplies = { list: [], error: "", loaded: false }; S.suppliesUnsub = null; S.supplyBusy = {};
   S.assets = { bikes: [], tablets: [], health: {}, bikesError: "", tabletsError: "", healthError: "", bikesLoaded: false, tabletsLoaded: false, healthLoaded: false }; S.healthUnsub = null;
@@ -1184,8 +1233,8 @@ function enterApp() {
    その中のタブが下段に出る。括りの中身が空になる人には括り自体を
    出さない（スタッフに労務・運営は出ない）。
    スタッフに見えるのは 今日（1日ボード・勤怠・オンコール・新規）、
-   利用者（特指示・上限管理・入院中・加算・介護保険期限）、設定 の10タブ。
-   管理者は全部で20タブ・5括り。
+   利用者（特指示・上限管理・入院中・加算・介護保険期限・担当表）、設定 の11タブ。
+   管理者は全部で21タブ・5括り。
    ============================================================ */
 const TAB_GROUPS = [
   { id: "today", label: "今日" },
@@ -1204,6 +1253,7 @@ const TABS = [
   { id: "hospital", label: "入院中", group: "patients" },
   { id: "addons", label: "加算", group: "patients" },
   { id: "carecert", label: "介護保険期限", group: "patients" },
+  { id: "assignment", label: "担当表", group: "patients" },
   { id: "instruction", label: "指示書期限", group: "patients", manager: true },
   { id: "training", label: "研修記録", group: "labor", manager: true },
   { id: "allowance", label: "手当チェック", group: "labor", manager: true },
@@ -1296,13 +1346,13 @@ function switchTab(tab) {
 function tsub(tab, unsub) { (tabSubs[tab] = tabSubs[tab] || []).push(unsub); }
 function initTab(tab) {
   ({ board: initBoard, attendance: initAttendance, training: initTraining, oncall: initOncall, care: initCare, cap: initCap, special: initSpecial,
-     hospital: initHospital, addons: initAddons, carecert: initCareCert, instruction: initInstruction, supplies: initSupplies, health: initHealth, referral: initReferral,
+     hospital: initHospital, addons: initAddons, carecert: initCareCert, assignment: initAssignment, instruction: initInstruction, supplies: initSupplies, health: initHealth, referral: initReferral,
      avail: initAvail, ops: initOps, allowance: initAllowance,
      todo: initTodo, admin: initAdmin, settings: initSettings })[tab]();
 }
 function renderActive() {
   ({ board: renderBoard, attendance: renderAttendance, training: renderTraining, oncall: renderOncall, care: renderCare, cap: renderCap, special: renderSpecial,
-     hospital: renderHospital, addons: renderAddons, carecert: renderCareCert, instruction: renderInstruction, supplies: renderSupplies, health: renderHealth, referral: renderReferral,
+     hospital: renderHospital, addons: renderAddons, carecert: renderCareCert, assignment: renderAssignment, instruction: renderInstruction, supplies: renderSupplies, health: renderHealth, referral: renderReferral,
      avail: renderAvail, ops: renderOps, allowance: renderAllowance,
      todo: renderTodo, admin: renderAdmin, settings: renderSettings })[S.tab]();
 }
@@ -3382,6 +3432,380 @@ function openCareCertDeleteConfirm(rec) {
     } catch (e) {
       const err = $("#certDelError");
       if (err) { err.textContent = careCertErrText(e); err.classList.remove("hidden"); }
+      btn.disabled = false; btn.textContent = "削除する";
+    }
+  };
+}
+
+/* ============================================================
+   担当表（計画書・報告書・情報提供書チェック）
+   名簿は patientAssignments コレクション（利用者1人＝1件、
+   staffIds に担当スタッフのIDを複数入れられる。看護・リハの
+   両方が担当する場合は両方入れる）。
+   チェックは documentChecks コレクション（利用者×月＝1件、
+   ドキュメントIDは「月_名簿ID」）に plan／report／info の
+   真偽値で保存する。月を切り替えるとその月の分だけ購読する。
+   名簿の登録・編集・削除は管理者のみ、スタッフは閲覧のみ。
+   チェックの付け外しは担当本人と管理者だけ（Security Rules
+   でも同じ範囲。担当本人かどうかは名簿の staffIds で判定）。
+   開いたときはログインしている本人の担当で絞り込んだ状態に
+   し、上部のチップで全員・他のスタッフにも切り替えられる。
+   ============================================================ */
+const ASSIGNMENT_DOCS = [
+  { k: "plan", label: "計画書" },
+  { k: "report", label: "報告書" },
+  { k: "info", label: "情報提供書" }
+];
+function assignmentErrText(e) {
+  if (e && e.code === "permission-denied") {
+    return "担当表を保存・表示できませんでした。FirebaseのSecurity Rulesに patientAssignments／documentChecks のルールがまだ追加されていない可能性があります。"
+      + "ログイン画面の「はじめての設定」にあるルール全文をコピーし、Firebaseコンソールの Firestore Database →「ルール」に貼り替えて「公開」してから、もう一度試してください。"
+      + "（名簿の登録・編集・削除は管理者だけ、チェックは担当本人と管理者だけが付け外しできます）";
+  }
+  return errText(e);
+}
+function assignmentStaffIds(rec) {
+  return rec && Array.isArray(rec.staffIds) ? rec.staffIds : [];
+}
+function canCheckAssignment(rec) {
+  if (isManager()) return true;
+  const me = myStaffId();
+  return !!me && assignmentStaffIds(rec).indexOf(me) >= 0;
+}
+function assignmentCheckOf(rec) {
+  return S.assignment.checks[rec.id] || {};
+}
+function assignmentAllDone(rec) {
+  const c = assignmentCheckOf(rec);
+  return ASSIGNMENT_DOCS.every(d => !!c[d.k]);
+}
+function initAssignment() {
+  if (tabSubs.assignment) { tabSubs.assignment.forEach(u => { try { u(); } catch (e) {} }); tabSubs.assignment = []; }
+  // 開いたときは自分の担当がバーっと出るよう、本人の担当で絞り込む。
+  // 職員IDが未連携の人（管理者など）は全員表示から始める。
+  if (S.assignment.filterStaff == null) {
+    S.assignment.filterStaff = myStaffId() || "all";
+  }
+  S.assignment.error = "";
+  S.assignment.checkError = "";
+  const month = S.assignment.month;
+  // 同じ月のチェックを読み込み済みのときは、タブを開き直しても表示を消さない
+  if (S.assignment.checksMonth !== month) {
+    S.assignment.checks = {};
+    S.assignment.checksLoaded = false;
+  }
+  tsub("assignment", db.collection("patientAssignments").onSnapshot(snap => {
+    S.assignment.list = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+      .sort((a, b) => String(a.patientName || "").localeCompare(String(b.patientName || ""), "ja"));
+    S.assignment.error = "";
+    S.assignment.loaded = true;
+    if (S.tab === "assignment") renderAssignment();
+  }, e => {
+    // ルール未更新でも他のタブは使えるように、ここではトーストを出さず担当表タブに表示する
+    S.assignment.error = assignmentErrText(e);
+    S.assignment.loaded = false;
+    if (S.tab === "assignment") renderAssignment();
+  }));
+  tsub("assignment", db.collection("documentChecks").where("month", "==", month).onSnapshot(snap => {
+    if (S.assignment.month !== month) return; // 月を切り替えたあとの古い購読は無視する
+    const checks = {};
+    snap.docs.forEach(d => {
+      const data = d.data();
+      if (data.assignmentId) checks[data.assignmentId] = data;
+    });
+    S.assignment.checks = checks;
+    S.assignment.checksMonth = month;
+    S.assignment.checkError = "";
+    S.assignment.checksLoaded = true;
+    if (S.tab === "assignment") renderAssignment();
+  }, e => {
+    if (S.assignment.month !== month) return;
+    S.assignment.checkError = assignmentErrText(e);
+    S.assignment.checksLoaded = false;
+    if (S.tab === "assignment") renderAssignment();
+  }));
+  renderAssignment();
+}
+/* 絞り込みチップに出すスタッフ：名簿に担当として出てくる人＋本人。
+   並びは職員名簿の順で、名簿にいないIDは後ろに付ける。 */
+function assignmentFilterStaff() {
+  const inRoster = {};
+  S.assignment.list.forEach(rec => assignmentStaffIds(rec).forEach(id => { inRoster[id] = 1; }));
+  const me = myStaffId();
+  if (me) inRoster[me] = 1;
+  if (S.assignment.filterStaff && S.assignment.filterStaff !== "all") inRoster[S.assignment.filterStaff] = 1;
+  const out = S.staff.filter(s => inRoster[s.id]);
+  const known = {};
+  out.forEach(s => { known[s.id] = 1; });
+  Object.keys(inRoster).forEach(id => { if (!known[id]) out.push({ id: id, name: staffName(id), profession: "" }); });
+  return out;
+}
+function assignmentFilteredList() {
+  const f = S.assignment.filterStaff;
+  if (!f || f === "all") return S.assignment.list;
+  return S.assignment.list.filter(rec => assignmentStaffIds(rec).indexOf(f) >= 0);
+}
+function renderAssignment() {
+  const el = $("#tab-assignment"); if (!el || S.tab !== "assignment") return;
+  const mgr = isManager();
+  const month = S.assignment.month;
+  const isThisMonth = month === monthOf(todayStr());
+  let html = '<div class="toolbar">'
+    + '<button type="button" class="btn small" id="assignPrevMonth">← 前月</button>'
+    + '<span class="date-title">' + fmtMonthJP(month) + (isThisMonth ? "（今月）" : "") + "</span>"
+    + '<button type="button" class="btn small" id="assignNextMonth">翌月 →</button>'
+    + (isThisMonth ? "" : '<button type="button" class="btn small" id="assignThisMonth">今月</button>')
+    + '<span class="spacer"></span>'
+    + (mgr ? '<button type="button" class="btn primary small" id="assignAdd">＋ 登録する</button>' : "")
+    + "</div>"
+    + '<p class="note" style="margin-bottom:.8rem;">担当の利用者さんごとに、その月の計画書・報告書・情報提供書が済んだらタップしてチェックしてください。'
+    + "チェックは月ごとに記録されます。付け外しは担当本人と管理者だけができます。"
+    + (mgr ? "名簿の登録・編集・削除は管理者だけができます。" : "名簿の登録・変更は管理者だけができます。") + "</p>";
+  if (S.assignment.error) {
+    html += '<div class="card"><div class="msg-error" style="margin-top:0;">' + esc(S.assignment.error) + "</div>"
+      + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="assignRetry">もう一度読み込む</button></div></div>';
+    el.innerHTML = html;
+    bindAssignmentToolbar(el);
+    const retry = $("#assignRetry"); if (retry) retry.onclick = () => initAssignment();
+    return;
+  }
+  if (!S.assignment.loaded || !S.assignment.checksLoaded) {
+    if (S.assignment.checkError) {
+      html += '<div class="card"><div class="msg-error" style="margin-top:0;">' + esc(S.assignment.checkError) + "</div>"
+        + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="assignRetry">もう一度読み込む</button></div></div>';
+      el.innerHTML = html;
+      bindAssignmentToolbar(el);
+      const retry = $("#assignRetry"); if (retry) retry.onclick = () => initAssignment();
+      return;
+    }
+    html += '<div class="card"><p class="note">読み込み中…</p></div>';
+    el.innerHTML = html;
+    bindAssignmentToolbar(el);
+    return;
+  }
+  // 担当スタッフで絞り込むチップ（全員／各スタッフ）。件数はその人の担当人数
+  const filter = S.assignment.filterStaff || "all";
+  const countOf = id => S.assignment.list.filter(rec => assignmentStaffIds(rec).indexOf(id) >= 0).length;
+  html += '<div class="assign-filter" aria-label="担当スタッフで絞り込む">'
+    + '<button type="button" class="assign-chip' + (filter === "all" ? " active" : "") + '" data-assign-filter="all" aria-pressed="' + (filter === "all") + '">全員'
+    + '<span class="cnt">' + S.assignment.list.length + "人</span></button>"
+    + assignmentFilterStaff().map(s =>
+        '<button type="button" class="assign-chip' + (filter === s.id ? " active" : "") + '" data-assign-filter="' + esc(s.id) + '" aria-pressed="' + (filter === s.id) + '">'
+        + esc(s.name)
+        + (s.profession ? '<span class="prof">' + esc(PROF_LABEL[s.profession] || s.profession) + "</span>" : "")
+        + (s.id === myStaffId() ? '<span class="prof">自分</span>' : "")
+        + '<span class="cnt">' + countOf(s.id) + "人</span></button>").join("")
+    + "</div>";
+  const list = assignmentFilteredList();
+  // 進み具合：絞り込み中の担当について、書類ごとに済んだ数／全部の数
+  const total = list.length;
+  const doneAll = list.filter(assignmentAllDone).length;
+  html += '<div class="stat-row">'
+    + ASSIGNMENT_DOCS.map(d => {
+        const done = list.filter(rec => !!assignmentCheckOf(rec)[d.k]).length;
+        return '<span class="stat' + (total > 0 && done === total ? " stat-done" : "") + '">' + d.label + " <b>" + done + "/" + total + "</b></span>";
+      }).join("")
+    + '<span class="stat' + (total > 0 && doneAll === total ? " stat-done" : "") + '">3つ全部完了 <b>' + doneAll + "/" + total + "</b></span>"
+    + "</div>";
+  if (S.assignment.list.length === 0) {
+    html += '<div class="card"><p class="note">担当表はまだ登録されていません。'
+      + (mgr ? "「＋ 登録する」から、利用者さんと担当スタッフを登録してください。" : "管理者に登録を依頼してください。") + "</p></div>";
+  } else if (list.length === 0) {
+    const who = filter === myStaffId() ? "自分の" : (staffName(filter) + "さんの");
+    html += '<div class="card"><p class="note">' + esc(who) + "担当はまだ登録されていません。"
+      + (mgr ? "「＋ 登録する」から登録するか、上のチップで他の担当を見てください。" : "上のチップで他の担当も見られます。") + "</p></div>";
+  }
+  list.forEach(rec => {
+    const c = assignmentCheckOf(rec);
+    const allDone = assignmentAllDone(rec);
+    const canCheck = canCheckAssignment(rec);
+    const assignees = assignmentStaffIds(rec)
+      .map(id => staffById(id) || { id: id, name: staffName(id), profession: "" })
+      .sort((a, b) => {
+        const ia = S.staff.findIndex(s => s.id === a.id), ib = S.staff.findIndex(s => s.id === b.id);
+        return (ia < 0 ? 9999 : ia) - (ib < 0 ? 9999 : ib);
+      });
+    html += '<div class="item' + (allDone ? " assignment-done" : "") + '">'
+      + '<span class="ttl">' + esc(rec.patientName) + "</span>"
+      + (allDone ? ' <span class="badge ok">3つ全部完了 ✓</span>' : "")
+      + '<div class="assignee-badges">'
+      + (assignees.length
+          ? assignees.map(s => '<span class="badge' + (s.id === myStaffId() ? " ok" : "") + '">担当：' + esc(s.name)
+              + (s.profession ? '<span class="prof">' + esc(PROF_LABEL[s.profession] || s.profession) + "</span>" : "") + "</span>").join("")
+          : '<span class="badge wait">担当未登録</span>')
+      + "</div>"
+      + '<div class="doc-check-row">'
+      + ASSIGNMENT_DOCS.map(d => {
+          const on = !!c[d.k];
+          const busy = !!S.assignment.busy[rec.id + "|" + d.k];
+          return '<button type="button" class="doc-check' + (on ? " on" : "") + '" data-assign-check="' + esc(rec.id) + "|" + d.k + '"'
+            + ' aria-pressed="' + on + '" aria-label="' + esc(rec.patientName) + "さんの" + d.label + (on ? "（済み）" : "（未）") + '"'
+            + (canCheck && !busy ? "" : " disabled") + '>'
+            + '<span class="box">' + (on ? "✓" : "") + "</span>" + d.label + "</button>";
+        }).join("")
+      + "</div>"
+      + (mgr
+          ? '<div class="row-btns" style="margin-top:.55rem;display:flex;gap:.5rem;flex-wrap:wrap;">'
+            + '<button type="button" class="btn small" data-assign-edit="' + esc(rec.id) + '">編集</button>'
+            + '<button type="button" class="btn small danger" data-assign-del="' + esc(rec.id) + '">削除</button></div>'
+          : "")
+      + "</div>";
+  });
+  el.innerHTML = html;
+  bindAssignmentToolbar(el);
+  $$("[data-assign-filter]", el).forEach(b => b.addEventListener("click", () => {
+    S.assignment.filterStaff = b.dataset.assignFilter;
+    renderAssignment();
+  }));
+  $$("[data-assign-check]", el).forEach(b => b.addEventListener("click", () => {
+    const parts = b.dataset.assignCheck.split("|");
+    const rec = S.assignment.list.find(x => x.id === parts[0]);
+    if (rec) toggleAssignmentCheck(rec, parts[1]);
+  }));
+  $$("[data-assign-edit]", el).forEach(b => b.addEventListener("click", () =>
+    openAssignmentForm(S.assignment.list.find(x => x.id === b.dataset.assignEdit) || null)));
+  $$("[data-assign-del]", el).forEach(b => b.addEventListener("click", () => {
+    const rec = S.assignment.list.find(x => x.id === b.dataset.assignDel);
+    if (rec) openAssignmentDeleteConfirm(rec);
+  }));
+}
+function bindAssignmentToolbar(el) {
+  const prev = $("#assignPrevMonth", el), next = $("#assignNextMonth", el), cur = $("#assignThisMonth", el), add = $("#assignAdd", el);
+  if (prev) prev.onclick = () => { S.assignment.month = monthAdd(S.assignment.month, -1); initAssignment(); };
+  if (next) next.onclick = () => { S.assignment.month = monthAdd(S.assignment.month, 1); initAssignment(); };
+  if (cur) cur.onclick = () => { S.assignment.month = monthOf(todayStr()); initAssignment(); };
+  if (add) add.onclick = () => openAssignmentForm(null);
+}
+async function toggleAssignmentCheck(rec, key) {
+  if (!canCheckAssignment(rec)) return;
+  const busyKey = rec.id + "|" + key;
+  if (S.assignment.busy[busyKey]) return;
+  const month = S.assignment.month;
+  const prev = assignmentCheckOf(rec);
+  const next = {
+    assignmentId: rec.id,
+    month: month,
+    patientName: rec.patientName,
+    staffIds: assignmentStaffIds(rec).slice(),
+    plan: !!prev.plan, report: !!prev.report, info: !!prev.info,
+    updatedAt: new Date().toISOString(),
+    updatedBy: S.user.uid
+  };
+  next[key] = !prev[key];
+  S.assignment.busy[busyKey] = 1;
+  S.assignment.checks[rec.id] = next; // 先に画面へ反映し、保存できなければ戻す
+  renderAssignment();
+  try {
+    await db.collection("documentChecks").doc(month + "_" + rec.id).set(next, { merge: true });
+    const doc = ASSIGNMENT_DOCS.find(d => d.k === key);
+    logChange("documentCheck.toggle", rec.id, rec.patientName + "／" + month + "／" + (doc ? doc.label : key) + (next[key] ? "：済み" : "：未に戻した"));
+  } catch (e) {
+    if (S.assignment.month === month) S.assignment.checks[rec.id] = prev;
+    toast(assignmentErrText(e));
+  } finally {
+    delete S.assignment.busy[busyKey];
+    if (S.tab === "assignment") renderAssignment();
+  }
+}
+function openAssignmentForm(rec) {
+  if (!isManager()) return;
+  const isNew = !rec || !rec.id;
+  const selected = {};
+  assignmentStaffIds(rec).forEach(id => { selected[id] = 1; });
+  // 担当候補は職員名簿（育休中は除く。すでに担当に入っている人は育休中でも出す）
+  const candidates = S.staff.filter(s => s.status !== "childcare-leave" || selected[s.id]);
+  openModal("<h2>" + (isNew ? "担当表に登録" : "担当表を編集") + "</h2>"
+    + '<div class="form-grid">'
+    + '<div class="field full"><label for="assignName">利用者名</label>'
+    + '<input id="assignName" list="assignNameList" autocomplete="off" value="' + esc(rec ? (rec.patientName || "") : "") + '" placeholder="既存の訪問の名前から選ぶ／手入力" />'
+    + '<datalist id="assignNameList"></datalist></div>'
+    + '<div class="field full"><span class="field-label">担当スタッフ（タップで選ぶ・複数可）</span>'
+    + '<p class="note" style="margin-bottom:.45rem;">看護・リハの両方が担当する場合は、両方をタップしてください。</p>'
+    + '<div class="tap-choice-row" id="assignStaffPicks">'
+    + (candidates.length
+        ? candidates.map(s => '<button type="button" class="btn train-part' + (selected[s.id] ? " active" : "") + '" data-assign-staff="' + esc(s.id) + '" aria-pressed="' + !!selected[s.id] + '">'
+            + esc(s.name) + '<span class="prof">' + esc(PROF_LABEL[s.profession] || s.profession || "") + (s.status === "childcare-leave" ? "・育休中" : "") + "</span></button>").join("")
+        : '<p class="note">職員名簿にスタッフが登録されていません。先に管理タブで職員を登録してください。</p>')
+    + "</div>"
+    + '<p class="note" id="assignSelCount" style="margin-top:.45rem;"></p></div>'
+    + "</div>"
+    + '<div id="assignFormError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn primary" id="assignSave">保存する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+  loadPatientNameOptions("assignNameList");
+  const drawCount = () => {
+    const n = Object.keys(selected).length;
+    $("#assignSelCount").textContent = n ? "担当 " + n + "人を選択中" : "担当がまだ選ばれていません";
+  };
+  drawCount();
+  $$("[data-assign-staff]").forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.assignStaff;
+    if (selected[id]) delete selected[id]; else selected[id] = 1;
+    b.classList.toggle("active", !!selected[id]);
+    b.setAttribute("aria-pressed", !!selected[id]);
+    drawCount();
+  }));
+  const showFormError = msg => {
+    const e = $("#assignFormError");
+    if (e) { e.textContent = msg; e.classList.remove("hidden"); }
+  };
+  $("#assignSave").onclick = async () => {
+    const name = $("#assignName").value.trim();
+    if (!name) { showFormError("利用者名を入力してください。"); return; }
+    // 担当は職員名簿の並び順で保存する
+    const staffIds = S.staff.filter(s => selected[s.id]).map(s => s.id);
+    Object.keys(selected).forEach(id => { if (staffIds.indexOf(id) < 0) staffIds.push(id); });
+    if (!staffIds.length) { showFormError("担当スタッフを1人以上タップして選んでください。"); return; }
+    const dup = S.assignment.list.find(x => x.patientName === name && (isNew || x.id !== rec.id));
+    if (dup) {
+      showFormError(name + " さんはすでに担当表に登録されています。担当を直す場合は、一覧の「編集」から変更してください。");
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const data = {
+      patientName: name, staffIds: staffIds,
+      updatedAt: nowIso, updatedBy: S.user.uid
+    };
+    const btn = $("#assignSave");
+    btn.disabled = true; btn.textContent = "保存中…";
+    try {
+      if (isNew) {
+        data.createdAt = nowIso;
+        data.createdBy = S.user.uid;
+        await db.collection("patientAssignments").add(data);
+      } else {
+        await db.collection("patientAssignments").doc(rec.id).update(data);
+      }
+      logChange(isNew ? "patientAssignment.create" : "patientAssignment.update",
+        isNew ? name : rec.id, name + "／担当：" + staffIds.map(staffName).join("・"));
+      closeModal();
+      toast(name + " さんの担当を保存しました");
+    } catch (e) {
+      showFormError(assignmentErrText(e));
+      btn.disabled = false; btn.textContent = "保存する";
+    }
+  };
+}
+function openAssignmentDeleteConfirm(rec) {
+  if (!isManager()) return;
+  const names = assignmentStaffIds(rec).map(staffName).join("・");
+  openModal("<h2>担当表から削除</h2>"
+    + "<p>" + esc(rec.patientName) + " さん（担当：" + esc(names || "未登録") + "）を担当表から削除します。</p>"
+    + '<p class="note" style="margin-top:.5rem;">計画書・報告書・情報提供書のチェック記録も表示されなくなります。</p>'
+    + '<div id="assignDelError" class="msg-error hidden"></div>'
+    + '<div class="row-btns"><button type="button" class="btn danger" id="assignDelExec">削除する</button>'
+    + '<button type="button" class="btn" onclick="closeModal()">やめる</button></div>');
+  $("#assignDelExec").onclick = async () => {
+    const btn = $("#assignDelExec");
+    btn.disabled = true; btn.textContent = "削除中…";
+    try {
+      await db.collection("patientAssignments").doc(rec.id).delete();
+      logChange("patientAssignment.delete", rec.id, rec.patientName);
+      closeModal();
+      toast(rec.patientName + " さんを担当表から削除しました");
+    } catch (e) {
+      const err = $("#assignDelError");
+      if (err) { err.textContent = assignmentErrText(e); err.classList.remove("hidden"); }
       btn.disabled = false; btn.textContent = "削除する";
     }
   };
