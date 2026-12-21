@@ -339,6 +339,28 @@
       .fband.re { border-top-right-radius: 5px; border-bottom-right-radius: 5px; margin-right: .06rem; }
       .fband-nm { position: absolute; left: .18rem; top: 50%; transform: translateY(-50%); color: #fff; font-size: .62rem; font-weight: 800; white-space: nowrap; z-index: 3; line-height: 1; letter-spacing: 0; }
       .fband-none { display: block; height: 1.05rem; line-height: 1.05rem; font-size: .68rem; color: var(--ink-soft); }
+      /* 居宅会議の出席者とイベント：帯の下に積む。名前・イベント名は省略せず折り返して全部出す。
+         日付行・休日行の高さ固定には触らないので、土日でも帯の上端はそろったまま */
+      .fconf { display: block; margin-top: .2rem; background: var(--accent-soft); border-radius: 5px; padding: .14rem .08rem; text-align: center; }
+      .fconf-label { display: block; font-size: .54rem; font-weight: 700; color: var(--accent); line-height: 1.25; }
+      .fconf-name { display: block; font-size: .62rem; font-weight: 800; color: var(--ink); line-height: 1.3; overflow-wrap: anywhere; }
+      .fevent { display: block; margin-top: .18rem; background: var(--warn-soft); color: var(--warn); border-radius: 5px; padding: .14rem .08rem; font-size: .6rem; font-weight: 700; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+      /* 入力モード切り替え（オンコール／居宅会議／イベント） */
+      .seg.fix-mode { display: flex; margin-bottom: .6rem; }
+      .seg.fix-mode button { flex: 1; font-size: .95rem; font-weight: 700; padding: .5rem .2rem; min-height: 2.75rem; }
+      /* スマホ幅ではカレンダーの横幅を少しでも広げて、居宅会議の名前が読みやすく収まるようにする */
+      @media (max-width: 34rem) { .oc-fix-card { padding: .8rem .45rem; } }
+      /* イベント入力モーダルの行 */
+      .ev-row { display: flex; gap: .45rem; margin-top: .5rem; align-items: center; }
+      .ev-input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: .5rem .7rem; min-height: 2.75rem; }
+      .ev-row .ev-del { flex: none; }
+      .ev-sec-label { display: block; font-size: .82rem; font-weight: 700; color: var(--ink-soft); margin-top: .9rem; }
+      .ev-chips { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .45rem; }
+      .ev-chip { border: 1px solid var(--warn); background: var(--warn-soft); color: var(--warn); border-radius: 999px; padding: .35rem .85rem; font-weight: 700; min-height: 2.5rem; }
+      .ev-quick-row { display: flex; gap: .5rem; margin-top: .45rem; }
+      .ev-quick { flex: 1; min-height: 3rem; font-weight: 800; font-size: .95rem; }
+      .ev-also { display: flex; gap: .55rem; align-items: center; margin-top: .8rem; font-weight: 600; cursor: pointer; min-height: 2.5rem; }
+      .ev-also input[type="checkbox"] { width: 1.3rem; height: 1.3rem; accent-color: var(--accent); flex: none; }
 
       /* ---------- lists ---------- */
       .item { border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem .9rem; margin-bottom: .6rem; background: var(--surface); }
@@ -825,7 +847,7 @@ const S = {
   boardDate: todayStr(),
   board: { visits: [], statuses: {}, confirms: {}, memo: "", oncall: null },
   oncallWeekStart: null, // 月曜
-  oncall: { assigns: {}, requests: {}, reqMonth: null, fixMonth: null, night: [], monthAssigns: {}, fixStaff: null },
+  oncall: { assigns: {}, requests: {}, reqMonth: null, fixMonth: null, night: [], monthAssigns: {}, fixStaff: null, fixMode: "oncall", confStaff: null, conf: {}, events: {} },
   care: { list: [], checklists: {} },
   cap: [],
   special: [],
@@ -1449,7 +1471,7 @@ function openMemoForm() {
     + '<div class="row-btns"><button type="button" class="btn primary" id="memoSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
   $("#memoSave").onclick = async () => {
     try {
-      await db.collection("dayMemos").doc(S.boardDate).set({ date: S.boardDate, text: $("#memoText").value, createdBy: S.user.uid });
+      await db.collection("dayMemos").doc(S.boardDate).set({ date: S.boardDate, text: $("#memoText").value, createdBy: S.user.uid }, { merge: true });
       logChange("memo", S.boardDate, ""); closeModal(); toast("保存しました");
     } catch (e) { toast(errText(e)); }
   };
@@ -1648,6 +1670,17 @@ function subscribeOncall() {
     S.oncall.monthAssigns = {}; snap.docs.forEach(d => { S.oncall.monthAssigns[d.data().date] = Object.assign({ id: d.id }, d.data()); });
     if (S.tab === "oncall") renderOncall();
   }, () => {}));
+  // 居宅会議の出席者とイベントは dayMemos（日付ごとのドキュメント）の
+  // conferenceStaffId / events に入っている。確定版の月に合わせて購読する
+  tsub("oncall", db.collection("dayMemos").where("date", ">=", monthStart(fm)).where("date", "<=", monthEnd(fm)).onSnapshot(snap => {
+    S.oncall.conf = {}; S.oncall.events = {};
+    snap.docs.forEach(d => {
+      const r = d.data(); if (!r.date) return;
+      if (r.conferenceStaffId) S.oncall.conf[r.date] = r.conferenceStaffId;
+      if (Array.isArray(r.events)) { const evs = r.events.filter(x => typeof x === "string" && x.trim()); if (evs.length) S.oncall.events[r.date] = evs; }
+    });
+    if (S.tab === "oncall") renderOncall();
+  }, () => {}));
   const cm = monthOf(todayStr());
   const nq = isManager()
     ? db.collection("nightVisits").where("date", ">=", monthStart(cm)).where("date", "<=", monthEnd(cm))
@@ -1659,6 +1692,8 @@ function subscribeOncall() {
 }
 function nurses() { return S.staff.filter(s => s.profession === "NS" && s.status !== "childcare-leave"); }
 function oncallCandidates() { return nurses().filter(s => !isOncallExcluded(s)); }
+// 居宅会議に出る人の候補：看護師・PT・OT（育休中は除く。オンコール対象外の人も選べる）
+function conferenceCandidates() { return S.staff.filter(s => (s.profession === "NS" || s.profession === "PT" || s.profession === "OT") && s.status !== "childcare-leave"); }
 function ndFix(mm) { return daysInMonth(mm); }
 function renderOncall() {
   const el = $("#tab-oncall"); if (!el || S.tab !== "oncall") return;
@@ -1688,23 +1723,44 @@ function renderOncall() {
     fcands.forEach(s => fixColorOf(s.id));
     Object.keys(S.oncall.monthAssigns).forEach(k => { const a3 = S.oncall.monthAssigns[k]; if (a3 && a3.staffId) fixColorOf(a3.staffId); });
     if (mgr && (!S.oncall.fixStaff || !fcands.find(s => s.id === S.oncall.fixStaff))) S.oncall.fixStaff = fcands.length ? fcands[0].id : null;
-    html += '<div class="card" style="margin-top:1rem;"><h2>' + (mgr ? "管理者：確定版をまとめて入力" : "オンコール確定版") + "</h2>"
+    // 入力モード（管理者だけ）：オンコール確定／居宅会議の出席者／イベント
+    const fixMode = mgr ? (S.oncall.fixMode || "oncall") : "oncall";
+    const confCands = conferenceCandidates();
+    if (mgr && (!S.oncall.confStaff || !confCands.find(s => s.id === S.oncall.confStaff))) {
+      S.oncall.confStaff = confCands.find(s => s.id === myStaffId()) ? myStaffId() : (confCands.length ? confCands[0].id : null);
+    }
+    const fixTitle = !mgr ? "オンコール確定版"
+      : fixMode === "conference" ? "管理者：居宅会議の出席者を入力"
+      : fixMode === "event" ? "管理者：イベントを入力"
+      : "管理者：確定版をまとめて入力";
+    html += '<div class="card oc-fix-card" style="margin-top:1rem;"><h2>' + fixTitle + "</h2>"
       + '<div class="toolbar"><button type="button" class="btn small" id="ocFixPrev">← 前月</button>'
       + '<span class="date-title">' + fmtMonthJP(fm) + "</span>"
       + '<button type="button" class="btn small" id="ocFixNext">翌月 →</button></div>'
       + (mgr
-        ? '<p class="note" style="margin-bottom:.6rem;">管理者だけが入力できます。確定の担当を月まとめて入れます。まず人を選んで、日にちをタップするだけ（もう一度タップすると未定に戻ります）。×の人はその日のマスに赤く出るので、×の人を入れないように選べます。同じ人が続く日は、色の帯でつながって表示されます。</p>'
-          + '<div class="toolbar" style="margin-bottom:.5rem;">'
-          + fcands.map(s => '<button type="button" class="btn small bulk-chip' + (s.id === S.oncall.fixStaff ? " active" : "") + '" data-fix-staff="' + s.id + '">' + esc(s.name) + "</button>").join("")
+        ? '<div class="seg fix-mode" role="group" aria-label="入力モード">'
+          + [["oncall", "オンコール"], ["conference", "居宅会議"], ["event", "イベント"]].map(o =>
+              '<button type="button" data-fix-mode="' + o[0] + '"' + (fixMode === o[0] ? ' class="active"' : "") + ">" + o[1] + "</button>").join("")
           + "</div>"
-        : '<p class="note" style="margin-bottom:.6rem;">確定した担当の月カレンダーです。見るだけの表示で、変更は管理者が行います。同じ人が続く日は、色の帯でつながって表示されます。</p>')
-      + '<div class="stat-row">';
-    fcands.forEach(s => {
+          + (fixMode === "conference"
+            ? '<p class="note" style="margin-bottom:.6rem;">居宅会議に出る人を選んで、日にちをタップするだけです（もう一度タップすると消えます）。1日に1人です。帯の下に「居宅会議」と名前が出ます。</p>'
+              + '<div class="toolbar" style="margin-bottom:.5rem;">'
+              + confCands.map(s => '<button type="button" class="btn small bulk-chip' + (s.id === S.oncall.confStaff ? " active" : "") + '" data-conf-staff="' + s.id + '">' + esc(s.name) + "</button>").join("")
+              + "</div>"
+            : fixMode === "event"
+            ? '<p class="note" style="margin-bottom:.6rem;">日にちをタップすると、その日のイベント（例：計画書締め切り）を入力・編集・削除できます。1日に複数入れられます。帯と居宅会議の下にイベント名が出ます。</p>'
+            : '<p class="note" style="margin-bottom:.6rem;">管理者だけが入力できます。確定の担当を月まとめて入れます。まず人を選んで、日にちをタップするだけ（もう一度タップすると未定に戻ります）。×の人はその日のマスに赤く出るので、×の人を入れないように選べます。同じ人が続く日は、色の帯でつながって表示されます。</p>'
+              + '<div class="toolbar" style="margin-bottom:.5rem;">'
+              + fcands.map(s => '<button type="button" class="btn small bulk-chip' + (s.id === S.oncall.fixStaff ? " active" : "") + '" data-fix-staff="' + s.id + '">' + esc(s.name) + "</button>").join("")
+              + "</div>")
+        : '<p class="note" style="margin-bottom:.6rem;">確定した担当の月カレンダーです。帯の下には、その日の居宅会議に出る人とイベントも出ます。見るだけの表示で、変更は管理者が行います。同じ人が続く日は、色の帯でつながって表示されます。</p>')
+      + ((!mgr || fixMode === "oncall") ? '<div class="stat-row">' : "");
+    if (!mgr || fixMode === "oncall") fcands.forEach(s => {
       let cnt = 0;
       for (let d = 1; d <= ndFix(fm); d++) { const a2 = S.oncall.monthAssigns[fm + "-" + pad2(d)]; if (a2 && a2.staffId === s.id) cnt++; }
       html += '<span class="stat">' + esc(s.name) + "　<b>" + cnt + "</b>日</span>";
     });
-    html += "</div>"
+    html += ((!mgr || fixMode === "oncall") ? "</div>" : "")
       + '<div class="req-cal">';
     ["日", "月", "火", "水", "木", "金", "土"].forEach((w, i) => {
       html += '<div class="rh' + (i === 6 ? " sat" : i === 0 ? " sun" : "") + '">' + w + "</div>";
@@ -1732,10 +1788,15 @@ function renderOncall() {
       } else {
         band = '<span class="fband-none">未定</span>';
       }
+      const confSid = S.oncall.conf[ds];
+      const confHtml = confSid
+        ? '<span class="fconf"><span class="fconf-label">居宅会議</span><span class="fconf-name">' + esc(staffName(confSid)) + "</span></span>"
+        : "";
+      const evHtml = (S.oncall.events[ds] || []).map(ev => '<span class="fevent">' + esc(ev) + "</span>").join("");
       const inner = '<span class="dnum">' + d.getDate() + "</span>"
         + '<span class="hol">' + (hol ? esc(hol) : off ? "休日" : "") + "</span>"
         + '<span class="fband-slot">' + band + "</span>"
-        + noNames;
+        + confHtml + evHtml + noNames;
       if (mgr) {
         html += '<button type="button" class="bcell fcell' + bandStartCls + (ds === todayStr() ? " today" : "") + (off ? " holiday" : "") + '" data-fix-day="' + ds + '">' + inner + "</button>";
       } else {
@@ -1743,7 +1804,7 @@ function renderOncall() {
       }
     }
     html += "</div>";
-    if (mgr) {
+    if (mgr && fixMode === "oncall") {
       html += '<div style="margin-top:.8rem;border-top:1px solid var(--line);padding-top:.7rem;"><h3 style="font-size:.95rem;margin-bottom:.5rem;">期間でまとめて入れる（確定版）</h3>'
         + '<div class="form-grid" style="grid-template-columns:1fr 1fr;">'
         + '<div class="field"><label>入れる／消す</label><select id="fixVal"><option value="assign">この人を入れる</option><option value="clear">未定に戻す</option></select></div>'
@@ -1816,9 +1877,22 @@ function renderOncall() {
   const ap = $("#ocApplyReq"); if (ap) ap.onclick = applyRequestsToAssignments;
   const au = $("#ocAuto"); if (au) au.onclick = () => previewAutoAssign(S.oncall.reqMonth);
   const au2 = $("#ocAuto2"); if (au2) au2.onclick = () => previewAutoAssign(S.oncall.fixMonth);
+  $$("[data-fix-mode]", el).forEach(b => b.addEventListener("click", () => { S.oncall.fixMode = b.dataset.fixMode; renderOncall(); }));
   $$("[data-fix-staff]", el).forEach(b => b.addEventListener("click", () => { S.oncall.fixStaff = b.dataset.fixStaff; renderOncall(); }));
+  $$("[data-conf-staff]", el).forEach(b => b.addEventListener("click", () => { S.oncall.confStaff = b.dataset.confStaff; renderOncall(); }));
   $$("[data-fix-day]", el).forEach(b => b.addEventListener("click", async () => {
-    const sid = S.oncall.fixStaff, ds = b.dataset.fixDay;
+    const ds = b.dataset.fixDay;
+    if (S.oncall.fixMode === "event") { openEventDay(ds); return; }
+    if (S.oncall.fixMode === "conference") {
+      const sid = S.oncall.confStaff;
+      if (!sid) return;
+      const next = S.oncall.conf[ds] === sid ? null : sid;
+      const ok = await setConferenceValue(ds, next);
+      if (!ok) return;
+      renderOncall();
+      return;
+    }
+    const sid = S.oncall.fixStaff;
     if (!sid) return;
     const cur = S.oncall.monthAssigns[ds];
     const next = (cur && cur.staffId === sid) ? null : sid;
@@ -1908,6 +1982,128 @@ async function bulkAssignRange(sid, fromDs, toDs, mode) {
     toast(count + "日分を保存しました");
   } catch (e) { toast(errText(e)); }
 }
+/* 居宅会議の出席者とイベントは dayMemos の同じドキュメントに merge で書く。
+   申し送りメモ（text）と互いを消さないため、どちらも merge 必須 */
+async function setConferenceValue(ds, sid) {
+  try {
+    await db.collection("dayMemos").doc(ds).set({ date: ds, conferenceStaffId: sid || null }, { merge: true });
+    if (sid) S.oncall.conf[ds] = sid; else delete S.oncall.conf[ds];
+    logChange("conference", ds, sid ? staffName(sid) : "なし");
+    return true;
+  } catch (e) { toast(errText(e)); return false; }
+}
+async function saveDayEvents(ds, evs) {
+  try {
+    await db.collection("dayMemos").doc(ds).set({ date: ds, events: evs }, { merge: true });
+    if (evs.length) S.oncall.events[ds] = evs.slice(); else delete S.oncall.events[ds];
+    logChange("event", ds, evs.join("、"));
+    return true;
+  } catch (e) { toast(errText(e)); return false; }
+}
+function addMonthsSameDay(ds, n) {
+  const p = ds.split("-"), total = (+p[0]) * 12 + (+p[1] - 1) + n;
+  const ty = Math.floor(total / 12), tm = total % 12 + 1;
+  const td = Math.min(+p[2], daysInMonth(ty + "-" + pad2(tm)));
+  return ty + "-" + pad2(tm) + "-" + pad2(td);
+}
+// 別の日の events に1件足す（既にあるイベントは消さない・重複させない）
+async function addEventToOtherDay(ds, name) {
+  const ref = db.collection("dayMemos").doc(ds);
+  const doc = await ref.get();
+  const r = doc.exists ? doc.data() : {};
+  const evs = Array.isArray(r.events) ? r.events.filter(x => typeof x === "string" && x.trim()) : [];
+  if (evs.indexOf(name) < 0) evs.push(name);
+  await ref.set({ date: ds, events: evs }, { merge: true });
+  S.oncall.events[ds] = evs.slice();
+}
+function openEventDay(ds) {
+  let evs = (S.oncall.events[ds] || []).slice();
+  let alsoNext = false;
+  let freeDraft = "";
+  const rowHtml = v => '<div class="ev-row"><input type="text" class="ev-input" value="' + esc(v) + '" placeholder="例：計画書締め切り" maxlength="40" /><button type="button" class="btn small danger ev-del">削除</button></div>';
+  const uniq = arr => arr.filter((v, i) => arr.indexOf(v) === i);
+  const rowVals = () => $$(".ev-input", $("#evRows")).map(i => i.value.trim()).filter(Boolean);
+  // 入力欄の編集分を取り込んでから操作する（ボタンで入れた分が保存で消えないように）
+  const commitRows = () => { if ($("#evRows")) evs = uniq(rowVals()); };
+  const renderModal = () => {
+    const quick = ["計画書締切", "報告書締切"].map(name => {
+      const has = evs.indexOf(name) >= 0;
+      return '<button type="button" class="btn ev-quick" data-ev-quick="' + name + '"' + (has ? " disabled" : "") + ">"
+        + (has ? name + "（入り済み）" : "＋ " + name) + "</button>";
+    }).join("");
+    openModal("<h2>イベント（" + fmtDateJP(ds) + "）</h2>"
+      + '<p class="note">事務所としての予定を入れます。1日に複数入れられます。ボタンで入れた分はすぐ保存されます。</p>'
+      + '<span class="ev-sec-label">この日のイベント（タップで消す）</span>'
+      + (evs.length
+        ? '<div class="ev-chips">' + evs.map(name =>
+            '<button type="button" class="ev-chip" data-ev-chip="' + esc(name) + '" aria-label="' + esc(name) + 'を消す">' + esc(name) + " ×</button>").join("") + "</div>"
+        : '<p class="note" style="margin-top:.35rem;">まだ入っていません。</p>')
+      + '<span class="ev-sec-label">よく使うイベント（タップですぐ入る）</span>'
+      + '<div class="ev-quick-row">' + quick + "</div>"
+      + '<label class="ev-also"><input type="checkbox" id="evAlso"' + (alsoNext ? " checked" : "") + " />追加するとき、来月・再来月の同じ日にも入れる</label>"
+      + '<span class="ev-sec-label">自由入力で追加</span>'
+      + '<div class="ev-row"><input type="text" class="ev-input" id="evFree" value="' + esc(freeDraft) + '" placeholder="例：計画書締め切り" maxlength="40" /><button type="button" class="btn primary small" id="evFreeAdd" style="flex:none;min-height:2.75rem;">追加</button></div>'
+      + '<span class="ev-sec-label">入力欄で直す（保存で反映）</span>'
+      + '<div id="evRows">' + (evs.length ? evs.map(rowHtml).join("") : rowHtml("")) + "</div>"
+      + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="evAdd">＋ 入力欄を追加</button></div>'
+      + '<div class="row-btns"><button type="button" class="btn primary" id="evSave">保存</button><button type="button" class="btn" onclick="closeModal()">閉じる</button></div>');
+    bindModal();
+  };
+  const addEvent = async name => {
+    commitRows();
+    if (evs.indexOf(name) >= 0) { toast("もう入っています"); renderModal(); return; }
+    evs = evs.concat([name]);
+    if (!(await saveDayEvents(ds, evs))) { evs = (S.oncall.events[ds] || []).slice(); renderModal(); return; }
+    if (alsoNext) {
+      try {
+        await addEventToOtherDay(addMonthsSameDay(ds, 1), name);
+        await addEventToOtherDay(addMonthsSameDay(ds, 2), name);
+        toast(name + "を入れました（来月・再来月にも）");
+      } catch (e) { toast(errText(e)); }
+    } else {
+      toast(name + "を入れました");
+    }
+    freeDraft = "";
+    renderOncall(); renderModal();
+  };
+  const bindModal = () => {
+    $("#evAlso").onchange = e => { alsoNext = e.target.checked; };
+    $$("[data-ev-quick]").forEach(b => b.onclick = () => addEvent(b.dataset.evQuick));
+    $$("[data-ev-chip]").forEach(b => b.onclick = async () => {
+      const name = b.dataset.evChip;
+      commitRows();
+      evs = evs.filter(v => v !== name);
+      if (await saveDayEvents(ds, evs)) toast(name + "を消しました");
+      else evs = (S.oncall.events[ds] || []).slice();
+      renderOncall(); renderModal();
+    });
+    const free = $("#evFree");
+    free.addEventListener("input", () => { freeDraft = free.value; });
+    free.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const v = free.value.trim(); if (v) addEvent(v); } });
+    $("#evFreeAdd").onclick = () => { const v = free.value.trim(); if (v) addEvent(v); };
+    const bindRow = row => {
+      row.querySelector(".ev-del").onclick = () => {
+        row.remove();
+        if (!$("#evRows").children.length) addRow("");
+      };
+      row.querySelector(".ev-input").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveRows(); } });
+    };
+    const addRow = v => {
+      const t = document.createElement("div"); t.innerHTML = rowHtml(v);
+      const row = t.firstChild; $("#evRows").appendChild(row); bindRow(row);
+      return row.querySelector(".ev-input");
+    };
+    $$(".ev-row", $("#evRows")).forEach(bindRow);
+    $("#evAdd").onclick = () => { addRow("").focus(); };
+    $("#evSave").onclick = saveRows;
+  };
+  const saveRows = async () => {
+    commitRows();
+    if (await saveDayEvents(ds, evs)) { closeModal(); toast("保存しました"); renderOncall(); }
+  };
+  renderModal();
+}
+
 let autoPreview = null;
 async function previewAutoAssign(targetMonth) {
   const m = targetMonth || S.oncall.reqMonth, nd = daysInMonth(m);
@@ -3823,7 +4019,7 @@ async function saveHealthDate(staffId, ds) {
 /* ---------- バイク管理／タブレット管理 ---------- */
 const ASSET_KINDS = {
   bikes: { coll: "bikes", title: "バイク管理", what: "バイク", numLabel: "ナンバー", addLabel: "＋ バイクを追加",
-    note: "誰がどのナンバーのバイクに乗っているかの一覧です。",
+    note: "誰がどのナンバーのバイクに乗っているかの一覧です。保険更新日の30日前から黄色、過ぎたら赤で表示します。",
     numPlaceholder: "例：1234（ナンバープレートの番号）", memoPlaceholder: "車種・駐輪場所・点検時期など（任意）" },
   tablets: { coll: "tablets", title: "タブレット管理", what: "タブレット", numLabel: "番号", addLabel: "＋ タブレットを追加",
     note: "誰が何番のタブレットを使っているかの一覧です。",
@@ -3833,6 +4029,11 @@ function assetNumberText(kind, rec) {
   const num = String(rec.number || "");
   if (kind === "tablets" && /^\d+$/.test(num.trim())) return num.trim() + "番";
   return num;
+}
+/* バイクの保険更新日まであと何日か。未入力・不正な日付は null（既存データもそのまま表示できる） */
+function bikeInsuranceDays(rec) {
+  return rec && isValidYmd(rec.insuranceRenewalDate)
+    ? daysBetween(todayStr(), rec.insuranceRenewalDate) : null;
 }
 function assetCardHtml(kind, mgr) {
   const cfg = ASSET_KINDS[kind], list = S.assets[kind];
@@ -3856,12 +4057,33 @@ function assetCardHtml(kind, mgr) {
   }
   list.forEach(r => {
     const user = r.staffId ? staffById(r.staffId) : null;
-    html += '<div class="item"><span class="asset-num-label">' + cfg.numLabel + '</span>'
+    /* バイクだけ保険更新日を表示する。30日前から黄色（cert-warn）、過ぎたら赤（cert-expired） */
+    const insDays = kind === "bikes" ? bikeInsuranceDays(r) : null;
+    const insCls = kind !== "bikes" || insDays == null ? ""
+      : insDays < 0 ? " cert-expired" : insDays <= 30 ? " cert-warn" : "";
+    let insuranceBadge = "", insuranceMeta = "";
+    if (kind === "bikes") {
+      if (insDays == null) {
+        insuranceBadge = ' <span class="badge">保険更新日 未入力</span>';
+        insuranceMeta = '<p class="meta">保険更新日：未入力</p>';
+      } else {
+        insuranceBadge = insDays < 0
+          ? ' <span class="badge hol">保険更新日を' + (-insDays) + "日過ぎています</span>"
+          : insDays === 0 ? ' <span class="badge wait">今日が保険更新日</span>'
+          : ' <span class="badge ' + (insDays <= 30 ? "wait" : "ok") + '">保険更新まであと' + insDays + "日</span>";
+        insuranceMeta = '<p class="meta">保険更新日：' + fmtDateJPFull(r.insuranceRenewalDate)
+          + (insDays < 0 ? "（" + (-insDays) + "日過ぎています）"
+            : insDays === 0 ? "（今日）" : "（あと" + insDays + "日）") + "</p>";
+      }
+    }
+    html += '<div class="item' + insCls + '"><span class="asset-num-label">' + cfg.numLabel + '</span>'
       + '<span class="asset-num">' + esc(assetNumberText(kind, r)) + "</span> "
       + (r.staffId ? "" : '<span class="badge">未使用</span>')
+      + insuranceBadge
       + '<p class="meta">使用者：' + (r.staffId
           ? (user ? esc(user.name) + "（" + esc(PROF_LABEL[user.profession] || user.profession || "") + (user.status === "childcare-leave" ? "・育休中" : "") + "）" : "（名簿にいないスタッフ）")
           : "未使用") + "</p>"
+      + insuranceMeta
       + (r.memo ? '<p class="meta" style="white-space:pre-wrap;margin-top:.25rem;">' + esc(r.memo) + "</p>" : "")
       + (mgr
         ? '<div class="row-btns" style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap;">'
@@ -3904,12 +4126,19 @@ function openAssetForm(kind, rec) {
     + S.staff.map(s => '<option value="' + s.id + '"' + (rec && rec.staffId === s.id ? " selected" : "") + ">"
       + esc(s.name) + "（" + esc(PROF_LABEL[s.profession] || s.profession || "")
       + (s.status === "childcare-leave" ? "・育休中" : "") + "）</option>").join("");
+  const insuranceField = kind === "bikes"
+    ? '<div class="field full"><label for="assetInsurance">保険更新日（任意）</label>'
+      + '<input type="date" id="assetInsurance" value="'
+      + esc(rec && isValidYmd(rec.insuranceRenewalDate) ? rec.insuranceRenewalDate : "") + '" />'
+      + '<p class="note" style="margin-top:.35rem;">カレンダーから選んでください。空欄のまま保存すると「保険更新日 未入力」と表示します。更新日の30日前から黄色、過ぎたら赤で表示します。</p></div>'
+    : "";
   openModal("<h2>" + cfg.what + (isNew ? "を追加" : "を編集") + "</h2>"
     + '<div class="form-grid">'
     + '<div class="field"><label for="assetNum">' + cfg.numLabel + "</label>"
     + '<input id="assetNum" autocomplete="off" value="' + esc(rec ? (rec.number || "") : "") + '" placeholder="' + cfg.numPlaceholder + '" /></div>'
     + '<div class="field"><label for="assetStaff">使用者</label>'
     + '<select id="assetStaff">' + staffOpts + "</select></div>"
+    + insuranceField
     + '<div class="field full"><label for="assetMemo">メモ</label>'
     + '<textarea id="assetMemo" placeholder="' + cfg.memoPlaceholder + '">' + esc(rec ? (rec.memo || "") : "") + "</textarea></div>"
     + "</div>"
@@ -3928,11 +4157,17 @@ function openAssetForm(kind, rec) {
       showFormError(cfg.numLabel + "「" + number + "」はすでに登録されています。使用者を変える場合は、一覧の「編集」から変更してください。");
       return;
     }
+    const insuranceRenewalDate = kind === "bikes" ? $("#assetInsurance").value : "";
+    if (kind === "bikes" && insuranceRenewalDate && !isValidYmd(insuranceRenewalDate)) {
+      showFormError("保険更新日をカレンダーで選び直してください。");
+      return;
+    }
     const nowIso = new Date().toISOString();
     const data = {
       number: number, staffId: $("#assetStaff").value, memo: $("#assetMemo").value.trim(),
       updatedAt: nowIso, updatedBy: S.user.uid
     };
+    if (kind === "bikes") data.insuranceRenewalDate = insuranceRenewalDate;
     const btn = $("#assetSave");
     btn.disabled = true; btn.textContent = "保存中…";
     try {
@@ -3945,7 +4180,8 @@ function openAssetForm(kind, rec) {
       }
       logChange(cfg.coll + (isNew ? ".create" : ".update"),
         isNew ? number : rec.id,
-        cfg.numLabel + number + "／使用者" + (data.staffId ? staffName(data.staffId) : "未使用"));
+        cfg.numLabel + number + "／使用者" + (data.staffId ? staffName(data.staffId) : "未使用")
+        + (kind === "bikes" ? "／保険更新日" + (insuranceRenewalDate || "未入力") : ""));
       closeModal();
       toast(cfg.what + "（" + cfg.numLabel + " " + number + "）を保存しました");
     } catch (e) {
