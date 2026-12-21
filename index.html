@@ -93,6 +93,8 @@
         --danger-soft: #fbeae8;
         --warn: #9a6a12;
         --warn-soft: #faf0d7;
+        --event-bg: #9a3412;
+        --event-ink: #ffffff;
         --sat: #2f5fb3;
         --sun: #b3372a;
         --shadow: 0 1px 3px rgba(20, 40, 48, .12);
@@ -113,6 +115,8 @@
           --danger-soft: #452723;
           --warn: #e3bc6d;
           --warn-soft: #423712;
+          --event-bg: #c2410c;
+          --event-ink: #ffffff;
           --sat: #8fb2ec;
           --sun: #e88a7d;
           --shadow: 0 1px 3px rgba(0,0,0,.5);
@@ -338,6 +342,16 @@
       .fband.rs { border-top-left-radius: 5px; border-bottom-left-radius: 5px; margin-left: .06rem; }
       .fband.re { border-top-right-radius: 5px; border-bottom-right-radius: 5px; margin-right: .06rem; }
       .fband-nm { position: absolute; left: .18rem; top: 50%; transform: translateY(-50%); color: #fff; font-size: .62rem; font-weight: 800; white-space: nowrap; z-index: 3; line-height: 1; letter-spacing: 0; }
+      /* オンコール確定版の帯だけ（特指示の帯は濃い色のまま）：担当の色を白で薄めた
+         パステル地に、同じ色を濃くした名前。「分かればいい」程度の主張にして、
+         全員共通のイベント（締切）が一番目に入るようにする。人ごとの色の区別は残る。
+         color-mix が使えない古いブラウザでは濃い地＋白文字（従来の見た目）に戻る */
+      .fband.oc { background: var(--band); background: color-mix(in srgb, var(--band) 30%, #fff); }
+      .fband.oc .fband-nm { color: color-mix(in srgb, var(--band) 52%, #000); }
+      @media (prefers-color-scheme: dark) {
+        .fband.oc { background: color-mix(in srgb, var(--band) 42%, #1a242a); }
+        .fband.oc .fband-nm { color: color-mix(in srgb, var(--band) 38%, #fff); }
+      }
       .fband-none { display: block; height: 1.05rem; line-height: 1.05rem; font-size: .68rem; color: var(--ink-soft); }
       /* 居宅会議の出席者とイベント：帯の下に積む。名前・イベント名は折り返さず1行で出す。
          スマホ幅390pxでは1マス約49px・中身約40pxしかないので、チップを左右の余白へ
@@ -348,7 +362,9 @@
       .fconf { display: block; margin: .2rem -.18rem 0; background: var(--accent-soft); border-radius: 5px; padding: .14rem .02rem; text-align: center; }
       .fconf-label { display: block; font-size: min(.54rem, 2.4vw); font-weight: 700; color: var(--accent); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em; }
       .fconf-name { display: block; font-size: min(.6rem, 2.6vw); font-weight: 800; color: var(--ink); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em; }
-      .fevent { display: block; margin: .18rem -.18rem 0; background: var(--warn-soft); color: var(--warn); border-radius: 5px; padding: .14rem .02rem; font-size: min(.54rem, 2.15vw); font-weight: 700; line-height: 1.3; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em; }
+      /* イベント（計画書締切・報告書締切など）は全員共通で大事なので、カレンダーの中で
+         一番目に入る強さにする：濃い地に白い太字。大きさ・余白は従来どおりで1行表示を維持 */
+      .fevent { display: block; margin: .18rem -.18rem 0; background: var(--event-bg); color: var(--event-ink); border-radius: 5px; padding: .14rem .02rem; font-size: min(.54rem, 2.15vw); font-weight: 800; line-height: 1.3; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em; }
       /* 入力モード切り替え（オンコール／居宅会議／イベント） */
       .seg.fix-mode { display: flex; margin-bottom: .6rem; }
       .seg.fix-mode button { flex: 1; font-size: .95rem; font-weight: 700; padding: .5rem .2rem; min-height: 2.75rem; }
@@ -1786,7 +1802,7 @@ function renderOncall() {
         const runEnd = !(nextA && nextA.staffId === a2.staffId);
         const color = fixColorOf(a2.staffId);
         if (runStart) bandStartCls = " band-start";
-        band = '<span class="fband' + (runStart ? " rs" : "") + (runEnd ? " re" : "") + '" style="background:' + color + ';">'
+        band = '<span class="fband oc' + (runStart ? " rs" : "") + (runEnd ? " re" : "") + '" style="--band:' + color + ';">'
           + (runStart ? '<span class="fband-nm">' + esc(staffName(a2.staffId)) + "</span>" : "")
           + "</span>";
       } else {
