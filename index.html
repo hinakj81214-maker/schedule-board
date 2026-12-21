@@ -339,12 +339,16 @@
       .fband.re { border-top-right-radius: 5px; border-bottom-right-radius: 5px; margin-right: .06rem; }
       .fband-nm { position: absolute; left: .18rem; top: 50%; transform: translateY(-50%); color: #fff; font-size: .62rem; font-weight: 800; white-space: nowrap; z-index: 3; line-height: 1; letter-spacing: 0; }
       .fband-none { display: block; height: 1.05rem; line-height: 1.05rem; font-size: .68rem; color: var(--ink-soft); }
-      /* 居宅会議の出席者とイベント：帯の下に積む。名前・イベント名は省略せず折り返して全部出す。
+      /* 居宅会議の出席者とイベント：帯の下に積む。名前・イベント名は折り返さず1行で出す。
+         スマホ幅390pxでは1マス約49px・中身約40pxしかないので、チップを左右の余白へ
+         .18remずつ食い込ませて幅を稼ぎ、文字は画面幅連動（vw）で詰める。
+         4文字の名前と「報告書締切」「計画書締切」（5文字）が1行に収まる大きさ。
+         それより長い自由入力だけ末尾を省略する。
          日付行・休日行の高さ固定には触らないので、土日でも帯の上端はそろったまま */
-      .fconf { display: block; margin-top: .2rem; background: var(--accent-soft); border-radius: 5px; padding: .14rem .08rem; text-align: center; }
-      .fconf-label { display: block; font-size: .54rem; font-weight: 700; color: var(--accent); line-height: 1.25; }
-      .fconf-name { display: block; font-size: .62rem; font-weight: 800; color: var(--ink); line-height: 1.3; overflow-wrap: anywhere; }
-      .fevent { display: block; margin-top: .18rem; background: var(--warn-soft); color: var(--warn); border-radius: 5px; padding: .14rem .08rem; font-size: .6rem; font-weight: 700; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+      .fconf { display: block; margin: .2rem -.18rem 0; background: var(--accent-soft); border-radius: 5px; padding: .14rem .02rem; text-align: center; }
+      .fconf-label { display: block; font-size: min(.54rem, 2.4vw); font-weight: 700; color: var(--accent); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em; }
+      .fconf-name { display: block; font-size: min(.6rem, 2.6vw); font-weight: 800; color: var(--ink); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em; }
+      .fevent { display: block; margin: .18rem -.18rem 0; background: var(--warn-soft); color: var(--warn); border-radius: 5px; padding: .14rem .02rem; font-size: min(.54rem, 2.15vw); font-weight: 700; line-height: 1.3; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em; }
       /* 入力モード切り替え（オンコール／居宅会議／イベント） */
       .seg.fix-mode { display: flex; margin-bottom: .6rem; }
       .seg.fix-mode button { flex: 1; font-size: .95rem; font-weight: 700; padding: .5rem .2rem; min-height: 2.75rem; }
