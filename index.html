@@ -525,6 +525,18 @@
       .train-part { min-height: 2.9rem; padding: .4rem .8rem; font-size: .95rem; }
       .train-part .prof { font-size: .7rem; opacity: .75; margin-left: .3rem; }
       .train-part.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      /* 年間チェック表の区分見出し：必須は目立たせ、推奨は控えめにする */
+      .train-group { margin-top: 1rem; }
+      .train-group + .train-group { margin-top: 1.3rem; }
+      .card h3.train-group-title {
+        display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
+        margin: 0; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: 8px;
+        background: var(--surface-2); font-size: .98rem;
+      }
+      .card h3.train-group-title.req { background: var(--accent-soft); border-color: var(--accent); }
+      .card h3.train-group-title.rec { color: var(--ink-soft); }
+      .train-group-title .note { font-weight: 400; }
+      .badge.muted { background: var(--surface-2); color: var(--ink-soft); border-color: var(--line); font-weight: 600; }
       .train-check-row { padding: .65rem 0; border-bottom: 1px solid var(--line); }
       .train-check-row:last-child { border-bottom: none; padding-bottom: 0; }
       .train-check-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
@@ -6808,7 +6820,7 @@ function downloadAttendanceCsv() {
 }
 
 /* ============================================================
-   研修記録（法定研修）
+   研修記録（必須3つ・推奨5つ）
    保存先は trainings コレクション。管理者だけが見て入力・編集・
    削除でき、スタッフにはタブ自体を出さず、購読もしない
    （Security Rulesでも同じ範囲）。
@@ -6818,11 +6830,14 @@ function downloadAttendanceCsv() {
    参加率の分母は全職員（育休中を除く。1日ボード・勤怠と同じ顔ぶれ）。
    年間チェック表の参加率は、その年に1回以上参加した人の割合。
    ============================================================ */
+/* req: true は必須（年1回以上）の3つ。その他を除く残り5つは推奨。
+   年間チェック表では必須→推奨の順に分けて表示する（登録フォームの
+   選択肢の並びと保存する themeKey は従来どおり変えない）。 */
 const TRAINING_THEMES = [
-  { k: "abuse", label: "虐待防止" },
+  { k: "abuse", label: "虐待防止", req: true },
   { k: "restraint", label: "身体拘束適正化" },
-  { k: "infection", label: "感染症対策" },
-  { k: "bcp", label: "BCP訓練" },
+  { k: "infection", label: "感染症対策", req: true },
+  { k: "bcp", label: "BCP訓練", req: true },
   { k: "harassment", label: "ハラスメント防止" },
   { k: "dementia", label: "認知症ケア" },
   { k: "safety", label: "医療安全" },
@@ -6894,7 +6909,7 @@ function renderTraining() {
     + '<button type="button" class="btn small" id="trCsv">研修記録CSV</button>'
     + (isManager() ? '<button type="button" class="btn primary small" id="trAdd">＋ 記録を追加</button>' : "")
     + "</div>"
-    + '<p class="note" style="margin-bottom:.8rem;">法定研修の実施記録です。資料はGoogle Driveなどに置いて、リンクを貼ってください（ファイル添付はありません）。参加率は全職員（育休中を除く）に対する割合です。</p>';
+    + '<p class="note" style="margin-bottom:.8rem;">研修の実施記録です。年間チェック表では必須（年1回以上）3つと推奨5つに分けて表示します。資料はGoogle Driveなどに置いて、リンクを貼ってください（ファイル添付はありません）。参加率は全職員（育休中を除く）に対する割合です。</p>';
   if (S.training.error) {
     html += '<div class="card"><div class="msg-error" style="margin-top:0;">' + esc(S.training.error) + "</div>"
       + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="trRetry">もう一度読み込む</button></div></div>';
@@ -6917,28 +6932,42 @@ function renderTraining() {
     + '<button type="button" class="btn small" id="trYearNext"' + (year >= thisYear ? " disabled" : "") + ">翌年 →</button>"
     + "</div>"
     + '<p class="note">参加率は、' + year + "年に1回以上参加した人の割合です（全職員" + roster.length + "人・育休中を除く）。「その他」の研修はこの表の対象外です。</p>";
-  TRAINING_THEMES.filter(th => th.k !== "other").forEach(th => {
-    const recs = S.training.list.filter(t => t.themeKey === th.k && String(t.date || "").slice(0, 4) === String(year));
-    const done = recs.length > 0;
-    const lastDate = done ? recs.map(t => t.date).sort().slice(-1)[0] : "";
-    const ids = {};
-    recs.forEach(t => trainingParticipantIds(t).forEach(id => { ids[id] = 1; }));
-    const attended = roster.filter(s => ids[s.id]);
-    const absent = roster.filter(s => !ids[s.id]);
-    const rate = roster.length ? Math.round(attended.length / roster.length * 100) : 0;
-    html += '<div class="train-check-row"><div class="train-check-head"><span class="ttl">' + esc(th.label) + "</span>"
-      + (done ? '<span class="badge ok">実施済</span>' : '<span class="badge ng">未実施</span>')
-      + '<span class="note">' + (done
-          ? recs.length + "回実施／最終実施日 " + fmtDateJPFull(lastDate) + "／参加率 " + attended.length + "/" + roster.length + "人（" + rate + "%）"
-          : year + "年はまだ実施していません")
-      + "</span></div>"
-      + '<div class="train-bar"><div class="train-bar-fill" style="width:' + rate + '%;"></div></div>'
-      + (done
-          ? (absent.length
-              ? '<p class="meta train-absent" style="margin-top:.35rem;">未受講：' + esc(absent.map(s => s.name).join("、")) + "</p>"
-              : '<p class="meta" style="margin-top:.35rem;">全員受講済みです。</p>')
-          : "")
-      + "</div>";
+  // 必須3つ（未実施は赤表示）と推奨5つ（未実施は控えめな灰色表示）に分ける
+  const trainGroups = [
+    { title: "必須（年1回以上）", note: "3項目", cls: "req", required: true,
+      themes: TRAINING_THEMES.filter(th => th.req) },
+    { title: "推奨", note: "5項目・年1回の研修義務ではありません", cls: "rec", required: false,
+      themes: TRAINING_THEMES.filter(th => !th.req && th.k !== "other") }
+  ];
+  trainGroups.forEach(group => {
+    html += '<div class="train-group"><h3 class="train-group-title ' + group.cls + '">'
+      + esc(group.title) + '<span class="note">' + esc(group.note) + "</span></h3>";
+    group.themes.forEach(th => {
+      const recs = S.training.list.filter(t => t.themeKey === th.k && String(t.date || "").slice(0, 4) === String(year));
+      const done = recs.length > 0;
+      const lastDate = done ? recs.map(t => t.date).sort().slice(-1)[0] : "";
+      const ids = {};
+      recs.forEach(t => trainingParticipantIds(t).forEach(id => { ids[id] = 1; }));
+      const attended = roster.filter(s => ids[s.id]);
+      const absent = roster.filter(s => !ids[s.id]);
+      const rate = roster.length ? Math.round(attended.length / roster.length * 100) : 0;
+      html += '<div class="train-check-row"><div class="train-check-head"><span class="ttl">' + esc(th.label) + "</span>"
+        + (done ? '<span class="badge ok">実施済</span>'
+                : group.required ? '<span class="badge ng">未実施</span>'
+                                 : '<span class="badge muted">未実施</span>')
+        + '<span class="note">' + (done
+            ? recs.length + "回実施／最終実施日 " + fmtDateJPFull(lastDate) + "／参加率 " + attended.length + "/" + roster.length + "人（" + rate + "%）"
+            : year + "年はまだ実施していません")
+        + "</span></div>"
+        + '<div class="train-bar"><div class="train-bar-fill" style="width:' + rate + '%;"></div></div>'
+        + (done
+            ? (absent.length
+                ? '<p class="meta' + (group.required ? " train-absent" : "") + '" style="margin-top:.35rem;">未受講：' + esc(absent.map(s => s.name).join("、")) + "</p>"
+                : '<p class="meta" style="margin-top:.35rem;">全員受講済みです。</p>')
+            : "")
+        + "</div>";
+    });
+    html += "</div>";
   });
   html += "</div>";
   // --- 記録一覧（新しい順） ---
