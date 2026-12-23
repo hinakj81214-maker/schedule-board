@@ -176,10 +176,22 @@
       pre.rules { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: .8rem; font-size: .72rem; line-height: 1.5; overflow-x: auto; max-height: 22rem; overflow-y: auto; white-space: pre; }
 
       /* ---------- app frame ---------- */
+      /* ヘッダー・通知バナー・タブはまとめて上部に固定する（バナーの有無で高さが変わっても重ならない） */
+      .app-top { position: sticky; top: 0; z-index: 40; }
       .app-head {
-        position: sticky; top: 0; z-index: 40; background: var(--surface); border-bottom: 1px solid var(--line);
+        background: var(--surface); border-bottom: 1px solid var(--line);
         padding: .55rem .9rem; display: flex; align-items: center; gap: .7rem; flex-wrap: wrap;
       }
+      /* 通知が未許可の人への常時バナー（業務画面はブロックしない） */
+      .notif-banner {
+        background: var(--warn-soft); color: var(--ink); border-bottom: 2px solid var(--warn);
+        padding: .6rem .9rem; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+        font-size: .9rem;
+      }
+      .notif-banner.denied { background: var(--danger-soft); border-bottom-color: var(--danger); }
+      .notif-banner .notif-banner-text { flex: 1 1 14rem; min-width: 0; }
+      .notif-banner .notif-banner-text b { display: block; }
+      .notif-banner .btn { flex: none; }
       .app-head .who { font-size: .85rem; color: var(--ink-soft); }
       .app-head .who b { color: var(--ink); }
       .role-chip { display: inline-block; font-size: .72rem; font-weight: 700; border-radius: 999px; padding: .08rem .55rem; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); vertical-align: .1em; }
@@ -187,7 +199,7 @@
       /* ナビゲーションは2段：上段に大きい括り（今日／利用者／労務／運営／設定）を等幅で並べ、
          下段に選んだ括りの中のタブを出す。下段は横スクロールではなく折り返す。 */
       .tabbar {
-        position: sticky; top: 3.4rem; z-index: 39; background: var(--surface); border-bottom: 1px solid var(--line);
+        background: var(--surface); border-bottom: 1px solid var(--line);
         display: flex; flex-direction: column; gap: .35rem; padding: .45rem .7rem .5rem; max-width: 100vw;
       }
       .tab-groups {
@@ -619,7 +631,7 @@
       .doc-check.on .box { background: var(--accent-ink); border-color: var(--accent-ink); color: var(--accent); }
       .doc-check:disabled { opacity: .55; cursor: default; }
       @media print {
-        .app-head, .tabbar, .no-print { display: none !important; }
+        .app-top, .app-head, .tabbar, .notif-banner, .no-print { display: none !important; }
         body { background: #fff; }
         main { max-width: none; padding: 0; }
         section.tab { display: none !important; }
@@ -664,7 +676,7 @@
             <li><b>役割を登録する</b>：Firestore Database →「データ」でコレクション <code>users</code> を作り、ドキュメントIDに手順2のユーザーの<b>UID</b>（Authenticationのユーザー一覧で確認）を入れる。フィールドは <code>role</code>（文字列：<code>manager</code>）、<code>staffId</code>（文字列：職員名簿のドキュメントID。最初は空欄でよい）、<code>displayName</code>（文字列：氏名）、<code>email</code>（文字列）、<code>active</code>（真偽値：true）。</li>
             <li>このページでログインし、「管理」タブの「仮運用データ」から仮運用データを作成する（職員を登録済みのときは「今週のダミー訪問を入れる」、名簿が空のときは「ダミーデータを入れる」）。</li>
           </ol>
-          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「担当表」「指示書期限」「物品・備品」「健康診断」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限はスタッフ閲覧のみ、管理者が登録・編集できます。担当表はスタッフ・管理者とも閲覧でき、名簿の登録・編集・削除は管理者のみ、計画書・報告書・情報提供書のチェックは担当本人と管理者が付け外しできます。指示書期限・研修記録・物品・備品（物品・バイク・タブレット。在庫の増減とチェック日の更新も含みます）・健康診断・紹介元は管理者だけが見て読み書きでき、スタッフにはタブ自体が表示されません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます。手当の手動修正額はスタッフも自分の分だけ閲覧でき、勤怠タブの自分の手当見込みに「修正済」として反映されます（修正額の書き込みは管理者のみです））。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。管理タブの「アカウント一覧」で退職したスタッフを無効化する機能も、最新のルール全文への貼り替えが必要です。貼り替えるまでは、無効化してもログイン画面で止まるだけで、データ自体の読み書きまでは止まりません。</p>
+          <p class="note" style="margin-bottom:.6rem;">「入院中」「勤怠」（打刻・申請・承認）「研修記録」「加算」「介護保険期限」「担当表」「指示書期限」「物品・備品」「健康診断」「紹介元」の各タブと、設定タブでのタブの並び替えを使うには、最新のルール全文への貼り替えが必要です。すでに設定済みの方も、下の全文をコピーして貼り直してください。貼り替えるまでは、これらのタブの保存・表示やタブ順の保存ができません（加算・介護保険期限はスタッフ閲覧のみ、管理者が登録・編集できます。担当表はスタッフ・管理者とも閲覧でき、名簿の登録・編集・削除は管理者のみ、計画書・報告書・情報提供書のチェックは担当本人と管理者が付け外しできます。指示書期限・研修記録・物品・備品（物品・バイク・タブレット。在庫の増減とチェック日の更新も含みます）・健康診断・紹介元は管理者だけが見て読み書きでき、スタッフにはタブ自体が表示されません。勤怠はスタッフは自分の打刻・申請だけ、管理者は全員分を読み書きできます。手当の手動修正額はスタッフも自分の分だけ閲覧でき、勤怠タブの自分の手当見込みに「修正済」として反映されます（修正額の書き込みは管理者のみです））。「状況共有」タブと居宅用アカウント（権限 <code>kyotaku</code>）は廃止しました。最新のルールに貼り替えると、既存の居宅用アカウントではボードを使えなくなります。管理タブの「アカウント一覧」で退職したスタッフを無効化する機能も、最新のルール全文への貼り替えが必要です。貼り替えるまでは、無効化してもログイン画面で止まるだけで、データ自体の読み書きまでは止まりません。設定タブの「通知をオンにする」で本人が通知の登録先（トークン）を自分のアカウントに保存するのにも、最新のルール全文への貼り替えが必要です。貼り替えるまでは通知の登録が保存できず、管理タブのアカウント一覧でも「通知オン」になりません。</p>
           <button type="button" class="btn small" id="copyRulesBtn">ルール全文をコピー</button>
           <pre class="rules" id="rulesText"></pre>
         </div>
@@ -685,13 +697,16 @@
 
     <!-- ================= アプリ本体 ================= -->
     <div id="appView" class="hidden">
-      <header class="app-head">
-        <span class="who"><b id="headName"></b> さん <span class="role-chip" id="headRole"></span></span>
-        <span class="spacer"></span>
-        <span class="who" id="headToday"></span>
-        <button type="button" class="btn small" data-signout>ログアウト</button>
-      </header>
-      <nav class="tabbar" id="tabbar"></nav>
+      <div class="app-top">
+        <header class="app-head">
+          <span class="who"><b id="headName"></b> さん <span class="role-chip" id="headRole"></span></span>
+          <span class="spacer"></span>
+          <span class="who" id="headToday"></span>
+          <button type="button" class="btn small" data-signout>ログアウト</button>
+        </header>
+        <div id="notifBanner" class="notif-banner hidden" role="status" aria-live="polite"></div>
+        <nav class="tabbar" id="tabbar"></nav>
+      </div>
       <main id="mainArea">
         <section class="tab" id="tab-board"></section>
         <section class="tab" id="tab-attendance"></section>
@@ -723,6 +738,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
     <script>
 "use strict";
 /* ============================================================
@@ -738,6 +754,20 @@ const firebaseConfig = {
   messagingSenderId: "763769642435",
   appId: "1:763769642435:web:e528500250a659c545f176"
 };
+
+/* ---------- 通知（Firebase Cloud Messaging）の受け皿 ----------
+   朝9時に出勤打刻・スケジュール確認済みがまだの人へ自動通知する
+   仕組みの、ボード側（受け取る側）の設定。
+   FCM_VAPID_KEY は、Firebaseコンソール → プロジェクトの設定 →
+   「Cloud Messaging」タブ → ウェブ構成「ウェブプッシュ証明書」で
+   鍵ペアを生成し、その公開鍵をここに貼ると有効になる。
+   空の間は「通知の準備中です」と表示し、許可だけ先に取れる。
+   あわせて、ボードを開いていないときにも通知を受け取るには、
+   このページと同じ場所に firebase-messaging-sw.js
+   （通知を受け取るための小さなファイル）を置く必要がある。
+   送信する側（朝9時の判定と送信）は別途用意する。 */
+const FCM_VAPID_KEY = "";
+const FCM_SW_PATH = "firebase-messaging-sw.js";
 
 const SECURITY_RULES = [
 "rules_version = '2';",
@@ -757,11 +787,13 @@ const SECURITY_RULES = [
 "    function assignmentData(assignmentId) { return get(/databases/$(database)/documents/patientAssignments/$(assignmentId)).data; }",
 "    function isAssignedTo(assignmentId) { return isInternal() && myData().staffId in assignmentData(assignmentId).staffIds; }",
 "    // users の読み書きは管理者のみ。ただしログイン時の役割・無効化の確認のため、自分のドキュメントだけは読み取り可",
-"    // 本人はタブの順番（tabOrder）だけを更新できる（有効なアカウントのみ）。役割・連携・有効／無効の変更は管理者のみ",
+"    // 本人はタブの順番（tabOrder）と、通知の登録先（fcmTokens：複数端末分の配列）と",
+"    // 通知の許可状態（notificationPermission）だけを更新できる（有効なアカウントのみ）。",
+"    // 役割・連携・有効／無効の変更は管理者のみ",
 "    match /users/{uid} {",
 "      allow read: if isSignedIn() && (myUid() == uid || isManager());",
 "      allow create, delete: if isManager();",
-"      allow update: if isManager() || (isInternal() && myUid() == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tabOrder']));",
+"      allow update: if isManager() || (isInternal() && myUid() == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tabOrder', 'fcmTokens', 'notificationPermission']));",
 "    }",
 "    match /staff/{staffId} { allow read: if isInternal(); allow write: if isManager(); }",
 "    match /visits/{visitId} {",
@@ -917,9 +949,9 @@ function fmtTimeJP(iso) {
 }
 function fmtMonthJP(m) { const p = m.split("-"); return p[0] + "年" + (+p[1]) + "月"; }
 function yen(n) { return Math.round(n).toLocaleString("ja-JP") + "円"; }
-function toast(text) {
+function toast(text, ms) {
   const t = $("#toast"); t.textContent = text; t.classList.remove("hidden");
-  clearTimeout(toast._timer); toast._timer = setTimeout(() => t.classList.add("hidden"), 3200);
+  clearTimeout(toast._timer); toast._timer = setTimeout(() => t.classList.add("hidden"), ms || 3200);
 }
 function errText(e) {
   if (!e) return "不明なエラー";
@@ -1142,6 +1174,9 @@ function initFirebase() {
 }
 function showLogin() {
   S.user = null; S.profile = null; clearUnsubs();
+  notifBusy = false; notifMsg = "";
+  const notifBannerEl = $("#notifBanner");
+  if (notifBannerEl) { notifBannerEl.classList.add("hidden"); notifBannerEl.innerHTML = ""; }
   S.hospital = []; S.hospitalError = ""; S.hospitalLoaded = false; S.hospitalUnsub = null;
   S.addons = { list: [], error: "", loaded: false };
   S.careCert = { list: [], error: "", loaded: false }; S.careCertUnsub = null;
@@ -1222,6 +1257,7 @@ function enterApp() {
   $("#headRole").textContent = roleLabel(S.profile.role);
   $("#headToday").textContent = fmtDateJP(todayStr());
   buildTabs();
+  initNotifications();
   // 職員名簿と祝日は常時購読
   sub(db.collection("staff").orderBy("sortOrder").onSnapshot(snap => {
     S.staff = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
@@ -5149,7 +5185,255 @@ function openReferralSourceDeleteConfirm(rec) {
 }
 
 /* ============================================================
-   設定（タブの順番）
+   通知（受け皿）
+   朝9時に出勤打刻・スケジュール確認済みがまだの人へ自動通知する
+   仕組みの、ボード側（受け取る側）。送信する側は別途用意する。
+   通知は全員必須のため、未許可の人には画面上部にバナーを常時出し、
+   設定タブの「通知」カードからもオンにできる。業務画面自体は
+   ブロックしない。許可が取れたら FCM トークンを自分の users
+   ドキュメントの fcmTokens 配列に追記する（複数端末対応）。
+   VAPID鍵（FCM_VAPID_KEY）が未設定の間は「通知の準備中です」と
+   表示し、許可だけ先に取れるようにする。
+   ============================================================ */
+let notifBusy = false;
+let notifMsg = "";
+let notifMsgKind = "info";
+let messagingInstance = null;
+let messagingListenerReady = false;
+function notifPermission() {
+  return ("Notification" in window) ? Notification.permission : "unsupported";
+}
+function isIOSDevice() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+function isStandaloneApp() {
+  return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+}
+function myFcmTokens() {
+  return (S.profile && Array.isArray(S.profile.fcmTokens)) ? S.profile.fcmTokens.filter(Boolean) : [];
+}
+function notifNeedsAction() {
+  if (!S.user || !S.profile) return false;
+  if (notifPermission() !== "granted") return true;
+  // 許可済みでも、送信の準備が終わった後に登録先がなければ登録を促す
+  if (FCM_VAPID_KEY && myFcmTokens().length === 0) return true;
+  return false;
+}
+function notifDeniedSteps() {
+  return isIOSDevice()
+    ? "iPhoneの「設定」アプリ →「通知」→「ピースフルボード」→「通知を許可」をオンにしてから、ボードを開き直してください。"
+    : "ブラウザのサイト設定（アドレスバー横のアイコン）で「通知」を「許可」に変えてから、ボードを開き直してください。";
+}
+function notifUnsupportedText() {
+  return isIOSDevice()
+    ? "iPhoneでは、Safariの共有ボタンから「ホーム画面に追加」して、そのアイコンから開くと通知が使えます（ブラウザのタブで開いている間は使えません）。"
+    : "このブラウザでは通知が使えません。通知に対応したブラウザか、ホーム画面に追加したボードから開いてください。";
+}
+function renderNotifBanner() {
+  const el = $("#notifBanner"); if (!el) return;
+  if (!notifNeedsAction()) { el.classList.add("hidden"); el.innerHTML = ""; return; }
+  const perm = notifPermission();
+  let title, body, btnLabel, btnId, denied = false;
+  if (perm === "denied") {
+    denied = true;
+    title = "通知が拒否されています（全員必須）";
+    body = notifDeniedSteps();
+    btnLabel = "設定タブを開く"; btnId = "notifBannerSettings";
+  } else if (perm === "unsupported") {
+    denied = true;
+    title = "この開き方では通知が使えません（全員必須）";
+    body = notifUnsupportedText();
+    btnLabel = "設定タブを開く"; btnId = "notifBannerSettings";
+  } else if (perm === "granted") {
+    title = "通知の登録があと一押しです（全員必須）";
+    body = "通知の許可は済んでいます。この端末を登録すると、朝9時のお知らせが届くようになります。";
+    btnLabel = notifBusy ? "処理中…" : "この端末を登録する"; btnId = "notifBannerEnable";
+  } else {
+    title = "通知をオンにしてください（全員必須）";
+    body = "朝9時に、出勤打刻とスケジュール確認済みがまだの人へお知らせするために使います。";
+    btnLabel = notifBusy ? "処理中…" : "通知をオンにする"; btnId = "notifBannerEnable";
+  }
+  el.className = "notif-banner" + (denied ? " denied" : "");
+  el.innerHTML = '<span class="notif-banner-text"><b>' + esc(title) + "</b>" + esc(body) + "</span>"
+    + '<button type="button" class="btn primary small" id="' + btnId + '"' + (notifBusy ? " disabled" : "") + ">" + esc(btnLabel) + "</button>";
+  const enableBtn = $("#notifBannerEnable");
+  if (enableBtn) enableBtn.onclick = enableNotifications;
+  const settingsBtn = $("#notifBannerSettings");
+  if (settingsBtn) settingsBtn.onclick = () => switchTab("settings");
+}
+function refreshNotifUi() {
+  renderNotifBanner();
+  if (S.tab === "settings") renderSettings();
+}
+/* 許可状態を自分の users ドキュメントに記録する（管理者が
+   アカウント一覧で誰が未オンか分かるように）。ルール未貼り替え時は
+   黙って失敗し、ボードの動作は止めない。 */
+async function saveNotificationPermission(perm) {
+  if (!S.user || !S.profile || perm === "unsupported") return true;
+  if (S.profile.notificationPermission === perm) return true;
+  try {
+    await db.collection("users").doc(S.user.uid).update({ notificationPermission: perm });
+    S.profile.notificationPermission = perm;
+    return true;
+  } catch (e) { return false; }
+}
+function initNotifications() {
+  renderNotifBanner();
+  saveNotificationPermission(notifPermission());
+  setupForegroundMessaging();
+}
+/* ボードを開いている間に通知が届いたら、画面内にトースト表示する */
+function setupForegroundMessaging() {
+  if (messagingListenerReady) return;
+  try {
+    if (typeof firebase === "undefined" || !firebase.messaging || !firebase.messaging.isSupported) return;
+    firebase.messaging.isSupported().then(ok => {
+      if (!ok || messagingListenerReady) return;
+      try {
+        messagingInstance = firebase.messaging();
+        messagingInstance.onMessage(payload => {
+          const n = (payload && payload.notification) || {};
+          const d = (payload && payload.data) || {};
+          const title = n.title || d.title || "ピースフルボード";
+          const body = n.body || d.body || "";
+          toast(body ? title + "：" + body : title, 8000);
+        });
+        messagingListenerReady = true;
+      } catch (e) { /* 対応していない端末では何もしない */ }
+    }).catch(() => {});
+  } catch (e) { /* 対応していない端末では何もしない */ }
+}
+async function fetchFcmToken() {
+  const friendly = text => { const e = new Error(text); e.friendly = text; return e; };
+  if (typeof firebase === "undefined" || !firebase.messaging) {
+    throw friendly("通知の読み込みに失敗しました。通信環境を確認して開き直してください。");
+  }
+  let supported = false;
+  try { supported = await firebase.messaging.isSupported(); } catch (e) { supported = false; }
+  if (!supported) throw friendly(notifUnsupportedText());
+  if (!messagingInstance) messagingInstance = firebase.messaging();
+  let registration = null;
+  if ("serviceWorker" in navigator) {
+    try { registration = await navigator.serviceWorker.getRegistration(); } catch (e) { registration = null; }
+    if (!registration) {
+      try { registration = await navigator.serviceWorker.register(FCM_SW_PATH); }
+      catch (e) {
+        throw friendly("通知を受け取るためのファイル（" + FCM_SW_PATH + "）がまだ置かれていないため、この端末を登録できませんでした。管理者に確認してください。");
+      }
+    }
+  }
+  const options = { vapidKey: FCM_VAPID_KEY };
+  if (registration) options.serviceWorkerRegistration = registration;
+  const token = await messagingInstance.getToken(options);
+  if (!token) throw friendly("通知の登録先を取得できませんでした。もう一度試してください。");
+  return token;
+}
+async function enableNotifications() {
+  if (notifBusy || !S.user || !S.profile) return;
+  const perm = notifPermission();
+  if (perm === "unsupported") {
+    notifMsgKind = "error"; notifMsg = notifUnsupportedText();
+    refreshNotifUi();
+    return;
+  }
+  notifBusy = true; notifMsg = "";
+  refreshNotifUi();
+  try {
+    let result = perm;
+    if (result !== "granted") result = await Notification.requestPermission();
+    const saved = await saveNotificationPermission(result);
+    if (result === "denied") {
+      notifMsgKind = "error";
+      notifMsg = "通知が拒否されました。" + notifDeniedSteps();
+      return;
+    }
+    if (result !== "granted") {
+      notifMsgKind = "error";
+      notifMsg = "通知の許可がまだ取れていません。もう一度「通知をオンにする」を押して「許可」を選んでください。";
+      return;
+    }
+    if (!FCM_VAPID_KEY) {
+      notifMsgKind = "info";
+      notifMsg = "通知の許可が取れました。通知の準備中です（送信の準備が終わるまでは、まだ通知は届きません）。"
+        + (saved ? "" : "ただし許可の記録を保存できませんでした。管理者に、最新ルール全文への貼り替えを確認してください。");
+      return;
+    }
+    const token = await fetchFcmToken();
+    await db.collection("users").doc(S.user.uid).update({
+      fcmTokens: firebase.firestore.FieldValue.arrayUnion(token),
+      notificationPermission: "granted"
+    });
+    if (myFcmTokens().indexOf(token) < 0) {
+      S.profile.fcmTokens = myFcmTokens().concat([token]);
+    }
+    S.profile.notificationPermission = "granted";
+    notifMsgKind = "info";
+    notifMsg = "この端末で通知がオンになりました。";
+    toast("この端末で通知がオンになりました");
+  } catch (e) {
+    notifMsgKind = "error";
+    notifMsg = (e && e.code === "permission-denied")
+      ? "通知の登録を保存できませんでした。管理者に、ログイン画面の「はじめての設定」にある最新ルール全文への貼り替えを確認してください。"
+      : ((e && e.friendly) || ("通知をオンにできませんでした：" + errText(e)));
+  } finally {
+    notifBusy = false;
+    refreshNotifUi();
+  }
+}
+function notifCardHtml() {
+  const perm = notifPermission();
+  const tokens = myFcmTokens();
+  let badge;
+  if (tokens.length > 0) badge = '<span class="badge ok">通知オン（' + tokens.length + "台登録済み）</span>";
+  else if (perm === "granted") badge = '<span class="badge wait">許可済み（登録待ち）</span>';
+  else if (perm === "denied") badge = '<span class="badge ng">拒否されています</span>';
+  else if (perm === "unsupported") badge = '<span class="badge muted">この端末では使えません</span>';
+  else badge = '<span class="badge wait">未許可</span>';
+  let html = '<div class="card"><h2>通知</h2>'
+    + '<p class="note" style="margin-bottom:.6rem;">朝9時に、出勤打刻とスケジュール確認済みがまだの人へお知らせするための通知です。全員必須です。スマホとタブレットなど複数端末で使う場合は、端末ごとにオンにしてください。</p>'
+    + '<p style="margin-bottom:.6rem;">この端末の状態：' + badge + "</p>";
+  if (!FCM_VAPID_KEY) {
+    html += '<div class="msg-info" style="margin-top:0;margin-bottom:.6rem;">通知の準備中です。'
+      + (perm === "granted"
+        ? "許可は取れています。送信の準備が終わるまでは、まだ通知は届きません。"
+        : "今のうちに「通知をオンにする」で許可だけ取っておいてください。送信の準備が終わったら届くようになります。")
+      + "</div>";
+  }
+  if (isIOSDevice() && !isStandaloneApp()) {
+    html += '<div class="msg-warn" style="margin-top:0;margin-bottom:.6rem;">' + esc(notifUnsupportedText()) + "</div>";
+  } else if (perm === "unsupported") {
+    html += '<div class="msg-warn" style="margin-top:0;margin-bottom:.6rem;">' + esc(notifUnsupportedText()) + "</div>";
+  }
+  if (perm === "denied") {
+    html += '<div class="msg-error" style="margin-top:0;margin-bottom:.6rem;">通知が拒否されています。' + esc(notifDeniedSteps()) + "</div>";
+  }
+  let btnLabel, btnDisabled = false;
+  if (notifBusy) { btnLabel = "処理中…"; btnDisabled = true; }
+  else if (perm === "unsupported" || perm === "denied") { btnLabel = "通知をオンにする"; btnDisabled = true; }
+  else if (perm === "granted" && !FCM_VAPID_KEY) { btnLabel = "許可済みです"; btnDisabled = true; }
+  else if (perm === "granted" && tokens.length === 0) btnLabel = "この端末を登録する";
+  else if (perm === "granted") btnLabel = "この端末も登録する";
+  else btnLabel = "通知をオンにする";
+  html += '<div class="row-btns"><button type="button" class="btn primary" id="notifEnableBtn"'
+    + (btnDisabled ? " disabled" : "") + ">" + esc(btnLabel) + "</button></div>";
+  if (notifMsg) {
+    html += '<div class="' + (notifMsgKind === "error" ? "msg-error" : "msg-info") + '" role="status" aria-live="polite">' + esc(notifMsg) + "</div>";
+  }
+  html += "</div>";
+  return html;
+}
+/* 管理タブのアカウント一覧で、誰が通知オン済みか分かる表示 */
+function userNotifBadgeHtml(u) {
+  const tokens = (u && Array.isArray(u.fcmTokens)) ? u.fcmTokens.filter(Boolean) : [];
+  if (tokens.length > 0) return ' <span class="badge ok">通知オン（' + tokens.length + "台）</span>";
+  if (u && u.notificationPermission === "granted") return ' <span class="badge wait">通知：許可済み・登録待ち</span>';
+  if (u && u.notificationPermission === "denied") return ' <span class="badge ng">通知：拒否</span>';
+  return ' <span class="badge muted">通知：未オン</span>';
+}
+
+/* ============================================================
+   設定（通知・タブの順番）
    各ユーザーが、大きい括りの中のタブの順番を上下ボタンで
    並び替えできる（括り自体の順番は変わらない）。
    順番は自分の users ドキュメントの tabOrder に保存され、
@@ -5162,7 +5446,8 @@ let tabOrderError = "";
 function initSettings() { renderSettings(); }
 function renderSettings() {
   const el = $("#tab-settings"); if (!el || S.tab !== "settings") return;
-  let html = '<div class="card"><h2>タブの順番</h2>'
+  let html = notifCardHtml()
+    + '<div class="card"><h2>タブの順番</h2>'
     + '<p class="note" style="margin-bottom:.6rem;">上下のボタンで、大きい括りの中のタブの順番を並び替えできます。括り自体の順番（今日→利用者→労務→運営→設定）は変わりません。順番はあなたのアカウントに保存され、次回ログインしたときもこの順番で表示されます。他の人の画面には影響しません。</p>';
   visibleGroups().forEach(g => {
     const tabs = orderedGroupTabs(g.id);
@@ -5182,6 +5467,8 @@ function renderSettings() {
     + (tabOrderError ? '<div class="msg-error">' + esc(tabOrderError) + "</div>" : "")
     + "</div>";
   el.innerHTML = html;
+  const notifBtn = $("#notifEnableBtn", el);
+  if (notifBtn) notifBtn.onclick = enableNotifications;
   $$("[data-tab-move]", el).forEach(b => b.addEventListener("click", () => {
     const parts = b.dataset.tabMove.split("|");
     moveTab(parts[0], +parts[1]);
@@ -7400,8 +7687,13 @@ function renderAdmin() {
   });
   html += '</table></div><button type="button" class="btn primary small" id="staffAdd" style="margin-top:.7rem;">＋ 職員を追加</button></div>';
 
+  const notifTargetUsers = S.users.filter(u => u.active !== false && (u.role === "manager" || u.role === "staff"));
+  const notifOnCount = notifTargetUsers.filter(u => Array.isArray(u.fcmTokens) && u.fcmTokens.filter(Boolean).length > 0).length;
   html += '<div class="card"><h2>アカウント一覧</h2>'
     + '<p class="note" style="margin-bottom:.6rem;">ボードにログインできるアカウントの一覧です（管理者だけが見えます）。アカウントは上の「アカウントを作る」で作成できます。役割（管理者／スタッフ）と職員名簿との連携の確認・変更もここでできます。</p>'
+    + '<p class="note" style="margin-bottom:.6rem;">通知の状態も表示します。「通知オン」は通知を受け取る端末が登録済みの人、「許可済み・登録待ち」は許可は取れたが登録がまだの人です。'
+    + (notifTargetUsers.length ? "現在、通知オンは " + notifOnCount + "／" + notifTargetUsers.length + " 人です（有効なアカウント）。" : "")
+    + "</p>"
     + '<p class="note" style="margin-bottom:.6rem;">無効化するとその人はボードを見れなくなります。退職日にはFirebase管理画面でログインアカウント自体の削除もしてください。</p>';
   if (S.users.length === 0) html += '<p class="note">アカウントはまだありません。</p>';
   S.users.slice().sort((a, b) => {
@@ -7414,6 +7706,7 @@ function renderAdmin() {
     const busy = userActiveBusyUid === u.uid;
     html += '<div class="item"><span class="ttl">' + esc(u.displayName || u.email || u.uid) + '</span> <span class="badge">' + roleLabel(u.role) + "</span>"
       + (disabled ? ' <span class="badge hol">無効化済み</span>' : ' <span class="badge ok">有効</span>')
+      + userNotifBadgeHtml(u)
       + (isSelf ? ' <span class="badge">自分</span>' : "")
       + '<p class="meta">ID：' + esc(u.email || "（未登録）") + (u.role !== "manager" && u.role !== "staff" ? "／旧・居宅アカウント（現在はログインしても使えません。役割を変更するか無効化してください）" : "／連携：" + (u.staffId ? esc(staffName(u.staffId)) : "未連携")) + '</p>'
       + '<div class="row-btns" style="margin-top:.4rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;">'
