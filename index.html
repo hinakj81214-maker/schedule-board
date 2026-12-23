@@ -910,6 +910,11 @@ function daysInMonth(m) { return parseYmd(monthEnd(m)).getDate(); }
 function fmtMin(min) { return Math.floor(min / 60) + ":" + pad2(min % 60); }
 function minOf(t) { const p = String(t || "9:00").split(":"); return (+p[0]) * 60 + (+p[1] || 0); }
 function fmtDateJP(s) { const d = parseYmd(s); return (d.getMonth() + 1) + "月" + d.getDate() + "日（" + WEEKDAYS[d.getDay()] + "）"; }
+function fmtTimeJP(iso) {
+  const d = new Date(iso || "");
+  if (isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+}
 function fmtMonthJP(m) { const p = m.split("-"); return p[0] + "年" + (+p[1]) + "月"; }
 function yen(n) { return Math.round(n).toLocaleString("ja-JP") + "円"; }
 function toast(text) {
@@ -1462,7 +1467,7 @@ function renderBoard() {
   html += '<div class="card"><h2>朝のスケジュール確認</h2>';
   if (myId) {
     html += myConfirm
-      ? '<p class="note" style="margin-bottom:.5rem;">確認済み（' + esc((myConfirm.confirmedAt || "").slice(11, 16)) + '）　<button type="button" class="btn small" id="bUnconfirm">取り消す</button></p>'
+      ? '<p class="note" style="margin-bottom:.5rem;">確認済み（' + esc(fmtTimeJP(myConfirm.confirmedAt)) + '）　<button type="button" class="btn small" id="bUnconfirm">取り消す</button></p>'
       : '<p class="note" style="margin-bottom:.5rem;">自分の訪問 ' + myVisits.length + ' 件を確認したら押してください。</p><button type="button" class="btn primary small" id="bConfirm">確認済みにする</button>';
   } else {
     html += '<p class="note">あなたの職員IDが未連携のため、確認ボタンは使えません。管理者に連携を依頼してください。</p>';
@@ -1473,7 +1478,7 @@ function renderBoard() {
     html += '<p class="note" style="margin:.6rem 0 .4rem;">確認済み ' + doneN + "／" + targets.length + "人</p><div class=\"confirm-chips\">"
       + targets.map(s => {
           const c = S.board.confirms[s.id];
-          return '<span class="chip' + (c ? " done" : "") + '">' + esc(s.name) + (c ? ' ✓ <span class="tm">' + esc((c.confirmedAt || "").slice(11, 16)) + "</span>" : " 未確認") + "</span>";
+          return '<span class="chip' + (c ? " done" : "") + '">' + esc(s.name) + (c ? ' ✓ <span class="tm">' + esc(fmtTimeJP(c.confirmedAt)) + "</span>" : " 未確認") + "</span>";
         }).join("") + "</div>";
   }
   html += "</div>";
