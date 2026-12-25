@@ -235,40 +235,74 @@
       .stat b { font-size: 1.05rem; }
 
       /* ---------- timetable ---------- */
-      .tt-scroll { overflow-x: auto; overflow-y: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); max-width: 100%; overscroll-behavior: contain; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
+      /* 全体表示／通常表示の切り替え行（タイムテーブルの直上） */
+      .tt-toolbar { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+      .tt-toolbar .tt-hint { flex: 1; min-width: 0; }
+      .tt-toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+      /* 幅・文字サイズは CSS 変数で持ち、ピンチ／ボタンで JS が書き換える。
+         変数の初期値は通常表示（名前列7.6rem ＋ 1時間10rem×10時間＝8:00〜18:00）そのもの。
+         touch-action は pan-x pan-y のみ＝2本指ピンチはブラウザのページ拡大に渡さず、
+         ボード側で受け取ってタイムテーブルだけを縮小・拡大する。横スクロールは .tt-scroll の中だけ。 */
+      .tt-scroll {
+        --tt-name-w: 7.6rem; --tt-lane-w: 100rem;
+        --tt-nfs: .86rem; --tt-pfs: .7rem; --tt-vfs: .76rem; --tt-hfs: .72rem; --tt-row-h: 2.6rem;
+        overflow-x: auto; overflow-y: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); max-width: 100%; overscroll-behavior: contain; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;
+      }
       .tt-offhours { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(110,125,135,.16) 0 6px, rgba(110,125,135,.26) 6px 12px); z-index: 0; pointer-events: none; }
       .tt-offday { position: absolute; inset: 0; background: repeating-linear-gradient(45deg, rgba(110,125,135,.16) 0 6px, rgba(110,125,135,.26) 6px 12px); display: flex; align-items: center; justify-content: center; z-index: 1; pointer-events: none; }
       .tt-offday span { font-weight: 800; font-size: .85rem; color: var(--ink-soft); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .1rem .8rem; }
-      /* 横軸：名前列7.6rem ＋ 1時間10rem×10時間（8:00〜18:00）。
-         40分ブロックでも利用者名が途切れない幅にする。横スクロールは .tt-scroll の中だけ。 */
-      .tt { position: relative; min-width: calc(7.6rem + 100rem); }
+      /* 横軸：名前列 ＋ 8:00〜18:00 のレーン。通常表示では40分ブロックでも利用者名が途切れない幅にする。
+         全体表示では名前列＋レーンが画面幅ちょうどに収まる幅まで JS が縮める。 */
+      .tt { position: relative; width: calc(var(--tt-name-w) + var(--tt-lane-w)); min-width: calc(var(--tt-name-w) + var(--tt-lane-w)); }
       .tt-head, .tt-row { display: flex; border-bottom: 1px solid var(--line); }
       .tt-row:last-child { border-bottom: none; }
       .tt-name {
-        flex: 0 0 7.6rem; width: 7.6rem; padding: .16rem .45rem; border-right: 1px solid var(--line);
-        position: sticky; left: 0; background: var(--surface); z-index: 3; font-size: .86rem; line-height: 1.28;
+        flex: 0 0 var(--tt-name-w); width: var(--tt-name-w); padding: .16rem .45rem; border-right: 1px solid var(--line);
+        position: sticky; left: 0; background: var(--surface); z-index: 3; font-size: var(--tt-nfs); line-height: 1.28;
       }
       .tt-name .nm { font-weight: 700; white-space: nowrap; }
-      .tt-name .prof { font-size: .7rem; color: var(--ink-soft); white-space: nowrap; }
-      .tt-name .leave { display: inline-block; font-size: .7rem; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 5px; padding: 0 .35rem; margin-left: .3rem; white-space: nowrap; }
-      .tt-name .oc-chip { display: inline-block; font-size: .66rem; font-weight: 800; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: .02rem .35rem; margin-left: .3rem; vertical-align: .12em; white-space: nowrap; }
-      .tt-lane { position: relative; flex: 1; min-height: 2.6rem; }
+      .tt-name .prof { font-size: var(--tt-pfs); color: var(--ink-soft); white-space: nowrap; }
+      .tt-name .leave { display: inline-block; font-size: var(--tt-pfs); font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 5px; padding: 0 .35rem; margin-left: .3rem; white-space: nowrap; }
+      .tt-name .oc-chip { display: inline-block; font-size: calc(var(--tt-pfs) * .94); font-weight: 800; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: .02rem .35rem; margin-left: .3rem; vertical-align: .12em; white-space: nowrap; }
+      .tt-lane { position: relative; flex: 1; min-height: var(--tt-row-h); }
       .tt-head .tt-lane { min-height: 1.35rem; }
-      .tt-hour { position: absolute; top: .18rem; font-size: .72rem; color: var(--ink-soft); transform: translateX(-.2rem); }
+      .tt-hour { position: absolute; top: .18rem; font-size: var(--tt-hfs); color: var(--ink-soft); transform: translateX(-.2rem); white-space: nowrap; }
       .tt-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); opacity: .55; }
       .tt-now { position: absolute; top: 0; bottom: 0; width: 2px; background: #e23b2e; z-index: 4; }
       .tt-now::before { content: ""; position: absolute; top: -1px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: #e23b2e; }
       .visit {
         position: absolute; top: .16rem; bottom: .16rem; border-radius: 7px; border: 1.5px solid;
-        padding: .1rem .35rem; font-size: .76rem; line-height: 1.25; overflow: hidden; cursor: pointer; z-index: 2;
+        padding: .1rem .35rem; font-size: var(--tt-vfs); line-height: 1.25; overflow: hidden; cursor: pointer; z-index: 2;
         text-align: left; color: var(--ink);
       }
       .visit .vp { font-weight: 700; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .visit .vt { font-size: .7rem; color: var(--ink-soft); display: block; white-space: nowrap; }
+      .visit .vt { font-size: calc(var(--tt-vfs) * .92); color: var(--ink-soft); display: block; white-space: nowrap; }
       .visit.cancelled { opacity: .62; background: var(--surface-2) !important; border-color: var(--ink-soft) !important; }
       .visit.cancelled .vp { text-decoration: line-through; }
-      .visit .vkind { font-size: .66rem; font-weight: 700; border-radius: 4px; padding: 0 .3rem; background: var(--surface); border: 1px solid var(--line); }
+      .visit .vkind { font-size: calc(var(--tt-vfs) * .87); font-weight: 700; border-radius: 4px; padding: 0 .3rem; background: var(--surface); border: 1px solid var(--line); }
       .visit .vkind.emg { color: var(--danger); border-color: var(--danger); }
+      .tt-hour .tt-hour-short { display: none; }
+      /* 縮小途中（1時間が約88px未満）：時刻・種別の2行目は入らないので隠し、利用者名だけを中央に出す。
+         オンコール表示がある行は職種を隠してチップを1行に収める */
+      .tt-scroll.tt-compact .visit { display: flex; align-items: center; min-height: 0; }
+      .tt-scroll.tt-compact .visit .vp { flex: 1; min-width: 0; }
+      .tt-scroll.tt-compact .visit .vt { display: none; }
+      .tt-scroll.tt-compact .tt-offday span { font-size: .72rem; padding: .05rem .5rem; }
+      .tt-scroll.tt-compact .tt-name:has(.oc-chip) .prof { display: none; }
+      /* 全体表示に近い縮小（1時間が約45px未満）：名前列の色ドットを消して名前の幅を確保し、
+         時刻ラベルは「10:00」→「10」と短くする。訪問ブロックは細い枠・小さい余白にして、
+         利用者名は2行まで折り返して読めるようにする */
+      .tt-scroll.tt-tiny .tt-name { padding: .16rem .3rem; }
+      .tt-scroll.tt-tiny .tt-dot { display: none !important; }
+      .tt-scroll.tt-tiny .tt-name .oc-chip, .tt-scroll.tt-tiny .tt-name .leave { margin-left: 0; padding: .02rem .3rem; }
+      .tt-scroll.tt-tiny .tt-head .tt-lane { min-height: 1.15rem; }
+      .tt-scroll.tt-tiny .tt-hour .tt-hour-full { display: none; }
+      .tt-scroll.tt-tiny .tt-hour .tt-hour-short { display: inline; }
+      .tt-scroll.tt-tiny .visit { top: 2px; bottom: 2px; border-width: 1px; border-radius: 4px; padding: 0 .12rem; }
+      .tt-scroll.tt-tiny .visit .vp {
+        white-space: normal; word-break: break-all; text-align: center; line-height: 1.15;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      }
       .confirm-chips { display: flex; gap: .4rem; flex-wrap: wrap; }
       .chip { font-size: .8rem; border: 1px solid var(--line); border-radius: 999px; padding: .2rem .6rem; background: var(--surface-2); }
       .chip.done { background: var(--accent-soft); border-color: var(--accent); }
@@ -760,14 +794,17 @@ const firebaseConfig = {
    仕組みの、ボード側（受け取る側）の設定。
    FCM_VAPID_KEY は、Firebaseコンソール → プロジェクトの設定 →
    「Cloud Messaging」タブ → ウェブ構成「ウェブプッシュ証明書」で
-   鍵ペアを生成し、その公開鍵をここに貼ると有効になる。
-   空の間は「通知の準備中です」と表示し、許可だけ先に取れる。
-   あわせて、ボードを開いていないときにも通知を受け取るには、
-   このページと同じ場所に firebase-messaging-sw.js
-   （通知を受け取るための小さなファイル）を置く必要がある。
-   送信する側（朝9時の判定と送信）は別途用意する。 */
-const FCM_VAPID_KEY = "";
-const FCM_SW_PATH = "firebase-messaging-sw.js";
+   2026-12-25に生成した鍵ペアの公開鍵（公開鍵なのでここに置いてよい）。
+   設定タブの「通知をオンにする」で、この鍵を使ってこの端末の
+   FCMトークンを取得し、自分の users ドキュメントの fcmTokens に保存する。
+   ボードを開いていないときにも通知を受け取るためのサービスワーカーは
+   firebase-messaging-sw.js（assets/ に同梱したものと同一内容）。
+   登録時はまずこのページと同じ場所の firebase-messaging-sw.js を、
+   なければ data:application/javascript;base64,LyogPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09CiAgIOODlOODvOOCueODleODq+ODnOODvOODiSDpgJrnn6Xlj5fjgZHlj5bjgornlKjjgrXjg7zjg5Pjgrnjg6/jg7zjgqvjg7wKICAg77yIZmlyZWJhc2UtbWVzc2FnaW5nLXN3Lmpz77yJCgogICDjg5zjg7zjg4njgpLplovjgYTjgabjgYTjgarjgYTjgajjgY3jgasgRmlyZWJhc2UgQ2xvdWQgTWVzc2FnaW5nIOOBrumAmuefpeOCkgogICDlj5fjgZHlj5bjgorjgIHnq6/mnKvjgavooajnpLrjgZnjgovjgZ/jgoHjga7lsI/jgZXjgarjg5XjgqHjgqTjg6vjgIIKICAg44Oc44O844OJ5pys5L2T77yIaW5kZXguaHRtbO+8ieWBtOOBp+eZu+mMsuOBleOCjOOCi+OAggoKICAg572u44GN5aC05omA44Gv44Oc44O844OJ44Go5ZCM6ZqO5bGk77yIZmlyZWJhc2UtbWVzc2FnaW5nLXN3Lmpz77yJ44GM5pys5ZG944Gn44CBCiAgIOOBk+OBriBhc3NldHMvIOmFjeS4i+OBruOCguOBruOBr+WQjOaiseeUqOOBruWQjOS4gOWGheWuueOAguOBqeOBoeOCieOBq+e9ruOBhOOBpuOCggogICDpgJrnn6Xjgr/jg4Pjg5fjgafjg5zjg7zjg4njgpLplovjgZHjgovjgojjgYbjgIHoh6rliIbjga7nva7jgY3loLTmiYDjgYvjgokKICAg44Oc44O844OJ44Gu5aC05omA44KS5Ymy44KK5Ye644GX44Gm44GE44KL44CCCiAgID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PSAqLwppbXBvcnRTY3JpcHRzKCJodHRwczovL3d3dy5nc3RhdGljLmNvbS9maXJlYmFzZWpzLzEwLjEyLjIvZmlyZWJhc2UtYXBwLWNvbXBhdC5qcyIpOwppbXBvcnRTY3JpcHRzKCJodHRwczovL3d3dy5nc3RhdGljLmNvbS9maXJlYmFzZWpzLzEwLjEyLjIvZmlyZWJhc2UtbWVzc2FnaW5nLWNvbXBhdC5qcyIpOwoKZmlyZWJhc2UuaW5pdGlhbGl6ZUFwcCh7CiAgYXBpS2V5OiAiQUl6YVN5Q1h1cVFWbktZVUZHOHdyNXA1QjVHcTdvYk85Q194aEhjIiwKICBhdXRoRG9tYWluOiAic2NoZWR1bGUtMTUyYTAuZmlyZWJhc2VhcHAuY29tIiwKICBwcm9qZWN0SWQ6ICJzY2hlZHVsZS0xNTJhMCIsCiAgc3RvcmFnZUJ1Y2tldDogInNjaGVkdWxlLTE1MmEwLmZpcmViYXNlc3RvcmFnZS5hcHAiLAogIG1lc3NhZ2luZ1NlbmRlcklkOiAiNzYzNzY5NjQyNDM1IiwKICBhcHBJZDogIjE6NzYzNzY5NjQyNDM1OndlYjplNTI4NTAwMjUwYTY1OWM1NDVmMTc2Igp9KTsKCmNvbnN0IG1lc3NhZ2luZyA9IGZpcmViYXNlLm1lc3NhZ2luZygpOwoKZnVuY3Rpb24gYm9hcmRVcmwoKSB7CiAgLy8gYXNzZXRzLyDphY3kuIvjgavnva7jgYvjgozjgabjgYTjgovloLTlkIjjga8x44Gk5LiK44GM44Oc44O844OJ44Gu5aC05omA44CBCiAgLy8g44Oc44O844OJ44Go5ZCM6ZqO5bGk44Gr572u44GL44KM44Gm44GE44KL5aC05ZCI44Gv44Gd44Gu5aC05omA44GM44Oc44O844OJ44Gu5aC05omACiAgY29uc3QgaW5Bc3NldHMgPSAvXC9hc3NldHNcL2ZpcmViYXNlLW1lc3NhZ2luZy1zd1wuanMkLy50ZXN0KHNlbGYubG9jYXRpb24ucGF0aG5hbWUpOwogIHJldHVybiBuZXcgVVJMKGluQXNzZXRzID8gIi4uLyIgOiAiLi8iLCBzZWxmLmxvY2F0aW9uLmhyZWYpLmhyZWY7Cn0KCm1lc3NhZ2luZy5vbkJhY2tncm91bmRNZXNzYWdlKGZ1bmN0aW9uIChwYXlsb2FkKSB7CiAgY29uc3Qgbm90aWZpY2F0aW9uID0gKHBheWxvYWQgJiYgcGF5bG9hZC5ub3RpZmljYXRpb24pIHx8IHt9OwogIGNvbnN0IGRhdGEgPSAocGF5bG9hZCAmJiBwYXlsb2FkLmRhdGEpIHx8IHt9OwogIGNvbnN0IHRpdGxlID0gbm90aWZpY2F0aW9uLnRpdGxlIHx8IGRhdGEudGl0bGUgfHwgIuODlOODvOOCueODleODq+ODnOODvOODiSI7CiAgY29uc3QgYm9keSA9IG5vdGlmaWNhdGlvbi5ib2R5IHx8IGRhdGEuYm9keSB8fCAiIjsKICBjb25zdCB1cmwgPSBkYXRhLnVybCB8fCAocGF5bG9hZCAmJiBwYXlsb2FkLmZjbU9wdGlvbnMgJiYgcGF5bG9hZC5mY21PcHRpb25zLmxpbmspIHx8IGJvYXJkVXJsKCk7CiAgc2VsZi5yZWdpc3RyYXRpb24uc2hvd05vdGlmaWNhdGlvbih0aXRsZSwgewogICAgYm9keTogYm9keSwKICAgIHRhZzogZGF0YS50YWcgfHwgInBlYWNlZnVsLWJvYXJkIiwKICAgIGRhdGE6IHsgdXJsOiB1cmwgfQogIH0pOwp9KTsKCnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigibm90aWZpY2F0aW9uY2xpY2siLCBmdW5jdGlvbiAoZXZlbnQpIHsKICBldmVudC5ub3RpZmljYXRpb24uY2xvc2UoKTsKICBjb25zdCB0YXJnZXQgPSAoZXZlbnQubm90aWZpY2F0aW9uLmRhdGEgJiYgZXZlbnQubm90aWZpY2F0aW9uLmRhdGEudXJsKSB8fCBib2FyZFVybCgpOwogIGV2ZW50LndhaXRVbnRpbCgKICAgIGNsaWVudHMubWF0Y2hBbGwoeyB0eXBlOiAid2luZG93IiwgaW5jbHVkZVVuY29udHJvbGxlZDogdHJ1ZSB9KS50aGVuKGZ1bmN0aW9uICh3aW5kb3dDbGllbnRzKSB7CiAgICAgIGZvciAobGV0IGkgPSAwOyBpIDwgd2luZG93Q2xpZW50cy5sZW5ndGg7IGkrKykgewogICAgICAgIGNvbnN0IGNsaWVudCA9IHdpbmRvd0NsaWVudHNbaV07CiAgICAgICAgaWYgKGNsaWVudC51cmwuaW5kZXhPZihib2FyZFVybCgpKSA9PT0gMCAmJiAiZm9jdXMiIGluIGNsaWVudCkgewogICAgICAgICAgcmV0dXJuIGNsaWVudC5mb2N1cygpOwogICAgICAgIH0KICAgICAgfQogICAgICBpZiAoY2xpZW50cy5vcGVuV2luZG93KSByZXR1cm4gY2xpZW50cy5vcGVuV2luZG93KHRhcmdldCk7CiAgICAgIHJldHVybiBudWxsOwogICAgfSkKICApOwp9KTsKCnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigiaW5zdGFsbCIsIGZ1bmN0aW9uICgpIHsKICBzZWxmLnNraXBXYWl0aW5nKCk7Cn0pOwoKc2VsZi5hZGRFdmVudExpc3RlbmVyKCJhY3RpdmF0ZSIsIGZ1bmN0aW9uIChldmVudCkgewogIGV2ZW50LndhaXRVbnRpbChjbGllbnRzLmNsYWltKCkpOwp9KTsK を登録する。
+   本番の置き場所へ移すときは、このファイルもボードと同階層に置くのが確実。
+   送信する側（朝9時の判定と送信）は別途用意する（まだ送信は始まらない）。 */
+const FCM_VAPID_KEY = "BCje7mxo--oxZEaQ6-W_Lin3pzjLYNLFLHKMJAzCk8hkBJ_9FVOeTd-6cV4ofjN8YA9UJhT1HdDrJ2WiaOn0vR4";
+const FCM_SW_PATHS = ["firebase-messaging-sw.js", "data:application/javascript;base64,LyogPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09CiAgIOODlOODvOOCueODleODq+ODnOODvOODiSDpgJrnn6Xlj5fjgZHlj5bjgornlKjjgrXjg7zjg5Pjgrnjg6/jg7zjgqvjg7wKICAg77yIZmlyZWJhc2UtbWVzc2FnaW5nLXN3Lmpz77yJCgogICDjg5zjg7zjg4njgpLplovjgYTjgabjgYTjgarjgYTjgajjgY3jgasgRmlyZWJhc2UgQ2xvdWQgTWVzc2FnaW5nIOOBrumAmuefpeOCkgogICDlj5fjgZHlj5bjgorjgIHnq6/mnKvjgavooajnpLrjgZnjgovjgZ/jgoHjga7lsI/jgZXjgarjg5XjgqHjgqTjg6vjgIIKICAg44Oc44O844OJ5pys5L2T77yIaW5kZXguaHRtbO+8ieWBtOOBp+eZu+mMsuOBleOCjOOCi+OAggoKICAg572u44GN5aC05omA44Gv44Oc44O844OJ44Go5ZCM6ZqO5bGk77yIZmlyZWJhc2UtbWVzc2FnaW5nLXN3Lmpz77yJ44GM5pys5ZG944Gn44CBCiAgIOOBk+OBriBhc3NldHMvIOmFjeS4i+OBruOCguOBruOBr+WQjOaiseeUqOOBruWQjOS4gOWGheWuueOAguOBqeOBoeOCieOBq+e9ruOBhOOBpuOCggogICDpgJrnn6Xjgr/jg4Pjg5fjgafjg5zjg7zjg4njgpLplovjgZHjgovjgojjgYbjgIHoh6rliIbjga7nva7jgY3loLTmiYDjgYvjgokKICAg44Oc44O844OJ44Gu5aC05omA44KS5Ymy44KK5Ye644GX44Gm44GE44KL44CCCiAgID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PSAqLwppbXBvcnRTY3JpcHRzKCJodHRwczovL3d3dy5nc3RhdGljLmNvbS9maXJlYmFzZWpzLzEwLjEyLjIvZmlyZWJhc2UtYXBwLWNvbXBhdC5qcyIpOwppbXBvcnRTY3JpcHRzKCJodHRwczovL3d3dy5nc3RhdGljLmNvbS9maXJlYmFzZWpzLzEwLjEyLjIvZmlyZWJhc2UtbWVzc2FnaW5nLWNvbXBhdC5qcyIpOwoKZmlyZWJhc2UuaW5pdGlhbGl6ZUFwcCh7CiAgYXBpS2V5OiAiQUl6YVN5Q1h1cVFWbktZVUZHOHdyNXA1QjVHcTdvYk85Q194aEhjIiwKICBhdXRoRG9tYWluOiAic2NoZWR1bGUtMTUyYTAuZmlyZWJhc2VhcHAuY29tIiwKICBwcm9qZWN0SWQ6ICJzY2hlZHVsZS0xNTJhMCIsCiAgc3RvcmFnZUJ1Y2tldDogInNjaGVkdWxlLTE1MmEwLmZpcmViYXNlc3RvcmFnZS5hcHAiLAogIG1lc3NhZ2luZ1NlbmRlcklkOiAiNzYzNzY5NjQyNDM1IiwKICBhcHBJZDogIjE6NzYzNzY5NjQyNDM1OndlYjplNTI4NTAwMjUwYTY1OWM1NDVmMTc2Igp9KTsKCmNvbnN0IG1lc3NhZ2luZyA9IGZpcmViYXNlLm1lc3NhZ2luZygpOwoKZnVuY3Rpb24gYm9hcmRVcmwoKSB7CiAgLy8gYXNzZXRzLyDphY3kuIvjgavnva7jgYvjgozjgabjgYTjgovloLTlkIjjga8x44Gk5LiK44GM44Oc44O844OJ44Gu5aC05omA44CBCiAgLy8g44Oc44O844OJ44Go5ZCM6ZqO5bGk44Gr572u44GL44KM44Gm44GE44KL5aC05ZCI44Gv44Gd44Gu5aC05omA44GM44Oc44O844OJ44Gu5aC05omACiAgY29uc3QgaW5Bc3NldHMgPSAvXC9hc3NldHNcL2ZpcmViYXNlLW1lc3NhZ2luZy1zd1wuanMkLy50ZXN0KHNlbGYubG9jYXRpb24ucGF0aG5hbWUpOwogIHJldHVybiBuZXcgVVJMKGluQXNzZXRzID8gIi4uLyIgOiAiLi8iLCBzZWxmLmxvY2F0aW9uLmhyZWYpLmhyZWY7Cn0KCm1lc3NhZ2luZy5vbkJhY2tncm91bmRNZXNzYWdlKGZ1bmN0aW9uIChwYXlsb2FkKSB7CiAgY29uc3Qgbm90aWZpY2F0aW9uID0gKHBheWxvYWQgJiYgcGF5bG9hZC5ub3RpZmljYXRpb24pIHx8IHt9OwogIGNvbnN0IGRhdGEgPSAocGF5bG9hZCAmJiBwYXlsb2FkLmRhdGEpIHx8IHt9OwogIGNvbnN0IHRpdGxlID0gbm90aWZpY2F0aW9uLnRpdGxlIHx8IGRhdGEudGl0bGUgfHwgIuODlOODvOOCueODleODq+ODnOODvOODiSI7CiAgY29uc3QgYm9keSA9IG5vdGlmaWNhdGlvbi5ib2R5IHx8IGRhdGEuYm9keSB8fCAiIjsKICBjb25zdCB1cmwgPSBkYXRhLnVybCB8fCAocGF5bG9hZCAmJiBwYXlsb2FkLmZjbU9wdGlvbnMgJiYgcGF5bG9hZC5mY21PcHRpb25zLmxpbmspIHx8IGJvYXJkVXJsKCk7CiAgc2VsZi5yZWdpc3RyYXRpb24uc2hvd05vdGlmaWNhdGlvbih0aXRsZSwgewogICAgYm9keTogYm9keSwKICAgIHRhZzogZGF0YS50YWcgfHwgInBlYWNlZnVsLWJvYXJkIiwKICAgIGRhdGE6IHsgdXJsOiB1cmwgfQogIH0pOwp9KTsKCnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigibm90aWZpY2F0aW9uY2xpY2siLCBmdW5jdGlvbiAoZXZlbnQpIHsKICBldmVudC5ub3RpZmljYXRpb24uY2xvc2UoKTsKICBjb25zdCB0YXJnZXQgPSAoZXZlbnQubm90aWZpY2F0aW9uLmRhdGEgJiYgZXZlbnQubm90aWZpY2F0aW9uLmRhdGEudXJsKSB8fCBib2FyZFVybCgpOwogIGV2ZW50LndhaXRVbnRpbCgKICAgIGNsaWVudHMubWF0Y2hBbGwoeyB0eXBlOiAid2luZG93IiwgaW5jbHVkZVVuY29udHJvbGxlZDogdHJ1ZSB9KS50aGVuKGZ1bmN0aW9uICh3aW5kb3dDbGllbnRzKSB7CiAgICAgIGZvciAobGV0IGkgPSAwOyBpIDwgd2luZG93Q2xpZW50cy5sZW5ndGg7IGkrKykgewogICAgICAgIGNvbnN0IGNsaWVudCA9IHdpbmRvd0NsaWVudHNbaV07CiAgICAgICAgaWYgKGNsaWVudC51cmwuaW5kZXhPZihib2FyZFVybCgpKSA9PT0gMCAmJiAiZm9jdXMiIGluIGNsaWVudCkgewogICAgICAgICAgcmV0dXJuIGNsaWVudC5mb2N1cygpOwogICAgICAgIH0KICAgICAgfQogICAgICBpZiAoY2xpZW50cy5vcGVuV2luZG93KSByZXR1cm4gY2xpZW50cy5vcGVuV2luZG93KHRhcmdldCk7CiAgICAgIHJldHVybiBudWxsOwogICAgfSkKICApOwp9KTsKCnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigiaW5zdGFsbCIsIGZ1bmN0aW9uICgpIHsKICBzZWxmLnNraXBXYWl0aW5nKCk7Cn0pOwoKc2VsZi5hZGRFdmVudExpc3RlbmVyKCJhY3RpdmF0ZSIsIGZ1bmN0aW9uIChldmVudCkgewogIGV2ZW50LndhaXRVbnRpbChjbGllbnRzLmNsYWltKCkpOwp9KTsK"];
 
 const SECURITY_RULES = [
 "rules_version = '2';",
@@ -1174,7 +1211,7 @@ function initFirebase() {
 }
 function showLogin() {
   S.user = null; S.profile = null; clearUnsubs();
-  notifBusy = false; notifMsg = "";
+  notifBusy = false; notifMsg = ""; notifAutoSyncDone = false;
   const notifBannerEl = $("#notifBanner");
   if (notifBannerEl) { notifBannerEl.classList.add("hidden"); notifBannerEl.innerHTML = ""; }
   S.hospital = []; S.hospitalError = ""; S.hospitalLoaded = false; S.hospitalUnsub = null;
@@ -1464,8 +1501,176 @@ function isCancelRateTarget(v, now) {
   }
   return true;
 }
+/* ---------- タイムテーブルの縮小・拡大（ピンチ／全体表示ボタン） ----------
+   boardTtZoom: 1＝通常表示（レーン100rem）、最小値＝名前列＋8:00〜18:00 が画面幅に収まる全体表示。
+   再描画（データ更新・1分ごとの現在時刻ライン更新）でも表示倍率と横スクロール位置を保つため、
+   状態は DOM の外に持つ。倍率は保存しない（開き直したら通常表示から）。 */
+let boardTtZoom = 1;
+let boardTtFit = false;
+let boardTtScrollLeft = 0;
+let boardTtPrevScrollLeft = null; // 全体表示に入る前の横スクロール位置（通常表示に戻るとき復元）
+let boardTtLast = null; // 直近に適用した { nameW, laneW }（ピンチの中心時刻を保つため）
+let boardTtSuppressClickUntil = 0; // ピンチ直後のタップ誤判定（訪問詳細が開く）を防ぐ
+let boardTtAnim = null;
+function boardTtClamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+function boardTtMetrics(scrollEl) {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const normalLane = 100 * rem;
+  const container = scrollEl.clientWidth;
+  /* 全体表示の名前列幅：レーン幅（1時間の幅）に応じて決まるため、合計が画面幅になるよう数回寄せる */
+  let fitName = 4.5 * rem;
+  for (let i = 0; i < 3; i++) {
+    const hw = Math.max(120, container - fitName) / 10;
+    fitName = boardTtClamp(3.625 * rem + hw * 0.4, 4.5 * rem, 7.6 * rem);
+  }
+  const fitLane = Math.max(120, container - fitName);
+  return { rem: rem, normalLane: normalLane, container: container, fitName: fitName, fitLane: fitLane, minZoom: Math.min(1, fitLane / normalLane) };
+}
+/* 現在の倍率を DOM に反映する。anchor={frac, offsetX} があれば、その時刻（frac）が
+   画面内の offsetX の位置に来るよう横スクロールを合わせる（ピンチ・ボタン切替で中心を保つ）。 */
+function applyBoardTt(anchor) {
+  const scrollEl = $("#tab-board .tt-scroll");
+  if (!scrollEl) return;
+  const m = boardTtMetrics(scrollEl);
+  if (boardTtFit) boardTtZoom = m.minZoom;
+  else if (boardTtZoom < m.minZoom) { boardTtZoom = m.minZoom; boardTtFit = true; }
+  boardTtZoom = boardTtClamp(boardTtZoom, m.minZoom, 1);
+  const laneW = m.normalLane * boardTtZoom;
+  const hw = laneW / 10; // 1時間分の幅(px)。文字・行の高さはこれに連動して、読める範囲で小さくする
+  const nameW = boardTtFit ? m.fitName : boardTtClamp(3.625 * m.rem + hw * 0.4, 4.5 * m.rem, 7.6 * m.rem);
+  const st = scrollEl.style;
+  st.setProperty("--tt-name-w", nameW + "px");
+  st.setProperty("--tt-lane-w", laneW + "px");
+  st.setProperty("--tt-nfs", boardTtClamp(0.6875 * m.rem, 0.625 * m.rem + hw * 0.0235, 0.86 * m.rem) + "px");
+  st.setProperty("--tt-pfs", boardTtClamp(0.6 * m.rem, 0.55 * m.rem + hw * 0.015, 0.7 * m.rem) + "px");
+  st.setProperty("--tt-vfs", boardTtClamp(0.594 * m.rem, 0.5375 * m.rem + hw * 0.0223, 0.76 * m.rem) + "px");
+  st.setProperty("--tt-hfs", boardTtClamp(0.6 * m.rem, 0.55 * m.rem + hw * 0.017, 0.72 * m.rem) + "px");
+  st.setProperty("--tt-row-h", boardTtClamp(2 * m.rem, 1.75 * m.rem + hw * 0.085, 2.6 * m.rem) + "px");
+  scrollEl.classList.toggle("tt-compact", hw < 88);
+  scrollEl.classList.toggle("tt-tiny", hw < 45);
+  scrollEl.classList.toggle("tt-fit", boardTtFit);
+  boardTtLast = { nameW: nameW, laneW: laneW };
+  if (anchor) scrollEl.scrollLeft = nameW + anchor.frac * laneW - anchor.offsetX;
+  else scrollEl.scrollLeft = boardTtFit ? 0 : boardTtScrollLeft;
+  boardTtScrollLeft = scrollEl.scrollLeft;
+  const btn = $("#bTtToggle");
+  if (btn) {
+    btn.textContent = boardTtFit ? "通常表示" : "全体表示";
+    btn.setAttribute("aria-pressed", boardTtFit ? "true" : "false");
+  }
+}
+/* ボタン切替・ピンチ終了時の吸着を、中心の時刻を保ちながらなめらかに動かす */
+function animateBoardTtTo(targetFit, restoreScrollLeft) {
+  const scrollEl = $("#tab-board .tt-scroll");
+  if (!scrollEl) return;
+  if (boardTtAnim) { cancelAnimationFrame(boardTtAnim); boardTtAnim = null; }
+  const m = boardTtMetrics(scrollEl);
+  const endZoom = targetFit ? m.minZoom : 1;
+  const offsetX = scrollEl.clientWidth / 2;
+  const last = boardTtLast || { nameW: 7.6 * m.rem, laneW: m.normalLane * boardTtZoom };
+  let frac = boardTtClamp((scrollEl.scrollLeft + offsetX - last.nameW) / last.laneW, 0, 1);
+  if (!targetFit && restoreScrollLeft != null) {
+    // 通常表示に戻るときは、全体表示に入る前に見ていた位置へ戻す
+    frac = boardTtClamp((restoreScrollLeft + offsetX - 7.6 * m.rem) / m.normalLane, 0, 1);
+  }
+  const startZoom = boardTtZoom;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced || Math.abs(Math.log(endZoom / startZoom)) < 0.01) {
+    boardTtFit = targetFit; boardTtZoom = endZoom;
+    applyBoardTt(targetFit ? null : { frac: frac, offsetX: offsetX });
+    return;
+  }
+  const t0 = performance.now(), dur = 300;
+  const step = now => {
+    const t = Math.min(1, (now - t0) / dur);
+    const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    boardTtZoom = Math.exp(Math.log(startZoom) + (Math.log(endZoom) - Math.log(startZoom)) * e);
+    boardTtFit = false;
+    if (t < 1) {
+      applyBoardTt({ frac: frac, offsetX: offsetX });
+      boardTtAnim = requestAnimationFrame(step);
+    } else {
+      boardTtAnim = null;
+      boardTtFit = targetFit; boardTtZoom = endZoom;
+      applyBoardTt(targetFit ? null : { frac: frac, offsetX: offsetX });
+    }
+  };
+  boardTtAnim = requestAnimationFrame(step);
+}
+function toggleBoardTt() {
+  const scrollEl = $("#tab-board .tt-scroll");
+  if (!scrollEl) return;
+  if (boardTtFit) {
+    animateBoardTtTo(false, boardTtPrevScrollLeft);
+    boardTtPrevScrollLeft = null;
+  } else {
+    boardTtPrevScrollLeft = scrollEl.scrollLeft;
+    animateBoardTtTo(true, null);
+  }
+}
+/* 2本指ピンチ：指を閉じると縮小して全体表示へ、広げると拡大して通常表示へ戻る。
+   1本指の横スクロール・縦スクロール・訪問タップは今まで通り（2本指のときだけ介入する）。 */
+function attachBoardTtPinch(scrollEl) {
+  let pinch = null;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  scrollEl.addEventListener("touchstart", e => {
+    if (e.touches.length !== 2) return;
+    if (boardTtAnim) { cancelAnimationFrame(boardTtAnim); boardTtAnim = null; }
+    const m = boardTtMetrics(scrollEl);
+    const rect = scrollEl.getBoundingClientRect();
+    const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+    const offsetX = midX - rect.left;
+    const last = boardTtLast || { nameW: 7.6 * m.rem, laneW: m.normalLane * boardTtZoom };
+    pinch = {
+      startDist: Math.max(10, dist(e.touches)),
+      startZoom: boardTtZoom,
+      startScrollLeft: scrollEl.scrollLeft,
+      frac: boardTtClamp((scrollEl.scrollLeft + offsetX - last.nameW) / last.laneW, 0, 1),
+      minZoom: m.minZoom,
+      lastOffsetX: offsetX
+    };
+    boardTtSuppressClickUntil = Date.now() + 600;
+    e.preventDefault();
+  }, { passive: false });
+  scrollEl.addEventListener("touchmove", e => {
+    if (!pinch || e.touches.length < 2) return;
+    e.preventDefault();
+    boardTtSuppressClickUntil = Date.now() + 600;
+    const rect = scrollEl.getBoundingClientRect();
+    const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+    pinch.lastOffsetX = midX - rect.left;
+    const z = boardTtClamp(pinch.startZoom * dist(e.touches) / pinch.startDist, pinch.minZoom, 1);
+    boardTtZoom = z;
+    boardTtFit = z <= pinch.minZoom + 0.001;
+    applyBoardTt({ frac: pinch.frac, offsetX: pinch.lastOffsetX });
+  }, { passive: false });
+  const endPinch = e => {
+    if (!pinch || e.touches.length >= 2) return;
+    const p = pinch; pinch = null;
+    boardTtSuppressClickUntil = Date.now() + 400;
+    const m = boardTtMetrics(scrollEl);
+    if (!boardTtFit && boardTtZoom < m.minZoom * 1.22) {
+      // 全体表示の近くまで縮めたら、ちょうど全体が収まる大きさに吸着させる
+      boardTtPrevScrollLeft = p.startScrollLeft;
+      animateBoardTtTo(true, null);
+    } else if (boardTtZoom > 0.93 && boardTtZoom < 1) {
+      boardTtZoom = 1; boardTtFit = false;
+      applyBoardTt({ frac: p.frac, offsetX: p.lastOffsetX });
+    }
+  };
+  scrollEl.addEventListener("touchend", endPinch);
+  scrollEl.addEventListener("touchcancel", endPinch);
+  /* iPhone Safari のピンチでページ全体が拡大しないよう、ボード上だけ止める */
+  ["gesturestart", "gesturechange"].forEach(ev => scrollEl.addEventListener(ev, e => e.preventDefault()));
+  scrollEl.addEventListener("scroll", () => { if (!pinch) boardTtScrollLeft = scrollEl.scrollLeft; }, { passive: true });
+}
+/* 画面回転・リサイズで全体表示が画面幅に追従するようにする */
+window.addEventListener("resize", () => { if (S.tab === "board") applyBoardTt(); });
+
 function renderBoard() {
   const el = $("#tab-board"); if (!el || S.tab !== "board") return;
+  const prevTtScroll = el.querySelector(".tt-scroll");
+  if (prevTtScroll) boardTtScrollLeft = prevTtScroll.scrollLeft;
   const date = S.boardDate, isToday = date === todayStr();
   const visits = S.board.visits;
   const vOnly = visits.filter(v => v.kind === "visit" || v.kind === "emergency");
@@ -1519,13 +1724,18 @@ function renderBoard() {
   }
   html += "</div>";
 
-  // タイムテーブル
+  // タイムテーブル（2本指ピンチ／ボタンで全体表示と通常表示を切り替えられる）
+  html += '<div class="tt-toolbar"><span class="note tt-hint">2本指でつまむと縮小、広げると拡大</span>'
+    + '<button type="button" class="btn small tt-toggle" id="bTtToggle" aria-pressed="' + (boardTtFit ? "true" : "false") + '">' + (boardTtFit ? "通常表示" : "全体表示") + "</button></div>";
   html += '<div class="tt-scroll"><div class="tt">';
   // ヘッダー（時刻）
   html += '<div class="tt-head"><div class="tt-name"><span class="prof">' + esc(date) + '</span></div><div class="tt-lane">';
   for (let h = DAY_START; h <= DAY_END; h += 60) {
     const left = ((h - DAY_START) / (DAY_END - DAY_START) * 100);
-    html += '<span class="tt-grid" style="left:' + left + '%"></span><span class="tt-hour" style="left:' + left + "%" + (h === DAY_START ? ";transform:translateX(.2rem)" : "") + '">' + (h / 60) + ":00</span>";
+    // 18:00 のラベルと右端の罫線は、はみ出して全体表示で横スクロールが出ないよう内側に寄せる
+    const shift = h === DAY_START ? ";transform:translateX(.2rem)" : h === DAY_END ? ";transform:translateX(calc(-100% - .1rem))" : "";
+    const gridLeft = h === DAY_END ? "calc(100% - 1px)" : left + "%";
+    html += '<span class="tt-grid" style="left:' + gridLeft + '"></span><span class="tt-hour" style="left:' + left + "%" + shift + '"><span class="tt-hour-full">' + (h / 60) + ':00</span><span class="tt-hour-short">' + (h / 60) + "</span></span>";
   }
   html += "</div></div>";
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
@@ -1534,13 +1744,13 @@ function renderBoard() {
     const leave = st && st.leaveType && st.leaveType !== "none" ? st.leaveType : null;
     const leaveLabel = leave === "paid" ? "有給" : leave === "half-am" ? "午前休" : leave === "half-pm" ? "午後休" : "";
     html += '<div class="tt-row"><div class="tt-name" ' + (isManager() ? 'data-status-for="' + s.id + '" title="勤務状況を変更" style="cursor:pointer"' : "") + '>'
-      + '<span class="nm"><span style="display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:' + staffColor(s, idx) + ';margin-right:.3rem;"></span>' + esc(s.name) + "</span><br />"
+      + '<span class="nm"><span class="tt-dot" style="display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:' + staffColor(s, idx) + ';margin-right:.3rem;"></span>' + esc(s.name) + "</span><br />"
       + '<span class="prof">' + (PROF_LABEL[s.profession] || s.profession) + "</span>"
       + (S.board.oncall && S.board.oncall === s.id ? '<span class="oc-chip">オンコール</span>' : "")
       + (leaveLabel ? '<span class="leave">' + leaveLabel + "</span>" : "")
       + "</div><div class=\"tt-lane\">";
     for (let h = DAY_START; h <= DAY_END; h += 60) {
-      html += '<span class="tt-grid" style="left:' + ((h - DAY_START) / (DAY_END - DAY_START) * 100) + '%"></span>';
+      html += '<span class="tt-grid" style="left:' + (h === DAY_END ? "calc(100% - 1px)" : ((h - DAY_START) / (DAY_END - DAY_START) * 100) + "%") + '"></span>';
     }
     if (isFixedOffDay(s, date)) {
       html += '<span class="tt-offday"><span>休み</span></span>';
@@ -1583,8 +1793,18 @@ function renderBoard() {
   const bc = $("#bConfirm"); if (bc) bc.onclick = () => setConfirmation(true);
   const bu = $("#bUnconfirm"); if (bu) bu.onclick = () => setConfirmation(false);
   const bm = $("#bMemoEdit"); if (bm) bm.onclick = openMemoForm;
-  $$("[data-visit]", el).forEach(b => b.addEventListener("click", () => openVisitDetail(b.dataset.visit)));
-  $$("[data-status-for]", el).forEach(n => n.addEventListener("click", () => openStatusForm(n.dataset.statusFor)));
+  $$("[data-visit]", el).forEach(b => b.addEventListener("click", () => {
+    if (Date.now() < boardTtSuppressClickUntil) return; // ピンチ直後の誤タップで詳細を開かない
+    openVisitDetail(b.dataset.visit);
+  }));
+  $$("[data-status-for]", el).forEach(n => n.addEventListener("click", () => {
+    if (Date.now() < boardTtSuppressClickUntil) return;
+    openStatusForm(n.dataset.statusFor);
+  }));
+  const bt = $("#bTtToggle"); if (bt) bt.onclick = toggleBoardTt;
+  const ttScroll = el.querySelector(".tt-scroll");
+  if (ttScroll) attachBoardTtPinch(ttScroll);
+  applyBoardTt(); // 表示倍率・横スクロール位置を再描画後も保つ
 }
 async function setConfirmation(on) {
   const myId = myStaffId(); if (!myId) return;
@@ -5190,16 +5410,21 @@ function openReferralSourceDeleteConfirm(rec) {
    仕組みの、ボード側（受け取る側）。送信する側は別途用意する。
    通知は全員必須のため、未許可の人には画面上部にバナーを常時出し、
    設定タブの「通知」カードからもオンにできる。業務画面自体は
-   ブロックしない。許可が取れたら FCM トークンを自分の users
-   ドキュメントの fcmTokens 配列に追記する（複数端末対応）。
-   VAPID鍵（FCM_VAPID_KEY）が未設定の間は「通知の準備中です」と
-   表示し、許可だけ先に取れるようにする。
+   ブロックしない。許可が取れたら、サービスワーカー
+   （firebase-messaging-sw.js）を登録し、VAPID鍵で FCM トークンを
+   取得して自分の users ドキュメントの fcmTokens 配列に追記する
+   （複数端末対応）。すでに許可済みの端末は、ログイン時に
+   トークンを取り直して保存し直す（トークンの更新に追随するため）。
+   朝9時に送る側は別途用意するので、登録できても送信開始までは
+   通知は届かない。
    ============================================================ */
 let notifBusy = false;
 let notifMsg = "";
 let notifMsgKind = "info";
 let messagingInstance = null;
 let messagingListenerReady = false;
+let fcmSwRegistrationPromise = null;
+let notifAutoSyncDone = false;
 function notifPermission() {
   return ("Notification" in window) ? Notification.permission : "unsupported";
 }
@@ -5282,6 +5507,82 @@ function initNotifications() {
   renderNotifBanner();
   saveNotificationPermission(notifPermission());
   setupForegroundMessaging();
+  // 通知を受け取るためのサービスワーカーを先に登録しておく
+  // （登録自体は通知の許可を求めない。失敗してもボードは止めない）
+  registerFcmServiceWorker().catch(() => {});
+  // すでに許可済みの端末は、この端末のトークンを取り直して
+  // 自分の users ドキュメントへ保存し直す（1回のログインで1回だけ。
+  // 失敗しても黙って終わり、バナーや設定タブから手動登録できる）
+  if (notifPermission() === "granted" && FCM_VAPID_KEY && !notifAutoSyncDone) {
+    notifAutoSyncDone = true;
+    syncFcmToken().then(() => refreshNotifUi()).catch(() => {});
+  }
+}
+/* サービスワーカーが使える状態（active）になるまで待つ。
+   待ちすぎたらそのまま先へ進み、トークン取得側の結果に任せる。 */
+function waitForServiceWorkerActive(registration) {
+  if (!registration || registration.active) return Promise.resolve(registration);
+  return new Promise(resolve => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(registration); } };
+    const timer = setTimeout(finish, 10000);
+    const watch = worker => {
+      if (!worker) return;
+      worker.addEventListener("statechange", () => {
+        if (worker.state === "activated" || worker.state === "redundant") {
+          clearTimeout(timer); finish();
+        }
+      });
+    };
+    watch(registration.installing);
+    watch(registration.waiting);
+    registration.addEventListener("updatefound", () => watch(registration.installing));
+    if (registration.active) { clearTimeout(timer); finish(); }
+  });
+}
+/* 通知を受け取るためのサービスワーカー（firebase-messaging-sw.js相当）を
+   登録する。まずボードと同じ場所の firebase-messaging-sw.js を、
+   なければ同梱の data:application/javascript;base64,LyogPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09CiAgIOODlOODvOOCueODleODq+ODnOODvOODiSDpgJrnn6Xlj5fjgZHlj5bjgornlKjjgrXjg7zjg5Pjgrnjg6/jg7zjgqvjg7wKICAg77yIZmlyZWJhc2UtbWVzc2FnaW5nLXN3Lmpz77yJCgogICDjg5zjg7zjg4njgpLplovjgYTjgabjgYTjgarjgYTjgajjgY3jgasgRmlyZWJhc2UgQ2xvdWQgTWVzc2FnaW5nIOOBrumAmuefpeOCkgogICDlj5fjgZHlj5bjgorjgIHnq6/mnKvjgavooajnpLrjgZnjgovjgZ/jgoHjga7lsI/jgZXjgarjg5XjgqHjgqTjg6vjgIIKICAg44Oc44O844OJ5pys5L2T77yIaW5kZXguaHRtbO+8ieWBtOOBp+eZu+mMsuOBleOCjOOCi+OAggoKICAg572u44GN5aC05omA44Gv44Oc44O844OJ44Go5ZCM6ZqO5bGk77yIZmlyZWJhc2UtbWVzc2FnaW5nLXN3Lmpz77yJ44GM5pys5ZG944Gn44CBCiAgIOOBk+OBriBhc3NldHMvIOmFjeS4i+OBruOCguOBruOBr+WQjOaiseeUqOOBruWQjOS4gOWGheWuueOAguOBqeOBoeOCieOBq+e9ruOBhOOBpuOCggogICDpgJrnn6Xjgr/jg4Pjg5fjgafjg5zjg7zjg4njgpLplovjgZHjgovjgojjgYbjgIHoh6rliIbjga7nva7jgY3loLTmiYDjgYvjgokKICAg44Oc44O844OJ44Gu5aC05omA44KS5Ymy44KK5Ye644GX44Gm44GE44KL44CCCiAgID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PSAqLwppbXBvcnRTY3JpcHRzKCJodHRwczovL3d3dy5nc3RhdGljLmNvbS9maXJlYmFzZWpzLzEwLjEyLjIvZmlyZWJhc2UtYXBwLWNvbXBhdC5qcyIpOwppbXBvcnRTY3JpcHRzKCJodHRwczovL3d3dy5nc3RhdGljLmNvbS9maXJlYmFzZWpzLzEwLjEyLjIvZmlyZWJhc2UtbWVzc2FnaW5nLWNvbXBhdC5qcyIpOwoKZmlyZWJhc2UuaW5pdGlhbGl6ZUFwcCh7CiAgYXBpS2V5OiAiQUl6YVN5Q1h1cVFWbktZVUZHOHdyNXA1QjVHcTdvYk85Q194aEhjIiwKICBhdXRoRG9tYWluOiAic2NoZWR1bGUtMTUyYTAuZmlyZWJhc2VhcHAuY29tIiwKICBwcm9qZWN0SWQ6ICJzY2hlZHVsZS0xNTJhMCIsCiAgc3RvcmFnZUJ1Y2tldDogInNjaGVkdWxlLTE1MmEwLmZpcmViYXNlc3RvcmFnZS5hcHAiLAogIG1lc3NhZ2luZ1NlbmRlcklkOiAiNzYzNzY5NjQyNDM1IiwKICBhcHBJZDogIjE6NzYzNzY5NjQyNDM1OndlYjplNTI4NTAwMjUwYTY1OWM1NDVmMTc2Igp9KTsKCmNvbnN0IG1lc3NhZ2luZyA9IGZpcmViYXNlLm1lc3NhZ2luZygpOwoKZnVuY3Rpb24gYm9hcmRVcmwoKSB7CiAgLy8gYXNzZXRzLyDphY3kuIvjgavnva7jgYvjgozjgabjgYTjgovloLTlkIjjga8x44Gk5LiK44GM44Oc44O844OJ44Gu5aC05omA44CBCiAgLy8g44Oc44O844OJ44Go5ZCM6ZqO5bGk44Gr572u44GL44KM44Gm44GE44KL5aC05ZCI44Gv44Gd44Gu5aC05omA44GM44Oc44O844OJ44Gu5aC05omACiAgY29uc3QgaW5Bc3NldHMgPSAvXC9hc3NldHNcL2ZpcmViYXNlLW1lc3NhZ2luZy1zd1wuanMkLy50ZXN0KHNlbGYubG9jYXRpb24ucGF0aG5hbWUpOwogIHJldHVybiBuZXcgVVJMKGluQXNzZXRzID8gIi4uLyIgOiAiLi8iLCBzZWxmLmxvY2F0aW9uLmhyZWYpLmhyZWY7Cn0KCm1lc3NhZ2luZy5vbkJhY2tncm91bmRNZXNzYWdlKGZ1bmN0aW9uIChwYXlsb2FkKSB7CiAgY29uc3Qgbm90aWZpY2F0aW9uID0gKHBheWxvYWQgJiYgcGF5bG9hZC5ub3RpZmljYXRpb24pIHx8IHt9OwogIGNvbnN0IGRhdGEgPSAocGF5bG9hZCAmJiBwYXlsb2FkLmRhdGEpIHx8IHt9OwogIGNvbnN0IHRpdGxlID0gbm90aWZpY2F0aW9uLnRpdGxlIHx8IGRhdGEudGl0bGUgfHwgIuODlOODvOOCueODleODq+ODnOODvOODiSI7CiAgY29uc3QgYm9keSA9IG5vdGlmaWNhdGlvbi5ib2R5IHx8IGRhdGEuYm9keSB8fCAiIjsKICBjb25zdCB1cmwgPSBkYXRhLnVybCB8fCAocGF5bG9hZCAmJiBwYXlsb2FkLmZjbU9wdGlvbnMgJiYgcGF5bG9hZC5mY21PcHRpb25zLmxpbmspIHx8IGJvYXJkVXJsKCk7CiAgc2VsZi5yZWdpc3RyYXRpb24uc2hvd05vdGlmaWNhdGlvbih0aXRsZSwgewogICAgYm9keTogYm9keSwKICAgIHRhZzogZGF0YS50YWcgfHwgInBlYWNlZnVsLWJvYXJkIiwKICAgIGRhdGE6IHsgdXJsOiB1cmwgfQogIH0pOwp9KTsKCnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigibm90aWZpY2F0aW9uY2xpY2siLCBmdW5jdGlvbiAoZXZlbnQpIHsKICBldmVudC5ub3RpZmljYXRpb24uY2xvc2UoKTsKICBjb25zdCB0YXJnZXQgPSAoZXZlbnQubm90aWZpY2F0aW9uLmRhdGEgJiYgZXZlbnQubm90aWZpY2F0aW9uLmRhdGEudXJsKSB8fCBib2FyZFVybCgpOwogIGV2ZW50LndhaXRVbnRpbCgKICAgIGNsaWVudHMubWF0Y2hBbGwoeyB0eXBlOiAid2luZG93IiwgaW5jbHVkZVVuY29udHJvbGxlZDogdHJ1ZSB9KS50aGVuKGZ1bmN0aW9uICh3aW5kb3dDbGllbnRzKSB7CiAgICAgIGZvciAobGV0IGkgPSAwOyBpIDwgd2luZG93Q2xpZW50cy5sZW5ndGg7IGkrKykgewogICAgICAgIGNvbnN0IGNsaWVudCA9IHdpbmRvd0NsaWVudHNbaV07CiAgICAgICAgaWYgKGNsaWVudC51cmwuaW5kZXhPZihib2FyZFVybCgpKSA9PT0gMCAmJiAiZm9jdXMiIGluIGNsaWVudCkgewogICAgICAgICAgcmV0dXJuIGNsaWVudC5mb2N1cygpOwogICAgICAgIH0KICAgICAgfQogICAgICBpZiAoY2xpZW50cy5vcGVuV2luZG93KSByZXR1cm4gY2xpZW50cy5vcGVuV2luZG93KHRhcmdldCk7CiAgICAgIHJldHVybiBudWxsOwogICAgfSkKICApOwp9KTsKCnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigiaW5zdGFsbCIsIGZ1bmN0aW9uICgpIHsKICBzZWxmLnNraXBXYWl0aW5nKCk7Cn0pOwoKc2VsZi5hZGRFdmVudExpc3RlbmVyKCJhY3RpdmF0ZSIsIGZ1bmN0aW9uIChldmVudCkgewogIGV2ZW50LndhaXRVbnRpbChjbGllbnRzLmNsYWltKCkpOwp9KTsK を試す。
+   すでに登録済みのものがあればそれを使い回す（無関係な
+   サービスワーカーは使わない）。 */
+function registerFcmServiceWorker() {
+  if (!("serviceWorker" in navigator)) return Promise.resolve(null);
+  if (fcmSwRegistrationPromise) return fcmSwRegistrationPromise;
+  fcmSwRegistrationPromise = (async () => {
+    try {
+      const existing = await navigator.serviceWorker.getRegistrations();
+      const mine = existing.find(reg => {
+        const worker = reg.active || reg.waiting || reg.installing;
+        return worker && /\/firebase-messaging-sw\.js$/.test(new URL(worker.scriptURL).pathname);
+      });
+      if (mine) return waitForServiceWorkerActive(mine);
+    } catch (e) { /* 既存登録の確認に失敗しても、新規登録を試す */ }
+    let lastError = null;
+    for (const path of FCM_SW_PATHS) {
+      try {
+        const registration = await navigator.serviceWorker.register(path);
+        return await waitForServiceWorkerActive(registration);
+      } catch (e) { lastError = e; }
+    }
+    throw lastError || new Error("service worker registration failed");
+  })();
+  // 失敗した場合は次回（ボタンを押したときなど）に再試行できるようにする
+  fcmSwRegistrationPromise.catch(() => { fcmSwRegistrationPromise = null; });
+  return fcmSwRegistrationPromise;
+}
+/* この端末の FCM トークンを取得して、自分の users ドキュメントの
+   fcmTokens に追記する（複数端末対応。同じトークンは重複しない） */
+async function syncFcmToken() {
+  const token = await fetchFcmToken();
+  await db.collection("users").doc(S.user.uid).update({
+    fcmTokens: firebase.firestore.FieldValue.arrayUnion(token),
+    notificationPermission: "granted"
+  });
+  if (myFcmTokens().indexOf(token) < 0) {
+    S.profile.fcmTokens = myFcmTokens().concat([token]);
+  }
+  S.profile.notificationPermission = "granted";
+  return token;
 }
 /* ボードを開いている間に通知が届いたら、画面内にトースト表示する */
 function setupForegroundMessaging() {
@@ -5315,12 +5616,9 @@ async function fetchFcmToken() {
   if (!messagingInstance) messagingInstance = firebase.messaging();
   let registration = null;
   if ("serviceWorker" in navigator) {
-    try { registration = await navigator.serviceWorker.getRegistration(); } catch (e) { registration = null; }
-    if (!registration) {
-      try { registration = await navigator.serviceWorker.register(FCM_SW_PATH); }
-      catch (e) {
-        throw friendly("通知を受け取るためのファイル（" + FCM_SW_PATH + "）がまだ置かれていないため、この端末を登録できませんでした。管理者に確認してください。");
-      }
+    try { registration = await registerFcmServiceWorker(); }
+    catch (e) {
+      throw friendly("通知を受け取るためのファイル（firebase-messaging-sw.js）がまだ置かれていないため、この端末を登録できませんでした。管理者に確認してください。");
     }
   }
   const options = { vapidKey: FCM_VAPID_KEY };
@@ -5359,17 +5657,10 @@ async function enableNotifications() {
         + (saved ? "" : "ただし許可の記録を保存できませんでした。管理者に、最新ルール全文への貼り替えを確認してください。");
       return;
     }
-    const token = await fetchFcmToken();
-    await db.collection("users").doc(S.user.uid).update({
-      fcmTokens: firebase.firestore.FieldValue.arrayUnion(token),
-      notificationPermission: "granted"
-    });
-    if (myFcmTokens().indexOf(token) < 0) {
-      S.profile.fcmTokens = myFcmTokens().concat([token]);
-    }
-    S.profile.notificationPermission = "granted";
+    notifAutoSyncDone = true;
+    await syncFcmToken();
     notifMsgKind = "info";
-    notifMsg = "この端末で通知がオンになりました。";
+    notifMsg = "この端末で通知がオンになりました（朝9時に送る側の準備が終わるまでは、まだ通知は届きません）。";
     toast("この端末で通知がオンになりました");
   } catch (e) {
     notifMsgKind = "error";
@@ -5391,7 +5682,7 @@ function notifCardHtml() {
   else if (perm === "unsupported") badge = '<span class="badge muted">この端末では使えません</span>';
   else badge = '<span class="badge wait">未許可</span>';
   let html = '<div class="card"><h2>通知</h2>'
-    + '<p class="note" style="margin-bottom:.6rem;">朝9時に、出勤打刻とスケジュール確認済みがまだの人へお知らせするための通知です。全員必須です。スマホとタブレットなど複数端末で使う場合は、端末ごとにオンにしてください。</p>'
+    + '<p class="note" style="margin-bottom:.6rem;">朝9時に、出勤打刻とスケジュール確認済みがまだの人へお知らせするための通知です。全員必須です。スマホとタブレットなど複数端末で使う場合は、端末ごとにオンにしてください。オンにしても、朝9時に送る側の準備が終わるまではまだ通知は届きません。</p>'
     + '<p style="margin-bottom:.6rem;">この端末の状態：' + badge + "</p>";
   if (!FCM_VAPID_KEY) {
     html += '<div class="msg-info" style="margin-top:0;margin-bottom:.6rem;">通知の準備中です。'
