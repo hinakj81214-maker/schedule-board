@@ -590,6 +590,13 @@
       .train-bar { height: .5rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: .4rem; }
       .train-bar-fill { height: 100%; background: var(--accent); }
       .train-absent { color: var(--warn); font-weight: 600; }
+      /* 次回目安（必須テーマのみ）：超過は赤、近づいたら警告色 */
+      .train-next-due { margin-top: .35rem; font-weight: 700; }
+      .train-next-due.soon { color: var(--warn); }
+      .train-next-due.overdue { color: var(--danger); }
+      .train-legacy-note { margin-top: .6rem; padding: .6rem .75rem; border: 1px solid var(--warn); border-radius: 8px; background: var(--warn-soft); font-size: .88rem; line-height: 1.55; }
+      .train-theme-group-label { display: block; font-size: .82rem; font-weight: 800; color: var(--ink-soft); margin: .65rem 0 .4rem; }
+      .train-theme-group-label:first-child { margin-top: 0; }
       /* ---------- 加算・介護保険期限・設定（タブの順番） ---------- */
       .addon-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
       .addon-amount { font-weight: 800; color: var(--accent); white-space: nowrap; }
@@ -7403,7 +7410,7 @@ function downloadAttendanceCsv() {
 }
 
 /* ============================================================
-   研修記録（必須3つ・推奨5つ）
+   研修記録（必須6項目・推奨5つ）
    保存先は trainings コレクション。管理者だけが見て入力・編集・
    削除でき、スタッフにはタブ自体を出さず、購読もしない
    （Security Rulesでも同じ範囲）。
@@ -7411,27 +7418,74 @@ function downloadAttendanceCsv() {
    リンク（URL）を貼る形。参加者は職員名簿のIDで保存し、あわせて
    氏名の控え（participantNames）も残す（名簿から外れた後も記録が読める）。
    参加率の分母は全職員（育休中を除く。1日ボード・勤怠と同じ顔ぶれ）。
-   年間チェック表の参加率は、その年に1回以上参加した人の割合。
+   年間チェック表の参加率は、その年に1回以上参加した人の割合
+   （感染対策委員会は全員参加が前提ではないため参加率・未受講を出さない）。
+   必須は虐待防止・感染症・BCPの3分野を、研修と訓練（別々に数える）と
+   感染対策委員会に分けた6項目。研修・訓練はそれぞれ年1回以上、
+   感染対策委員会はおおむね6か月に1回以上。次回目安は最終実施日の
+   1年後（委員会は6か月後）で表示する。
    ============================================================ */
-/* req: true は必須（年1回以上）の3つ。その他を除く残り5つは推奨。
-   年間チェック表では必須→推奨の順に分けて表示する（登録フォームの
-   選択肢の並びと保存する themeKey は従来どおり変えない）。 */
+/* req: true は必須6項目。months は次回目安までの月数、perYear は
+   年間チェック表で「実施済」とみなす年間の回数目安（委員会は2回）。
+   その他を除く残り5つは推奨で、従来どおり年1回の義務として扱わない。
+   年間チェック表・登録フォームとも必須→推奨→その他の順に分けて表示する。
+   旧テーマ（themeKey が infection / bcp）の既存記録は消さず、下の対応表で
+   新しい項目として数える。編集して保存すると新しい themeKey に移る。 */
 const TRAINING_THEMES = [
-  { k: "abuse", label: "虐待防止", req: true },
+  { k: "abuse", label: "虐待防止（研修）", req: true, freq: "年1回以上", months: 12, perYear: 1 },
+  { k: "infectionTraining", label: "感染症対策（研修）", req: true, freq: "年1回以上", months: 12, perYear: 1 },
+  { k: "infectionDrill", label: "感染症対策（訓練）", req: true, freq: "年1回以上", months: 12, perYear: 1 },
+  { k: "bcpTraining", label: "BCP（研修）", req: true, freq: "年1回以上", months: 12, perYear: 1 },
+  { k: "bcpDrill", label: "BCP（訓練）", req: true, freq: "年1回以上", months: 12, perYear: 1 },
+  { k: "infectionCommittee", label: "感染対策委員会", req: true, freq: "おおむね6か月に1回以上", months: 6, perYear: 2, committee: true },
   { k: "restraint", label: "身体拘束適正化" },
-  { k: "infection", label: "感染症対策", req: true },
-  { k: "bcp", label: "BCP訓練", req: true },
   { k: "harassment", label: "ハラスメント防止" },
   { k: "dementia", label: "認知症ケア" },
   { k: "safety", label: "医療安全" },
   { k: "privacy", label: "個人情報保護" },
   { k: "other", label: "その他" }
 ];
+/* 旧テーマの対応：旧「感染症対策」は研修として、旧「BCP訓練」は
+   BCP（訓練）として数える。旧「虐待防止」は themeKey が同じ abuse の
+   まま「虐待防止（研修）」になる。感染症対策（訓練）・BCP（研修）・
+   感染対策委員会は旧記録では埋まらない（研修と訓練を混ぜて数えない）。 */
+const TRAINING_LEGACY_KEYS = { infection: "infectionTraining", bcp: "bcpDrill" };
+const TRAINING_LEGACY_LABELS = { infection: "感染症対策", bcp: "BCP訓練" };
+function trainingCanonicalKey(key) { return TRAINING_LEGACY_KEYS[key] || key || ""; }
+function trainingThemeOf(t) {
+  return TRAINING_THEMES.find(x => x.k === trainingCanonicalKey(t && t.themeKey)) || null;
+}
+function trainingIsLegacy(t) { return !!(t && TRAINING_LEGACY_KEYS[t.themeKey]); }
+function trainingLegacyNote(t) {
+  if (!trainingIsLegacy(t)) return "";
+  const th = trainingThemeOf(t);
+  return "旧テーマ「" + TRAINING_LEGACY_LABELS[t.themeKey] + "」で登録された記録です。今は「"
+    + (th ? th.label : "") + "」として数えています。"
+    + (t.themeKey === "infection" ? "訓練だった場合は、編集で「感染症対策（訓練）」に変えてください。" : "");
+}
 function trainingThemeLabel(t) {
-  const hit = TRAINING_THEMES.find(x => x.k === (t && t.themeKey));
+  const hit = trainingThemeOf(t);
   const base = hit ? hit.label : ((t && t.themeLabel) || "その他");
   if (t && t.themeKey === "other" && t.themeOther) return "その他：" + t.themeOther;
   return base;
+}
+/* 月を足す（月末日は翌月の月末に寄せる。例：8月31日の6か月後は2月28日） */
+function addMonthsClamp(s, months) {
+  if (!isValidYmd(s)) return "";
+  const d = parseYmd(s);
+  const target = new Date(d.getFullYear(), d.getMonth() + months, 1);
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(d.getDate(), lastDay));
+  return ymd(target);
+}
+/* 必須テーマの次回目安（実施日の1年後、委員会は6か月後）。推奨・その他は空 */
+function trainingNextDueDate(themeKey, date) {
+  const th = TRAINING_THEMES.find(x => x.k === trainingCanonicalKey(themeKey));
+  if (!th || !th.months || !isValidYmd(date)) return "";
+  return addMonthsClamp(date, th.months);
+}
+function trainingNextDueLabel(th) {
+  return th && th.months === 6 ? "実施日の6か月後" : "実施日の1年後";
 }
 function trainingErrText(e) {
   if (e && e.code === "permission-denied") {
@@ -7492,7 +7546,7 @@ function renderTraining() {
     + '<button type="button" class="btn small" id="trCsv">研修記録CSV</button>'
     + (isManager() ? '<button type="button" class="btn primary small" id="trAdd">＋ 記録を追加</button>' : "")
     + "</div>"
-    + '<p class="note" style="margin-bottom:.8rem;">研修の実施記録です。年間チェック表では必須（年1回以上）3つと推奨5つに分けて表示します。資料はGoogle Driveなどに置いて、リンクを貼ってください（ファイル添付はありません）。参加率は全職員（育休中を除く）に対する割合です。</p>';
+    + '<p class="note" style="margin-bottom:.8rem;">研修・訓練・委員会の実施記録です。必須は虐待防止・感染症・BCPの3分野を分けた6項目で、研修と訓練は別々に数えます（研修・訓練はそれぞれ年1回以上、感染対策委員会はおおむね6か月に1回以上）。年間チェック表では必須6項目と推奨5つに分けて表示し、必須項目には次回目安（実施日の1年後、委員会は6か月後）が出ます。資料はGoogle Driveなどに置いて、リンクを貼ってください（ファイル添付はありません）。参加率は全職員（育休中を除く）に対する割合です。</p>';
   if (S.training.error) {
     html += '<div class="card"><div class="msg-error" style="margin-top:0;">' + esc(S.training.error) + "</div>"
       + '<div class="row-btns" style="margin-top:.7rem;"><button type="button" class="btn small" id="trRetry">もう一度読み込む</button></div></div>';
@@ -7508,17 +7562,60 @@ function renderTraining() {
   }
   // --- 年間チェック表 ---
   const roster = trainingRoster();
+  const today = todayStr();
+  const isThisYear = year === thisYear;
+  /* テーマごとの集計。旧テーマの記録も対応表で新しい項目として数える。
+     次回目安の元になる最終実施日は、表示中の年の年末までの最新記録
+     （今年の表示では、前年以前の最終実施から次回目安を出す）。 */
+  const themeInfo = {};
+  TRAINING_THEMES.forEach(th => {
+    const all = S.training.list.filter(t => trainingCanonicalKey(t.themeKey) === th.k);
+    const recs = all.filter(t => String(t.date || "").slice(0, 4) === String(year));
+    const dated = all.filter(t => isValidYmd(t.date) && t.date <= year + "-12-31")
+      .map(t => t.date).sort();
+    const latestDate = dated.length ? dated[dated.length - 1] : "";
+    const yearDates = recs.filter(t => isValidYmd(t.date)).map(t => t.date).sort();
+    const ids = {};
+    recs.forEach(t => trainingParticipantIds(t).forEach(id => { ids[id] = 1; }));
+    const attended = roster.filter(x => ids[x.id]);
+    const absent = roster.filter(x => !ids[x.id]);
+    const nextDue = th.req ? trainingNextDueDate(th.k, latestDate) : "";
+    themeInfo[th.k] = {
+      recs: recs, count: recs.length,
+      lastYearDate: yearDates.length ? yearDates[yearDates.length - 1] : "",
+      latestDate: latestDate, nextDue: nextDue,
+      daysLeft: nextDue ? daysBetween(today, nextDue) : null,
+      attended: attended, absent: absent,
+      rate: roster.length ? Math.round(attended.length / roster.length * 100) : 0,
+      legacyCount: recs.filter(t => trainingIsLegacy(t)).length
+    };
+  });
+  const reqThemes = TRAINING_THEMES.filter(th => th.req);
+  const reqDoneCount = reqThemes.filter(th => themeInfo[th.k].count >= th.perYear).length;
+  const reqOverdueCount = isThisYear
+    ? reqThemes.filter(th => themeInfo[th.k].nextDue && themeInfo[th.k].daysLeft < 0).length : 0;
+  const legacyTotal = S.training.list.filter(t => trainingIsLegacy(t)).length;
   html += '<div class="card"><div class="toolbar" style="margin-bottom:.2rem;">'
     + '<h2 style="margin:0;">年間チェック表</h2><span class="spacer"></span>'
     + '<button type="button" class="btn small" id="trYearPrev">← 前年</button>'
     + '<span class="date-title" style="font-size:1rem;">' + year + "年</span>"
     + '<button type="button" class="btn small" id="trYearNext"' + (year >= thisYear ? " disabled" : "") + ">翌年 →</button>"
     + "</div>"
-    + '<p class="note">参加率は、' + year + "年に1回以上参加した人の割合です（全職員" + roster.length + "人・育休中を除く）。「その他」の研修はこの表の対象外です。</p>";
-  // 必須3つ（未実施は赤表示）と推奨5つ（未実施は控えめな灰色表示）に分ける
+    + '<p class="note">参加率は、' + year + "年に1回以上参加した人の割合です（全職員" + roster.length + "人・育休中を除く）。"
+    + "感染対策委員会は全員参加が前提ではないため、参加率と未受講は出さず、開催回数（年2回が目安）で見ます。"
+    + "「その他」の研修はこの表の対象外です。</p>"
+    + '<p class="note" style="margin-top:.35rem;">必須6項目：' + year + "年の実施済 " + reqDoneCount + "/6項目"
+    + (isThisYear ? "／次回目安を過ぎている項目 " + reqOverdueCount + "項目" : "") + "</p>"
+    + (legacyTotal
+        ? '<div class="train-legacy-note">旧テーマの記録が' + legacyTotal + "件あります。"
+          + "旧「虐待防止」は「虐待防止（研修）」、旧「感染症対策」は「感染症対策（研修）」、旧「BCP訓練」は「BCP（訓練）」として数えています。"
+          + "「感染症対策（訓練）」「BCP（研修）」「感染対策委員会」は旧記録では埋まりません。"
+          + "旧「感染症対策」が訓練だった場合は、記録一覧で編集して「感染症対策（訓練）」に変えてください（保存すると新しいテーマで記録されます）。</div>"
+        : "");
+  // 必須6項目（研修・訓練・委員会）と推奨5つ（未実施は控えめな灰色表示）に分ける
   const trainGroups = [
-    { title: "必須（年1回以上）", note: "3項目", cls: "req", required: true,
-      themes: TRAINING_THEMES.filter(th => th.req) },
+    { title: "必須（研修・訓練・委員会）", note: "6項目・研修と訓練は別々に数えます", cls: "req", required: true,
+      themes: reqThemes },
     { title: "推奨", note: "5項目・年1回の研修義務ではありません", cls: "rec", required: false,
       themes: TRAINING_THEMES.filter(th => !th.req && th.k !== "other") }
   ];
@@ -7526,26 +7623,56 @@ function renderTraining() {
     html += '<div class="train-group"><h3 class="train-group-title ' + group.cls + '">'
       + esc(group.title) + '<span class="note">' + esc(group.note) + "</span></h3>";
     group.themes.forEach(th => {
-      const recs = S.training.list.filter(t => t.themeKey === th.k && String(t.date || "").slice(0, 4) === String(year));
-      const done = recs.length > 0;
-      const lastDate = done ? recs.map(t => t.date).sort().slice(-1)[0] : "";
-      const ids = {};
-      recs.forEach(t => trainingParticipantIds(t).forEach(id => { ids[id] = 1; }));
-      const attended = roster.filter(s => ids[s.id]);
-      const absent = roster.filter(s => !ids[s.id]);
-      const rate = roster.length ? Math.round(attended.length / roster.length * 100) : 0;
+      const info = themeInfo[th.k];
+      const done = info.count >= (th.perYear || 1);
+      const overdue = group.required && isThisYear && info.nextDue && info.daysLeft < 0;
+      const soonDays = th.months === 6 ? 30 : 60;
+      const soon = group.required && isThisYear && info.nextDue && info.daysLeft >= 0 && info.daysLeft <= soonDays;
+      let badge;
+      if (done) badge = '<span class="badge ok">実施済</span>';
+      else if (!group.required) badge = '<span class="badge muted">未実施</span>';
+      else if (info.count > 0) badge = '<span class="badge wait">あと' + ((th.perYear || 1) - info.count) + "回が目安</span>";
+      else if (overdue || !info.latestDate) badge = '<span class="badge ng">未実施</span>';
+      else badge = '<span class="badge wait">' + year + "年は未実施</span>";
+      const verb = th.committee ? "開催" : "実施";
+      let detail;
+      if (info.count > 0) {
+        detail = info.count + "回" + verb
+          + (info.lastYearDate ? "／最終" + verb + "日 " + fmtDateJPFull(info.lastYearDate) : "")
+          + (th.committee ? "／年2回が目安"
+                          : "／参加率 " + info.attended.length + "/" + roster.length + "人（" + info.rate + "%）");
+      } else if (info.latestDate) {
+        detail = year + "年はまだ" + verb + "していません／最終" + verb + "日 " + fmtDateJPFull(info.latestDate);
+      } else {
+        detail = "まだ記録がありません";
+      }
+      if (info.legacyCount) detail += "／うち旧テーマの記録 " + info.legacyCount + "件";
+      let nextDueHtml = "";
+      if (group.required) {
+        if (info.nextDue) {
+          nextDueHtml = '<p class="meta train-next-due' + (overdue ? " overdue" : soon ? " soon" : "") + '">'
+            + "次回目安：" + fmtDateJPFull(info.nextDue) + "（" + trainingNextDueLabel(th) + "）"
+            + (isThisYear
+                ? (info.daysLeft < 0 ? "／" + (-info.daysLeft) + "日過ぎています"
+                   : info.daysLeft === 0 ? "／今日が目安です"
+                   : "／あと" + info.daysLeft + "日")
+                : "")
+            + "</p>";
+        } else {
+          nextDueHtml = '<p class="meta train-next-due">次回目安：実施日を記録すると表示されます（'
+            + (th.months === 6 ? "6か月後" : "1年後") + "）</p>";
+        }
+      }
+      const barRate = th.committee ? Math.min(100, Math.round(info.count / (th.perYear || 2) * 100)) : info.rate;
       html += '<div class="train-check-row"><div class="train-check-head"><span class="ttl">' + esc(th.label) + "</span>"
-        + (done ? '<span class="badge ok">実施済</span>'
-                : group.required ? '<span class="badge ng">未実施</span>'
-                                 : '<span class="badge muted">未実施</span>')
-        + '<span class="note">' + (done
-            ? recs.length + "回実施／最終実施日 " + fmtDateJPFull(lastDate) + "／参加率 " + attended.length + "/" + roster.length + "人（" + rate + "%）"
-            : year + "年はまだ実施していません")
-        + "</span></div>"
-        + '<div class="train-bar"><div class="train-bar-fill" style="width:' + rate + '%;"></div></div>'
-        + (done
-            ? (absent.length
-                ? '<p class="meta' + (group.required ? " train-absent" : "") + '" style="margin-top:.35rem;">未受講：' + esc(absent.map(s => s.name).join("、")) + "</p>"
+        + (th.freq ? '<span class="badge muted">' + esc(th.freq) + "</span>" : "")
+        + badge
+        + '<span class="note">' + esc(detail) + "</span></div>"
+        + nextDueHtml
+        + '<div class="train-bar"><div class="train-bar-fill" style="width:' + barRate + '%;"></div></div>'
+        + (!th.committee && info.count > 0
+            ? (info.absent.length
+                ? '<p class="meta' + (group.required ? " train-absent" : "") + '" style="margin-top:.35rem;">未受講：' + esc(info.absent.map(x => x.name).join("、")) + "</p>"
                 : '<p class="meta" style="margin-top:.35rem;">全員受講済みです。</p>')
             : "")
         + "</div>";
@@ -7558,20 +7685,31 @@ function renderTraining() {
     + '<span class="note">新しい順・全' + S.training.list.length + "件</span></div>";
   if (S.training.list.length === 0) {
     html += '<div class="card"><p class="note">研修記録はまだありません。'
-      + (isManager() ? "「＋ 記録を追加」から、実施した研修を記録してください。" : "") + "</p></div>";
+      + (isManager() ? "「＋ 記録を追加」から、実施した研修・訓練・委員会を記録してください。" : "") + "</p></div>";
   }
   S.training.list.forEach(t => {
     const st = trainingStats(t);
     const url = trainingMaterialUrl(t);
+    const th = trainingThemeOf(t);
+    const nextDue = trainingNextDueDate(t.themeKey, t.date);
     html += '<div class="item"><span class="ttl">' + esc(trainingThemeLabel(t)) + "</span> "
-      + '<span class="badge ' + (st.rate >= 100 ? "ok" : "wait") + '">参加 ' + st.count + "/" + st.total + "人（" + st.rate + "%）</span>"
-      + '<p class="meta">' + (t.date ? fmtDateJPFull(t.date) : "日付未入力")
-      + (t.lecturer ? "／講師：" + esc(t.lecturer) : "") + "</p>"
+      + (th && th.freq ? '<span class="badge muted">' + esc(th.freq) + "</span> " : "")
+      + (trainingIsLegacy(t) ? '<span class="badge wait">旧テーマ</span> ' : "")
+      + (th && th.committee
+          ? '<span class="badge wait">参加 ' + trainingParticipantNames(t).length + "人</span>"
+          : '<span class="badge ' + (st.rate >= 100 ? "ok" : "wait") + '">参加 ' + st.count + "/" + st.total + "人（" + st.rate + "%）</span>")
+      + '<p class="meta">' + (t.date && isValidYmd(t.date) ? fmtDateJPFull(t.date) : "日付未入力")
+      + (t.lecturer ? "／講師：" + esc(t.lecturer) : "")
+      + (nextDue ? "／次回目安：" + fmtDateJPFull(nextDue) + "（" + trainingNextDueLabel(th) + "）" : "")
+      + "</p>"
+      + (trainingIsLegacy(t)
+          ? '<p class="meta" style="margin-top:.25rem;">' + esc(trainingLegacyNote(t)) + "</p>" : "")
       + '<p class="meta" style="margin-top:.25rem;">参加者：'
       + (trainingParticipantNames(t).length ? esc(trainingParticipantNames(t).join("、")) : "なし") + "</p>"
-      + (st.absent.length
-          ? '<p class="meta train-absent" style="margin-top:.25rem;">未参加：' + esc(st.absent.map(s => s.name).join("、")) + "</p>"
-          : '<p class="meta" style="margin-top:.25rem;">未参加者はいません（全員参加）。</p>')
+      + (th && th.committee ? ""
+          : st.absent.length
+            ? '<p class="meta train-absent" style="margin-top:.25rem;">未参加：' + esc(st.absent.map(x => x.name).join("、")) + "</p>"
+            : '<p class="meta" style="margin-top:.25rem;">未参加者はいません（全員参加）。</p>')
       + (t.memo ? '<p class="meta" style="white-space:pre-wrap;margin-top:.25rem;">' + esc(t.memo) + "</p>" : "")
       + '<div class="row-btns" style="margin-top:.55rem;display:flex;gap:.5rem;flex-wrap:wrap;">'
       + (url ? '<a class="btn small" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">資料を開く</a>' : "")
@@ -7597,9 +7735,10 @@ function openTrainingForm(rec) {
   if (!isManager()) return;
   const isNew = !rec || !rec.id;
   const roster = trainingRoster();
-  let selDate = (rec && rec.date) || todayStr();
+  let selDate = (rec && isValidYmd(rec.date)) ? rec.date : todayStr();
   let viewMonth = monthOf(selDate);
-  let selTheme = (rec && rec.themeKey) || "";
+  // 旧テーマの記録は対応する新しいテーマを選んだ状態で開き、保存で移行する
+  let selTheme = trainingCanonicalKey(rec && rec.themeKey);
   const selParts = {};
   trainingParticipantIds(rec).forEach(id => { selParts[id] = 1; });
   openModal("<h2>" + (isNew ? "研修記録を追加" : "研修記録を編集") + "</h2>"
@@ -7609,8 +7748,12 @@ function openTrainingForm(rec) {
     + '<span class="date-title" id="trMonthTitle" style="font-size:1rem;"></span>'
     + '<button type="button" class="btn small" id="trNext">翌月 →</button></div>'
     + '<div id="trCal"></div></div>'
-    + '<div class="field full"><span class="field-label">テーマ（タップで選ぶ）</span>'
-    + '<div class="tap-choice-row" id="trThemes"></div>'
+    + '<div class="field full"><span class="field-label">テーマ（タップで選ぶ。研修と訓練は別々に数えます）</span>'
+    + (trainingIsLegacy(rec)
+        ? '<div class="train-legacy-note" style="margin:0 0 .6rem;">' + esc(trainingLegacyNote(rec))
+          + "保存すると新しいテーマで記録されます。</div>" : "")
+    + '<div id="trThemes"></div>'
+    + '<p class="meta train-next-due" id="trNextDue" style="margin-top:.55rem;"></p>'
     + '<div id="trOtherWrap" class="hidden" style="margin-top:.55rem;">'
     + '<input id="trOther" value="' + esc(rec ? (rec.themeOther || "") : "") + '" placeholder="その他のテーマを入力（例：接遇マナー）" /></div></div>'
     + '<div class="field full"><label>講師</label><input id="trLecturer" value="' + esc(rec ? (rec.lecturer || "") : "") + '" placeholder="例：管理者／外部講師の氏名・所属" /></div>'
@@ -7619,7 +7762,7 @@ function openTrainingForm(rec) {
     + '<button type="button" class="btn small" id="trPartAll">全員選択</button>'
     + '<button type="button" class="btn small" id="trPartClear">選択をクリア</button></div>'
     + '<div class="tap-choice-row" id="trParts"></div>'
-    + '<p class="note" style="margin-top:.35rem;">育休中の職員は表示されません（参加率の分母にも入りません）。</p></div>'
+    + '<p class="note" style="margin-top:.35rem;">育休中の職員は表示されません（参加率の分母にも入りません）。感染対策委員会は出席した委員を選んでください（全員参加でなくて大丈夫です）。</p></div>'
     + '<div class="field full"><label>資料リンク（URL）</label>'
     + '<input id="trUrl" type="url" inputmode="url" value="' + esc(rec ? (rec.materialUrl || "") : "") + '" placeholder="Google Driveなどの資料URLを貼る（任意）" /></div>'
     + '<div class="field full"><label>内容メモ</label>'
@@ -7652,12 +7795,30 @@ function openTrainingForm(rec) {
     cal += "</div>";
     $("#trCal").innerHTML = cal;
     $$("[data-tr-day]").forEach(b => b.addEventListener("click", () => { selDate = b.dataset.trDay; drawCal(); }));
+    drawNextDue();
+  };
+  const drawNextDue = () => {
+    const el = $("#trNextDue"); if (!el) return;
+    const th = TRAINING_THEMES.find(x => x.k === selTheme);
+    const nextDue = trainingNextDueDate(selTheme, selDate);
+    el.textContent = !th
+      ? "必須テーマを選ぶと、実施日から次回目安が表示されます。"
+      : nextDue
+        ? "次回目安：" + fmtDateJPFull(nextDue) + "（" + th.label + "・" + th.freq + "／" + trainingNextDueLabel(th) + "）"
+        : "推奨・その他のテーマには次回目安（年1回など）はありません。";
   };
   const drawThemes = () => {
-    $("#trThemes").innerHTML = TRAINING_THEMES.map(th =>
-      '<button type="button" class="btn tap-choice' + (selTheme === th.k ? " active" : "") + '" data-tr-theme="' + th.k + '" aria-pressed="' + (selTheme === th.k) + '">' + esc(th.label) + "</button>").join("");
+    const themeBtn = th =>
+      '<button type="button" class="btn tap-choice' + (selTheme === th.k ? " active" : "") + '" data-tr-theme="' + th.k + '" aria-pressed="' + (selTheme === th.k) + '">'
+      + esc(th.label) + (th.freq ? "・" + esc(th.freq) : "") + "</button>";
+    $("#trThemes").innerHTML =
+      '<span class="train-theme-group-label">必須（6項目）</span>'
+      + '<div class="tap-choice-row">' + TRAINING_THEMES.filter(th => th.req).map(themeBtn).join("") + "</div>"
+      + '<span class="train-theme-group-label">推奨・その他</span>'
+      + '<div class="tap-choice-row">' + TRAINING_THEMES.filter(th => !th.req).map(themeBtn).join("") + "</div>";
     $$("[data-tr-theme]").forEach(b => b.addEventListener("click", () => { selTheme = b.dataset.trTheme; drawThemes(); }));
     $("#trOtherWrap").classList.toggle("hidden", selTheme !== "other");
+    drawNextDue();
   };
   const drawParts = () => {
     const n = roster.filter(s => selParts[s.id]).length;
@@ -7753,14 +7914,23 @@ function downloadTrainingCsv() {
     if (da !== dbd) return da < dbd ? -1 : 1;
     return String(a.createdAt || "") < String(b.createdAt || "") ? -1 : 1;
   });
-  const lines = [["日付", "テーマ", "講師", "参加人数", "全職員数", "参加率（%）", "参加者", "未参加者", "資料リンク", "内容メモ"]];
+  // 既存の列はそのままに、末尾へ必須区分・頻度・次回目安・旧テーマを足す
+  const lines = [["日付", "テーマ", "講師", "参加人数", "全職員数", "参加率（%）", "参加者", "未参加者", "資料リンク", "内容メモ",
+    "必須区分", "頻度", "次回目安", "旧テーマ"]];
   rows.forEach(t => {
     const st = trainingStats(t);
+    const th = trainingThemeOf(t);
+    const committee = !!(th && th.committee);
     lines.push([t.date || "", trainingThemeLabel(t), t.lecturer || "",
-      st.count, st.total, st.rate,
+      committee ? trainingParticipantNames(t).length : st.count, st.total,
+      committee ? "" : st.rate,
       trainingParticipantNames(t).join("、"),
-      st.absent.map(s => s.name).join("、"),
-      trainingMaterialUrl(t), t.memo || ""]);
+      committee ? "" : st.absent.map(x => x.name).join("、"),
+      trainingMaterialUrl(t), t.memo || "",
+      th && th.req ? "必須" : th && th.k !== "other" ? "推奨" : "その他",
+      (th && th.freq) || "",
+      trainingNextDueDate(t.themeKey, t.date),
+      trainingIsLegacy(t) ? TRAINING_LEGACY_LABELS[t.themeKey] : ""]);
   });
   const csv = "\uFEFF" + lines.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(",")).join("\r\n");
   const a = document.createElement("a");
